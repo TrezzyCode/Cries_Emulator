@@ -1,5 +1,13 @@
 # Release notes
 
+## Host subsystem polling V1 / runtime RC15 — 2026-12-06
+
+- Independently authored single-method player guard stops the unused host accelerometer polling worker for the reviewed SO2 profile.
+- Original worker and all input/display/camera/boot bodies retained; other instances and unsupported keymaps fall back to original behavior on startup.
+- Exact player hashes remain enforced by both controller and native renderer. Composite installer backs up the player together with the runtime.
+- Seven owned execution cases, nine policy cases, existing source checks and OpenGL forwarding checks passed. Installed startup confirmed the real disabled-worker log marker, healthy component connection and preserved settings.
+- No resolution changes, community binaries, registry imports, global Windows tuning, game-asset changes or measured FPS claim.
+
 ## ElectricLogo loading / window edges V6 — 2026-12-06
 
 - Approved stronger ice-white electric arcs around the existing C wordmark, using the supplied React Bits component rather than a simulated still image.

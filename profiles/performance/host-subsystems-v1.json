@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "instance": "Android_1",
+  "package": "com.axlebolt.standoff2",
+  "disableUnusedHostAccelerometerPolling": true,
+  "scope": "Only the host accelerometer polling worker; original sensor initialization, display orientation, camera and input bodies remain intact",
+  "fallback": "Missing/invalid policy, unrecognized controls or other instances retain original polling; changes require normal restart",
+  "fpsGainMeasured": false
+}

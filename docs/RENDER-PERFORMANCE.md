@@ -1,5 +1,19 @@
 # Render observer diagnostic overhead
 
+## Optional host accelerometer polling, 2026-12-06
+
+The first subsystem optimization is installed in the development runtime. The stock player always starts an accelerometer worker, whose inactive branch sleeps for 200 ms before polling again. Instead of deleting sensor/boot initialization, the Cries-authored patch adds a single guarded return at the worker entry. Its original body remains available.
+
+The guard requires both the explicit process environment flag and the actual Android_1 command-line argument. The release controller sets that flag only when the scoped SO2 policy is enabled and the current keymap contains only the reviewed Dpad/Pan/Swipe/Tap control types. Missing/invalid policy, tilt/script/unknown controls and other instances retain the original worker. Policy changes take effect on a normal restart; adding sensor-dependent controls to a running session requires restarting with the optimization disabled.
+
+Only one method changes. The remaining **1,588 method bodies**, original worker body, assembly identity and embedded resources are checked against the pinned factory player. Camera, direction updates, input, rendering and deferred boot initialization are retained. Both the managed controller and native rendering trust gate pin the exact authored player hash; no identity check is removed. This does not run or install any community replacement binary, registry preset or global driver profile.
+
+Seven owned execution cases verified the scoped early return and original fallback; nine policy cases verified conservative handling of unsupported keymaps. The existing native observer/catalog/snapshot and OpenGL export/transparency checks passed. Ordinary installed startup reached home with healthy native/control connection, and the actual player log recorded the unique disabled-worker branch. Current FOV, keymap and reviewed-catalog hashes were unchanged.
+
+This removes a specific background poller; **no game FPS gain has been measured**. It does not parallelize the game's main thread, lower resolution, remove game assets or particles, or assert that the guest does not subscribe to sensors.
+
+The public repository contains the patcher and owned tests. The private composite package includes a vendor-derived player and is not a redistributable public emulator release. The legacy public component packager refuses this tuned-player runtime until an appropriate distribution format exists.
+
 ## Audit-only optimization, 2026-12-06
 
 `CvProgramAuditDraw` previously analysed the scene/candidate camera relationship before checking whether that diagnostic category had already been recorded. Stable draws therefore repeated decomposition/matrix math without producing additional diagnostic output.

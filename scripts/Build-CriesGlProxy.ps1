@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory)
+param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory,[ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$PlayerSha256='51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD')
 $ErrorActionPreference='Stop'
 if($ReleaseViewmodel){if($TrainingPreview-or$OwnedApplicationFixture){throw 'Release runtime excludes manual/owned build policies'};$TrainingPreview=$true}
 if($BuildName-notmatch'^[A-Za-z0-9._-]+$'){throw 'Invalid build name'}
@@ -38,7 +38,12 @@ try{
  $controllerSha=$null
  if($TrainingPreview){
   $controller=Join-Path $out $(if($ReleaseViewmodel){'Cries.Viewmodel.Runtime.exe'}else{'Cries.FovTraining.exe'})
-  $controllerOptions=@('/target:exe');$controllerSources=@();if($ReleaseViewmodel){$controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)}}
+  $controllerOptions=@('/target:exe');$controllerSources=@();if($ReleaseViewmodel){
+   $controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs','PlayerSubsystemPolicy.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)}
+   $tuned=if($PlayerSha256-ne'51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD'){'true'}else{'false'}
+   $trust=Join-Path $out 'PlayerRuntimeTrust.cs';('namespace Cries.FovTraining { internal static class PlayerRuntimeTrust { internal const string PlayerSha256="'+$PlayerSha256.ToUpperInvariant()+'"; internal const bool Tuned='+$tuned+'; } }')|Set-Content $trust -Encoding ascii;$controllerSources+=$trust
+   if($tuned-eq'true'){$playerPin=@();for($i=0;$i-lt32;$i++){$playerPin+=('0x'+$PlayerSha256.Substring($i*2,2))};('static const unsigned char cries_player_sha256[32]={'+($playerPin-join',')+'};')|Set-Content (Join-Path $out 'player_identity_pin.h') -Encoding ascii;$flags+='-DCV_PINNED_PLAYER'}
+  }
   & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo @controllerOptions /optimize+ "/out:$controller" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\TrainingController.cs') (Join-Path $root 'src\Cries.FovTraining\ActionEvents.cs') (Join-Path $root 'src\Cries.Viewmodel.Bridge\ProfileBridge.cs') @controllerSources
   if($LASTEXITCODE-ne0){throw 'Training controller compilation failed'}
   if($ReleaseViewmodel){$selfTest=Join-Path $out 'controller-self-test.json';$p=Start-Process -FilePath $controller -ArgumentList @('--self-test',('"'+$selfTest+'"')) -WindowStyle Hidden -PassThru -Wait;if($p.ExitCode-ne0-or-not(Test-Path -LiteralPath $selfTest)){throw 'Release controller ABI verification failed'}}else{& $controller --self-test;if($LASTEXITCODE-ne0){throw 'Training controller ABI verification failed'}}

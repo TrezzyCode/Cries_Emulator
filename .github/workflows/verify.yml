@@ -24,7 +24,16 @@ jobs:
           Invoke-WebRequest $lock.zig.url -OutFile .tools/zig/zig.zip
           if((Get-FileHash .tools/zig/zig.zip).Hash-ne$lock.zig.sha256){throw 'Zig archive hash differs'}
           Expand-Archive .tools/zig/zig.zip .tools/zig
+      - name: Download pinned managed assembly tooling
+        shell: pwsh
+        run: |
+          $lock=Get-Content tools.lock.json -Raw|ConvertFrom-Json
+          New-Item -ItemType Directory -Force .tools/dnlib | Out-Null
+          Invoke-WebRequest $lock.dnlib.packageUrl -OutFile .tools/dnlib/package.zip
+          if((Get-FileHash .tools/dnlib/package.zip).Hash-ne$lock.dnlib.packageSha256){throw 'Managed tooling archive hash differs'}
+          Expand-Archive .tools/dnlib/package.zip .tools/dnlib/4.5.0/package
       - name: Run isolated native checks
+        # The player worker tests patch only an owned synthetic executable.
         shell: pwsh
         run: ./scripts/Test-CriesSource.ps1
       - uses: actions/setup-node@v4

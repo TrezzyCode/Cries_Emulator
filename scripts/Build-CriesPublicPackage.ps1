@@ -8,6 +8,7 @@ $source=Join-Path $root ('build\'+$record.build);$manifestPath=Join-Path $source
 if((Get-FileHash $manifestPath).Hash-ne$record.manifestSha256){throw 'Installed package manifest differs'}
 $manifest=Get-Content $manifestPath -Raw|ConvertFrom-Json
 if($manifest.purpose-ne'persistent-viewmodel-runtime'-or$manifest.ownedApplicationFixture-or-not$manifest.releaseViewmodel){throw 'Not a release runtime'}
+if($manifest.playerSubsystems){throw 'This legacy public component format cannot package a tuned vendor-derived player; use the reviewed source build and private composite deployment'}
 $out=Join-Path $root ('dist\Cries-'+$Version);$zip=$out+'.zip'
 if((Test-Path $out)-or(Test-Path $zip)){throw 'Release package already exists; use a new version'}
 New-Item -ItemType Directory $out|Out-Null

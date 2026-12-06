@@ -14,7 +14,15 @@ $currentKeymapHash=(Get-FileHash -LiteralPath $currentKeymap).Hash
 function Protected{
  $overlay=$null;$pointer=Join-Path $root 'docs\viewmodel-runtime.json'
  if(Test-Path -LiteralPath $pointer){$record=Get-Content -LiteralPath $pointer -Raw|ConvertFrom-Json;if($record.status-ne'applied'-or$record.build-notmatch'^[A-Za-z0-9._-]+$'){throw 'Incomplete runtime overlay'};$file=Join-Path $root ('build\'+$record.build+'\manifest.json');if((Get-FileHash -LiteralPath $file).Hash-ne$record.manifestSha256){throw 'Runtime overlay manifest differs'};$overlay=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json;if($overlay.purpose-ne'persistent-viewmodel-runtime'-or-not$overlay.releaseViewmodel-or$overlay.ownedApplicationFixture){throw 'Invalid runtime overlay'}}
- foreach($p in $journal.protected.PSObject.Properties){$expected=if($p.Name-eq$currentKeymap){$currentKeymapHash}elseif($overlay-and$p.Name-eq(Join-Path $root 'runtime\BlueStacks_bgp64\Client\Cries.Desktop.dll')){$overlay.desktopSha256}else{$p.Value};if((Get-FileHash -LiteralPath $p.Name).Hash-ne$expected){throw ('Protected file differs: '+$p.Name)}}
+ $uiHashes=@{};$uiRecordPath=Join-Path $root 'docs\runtime-build.json'
+ if(Test-Path $uiRecordPath){
+  $uiRecord=Get-Content $uiRecordPath -Raw|ConvertFrom-Json;if($uiRecord.status-ne'applied'-or$uiRecord.build-notmatch'^[A-Za-z0-9._-]+$'){throw 'Incomplete current UI baseline'}
+  $uiManifest=Get-Content (Join-Path $root ('build\'+$uiRecord.build+'\manifest.json')) -Raw|ConvertFrom-Json
+  if($uiManifest.build-ne$uiRecord.build-or($overlay-and$overlay.baseline-ne$uiRecord.build)){throw 'Mismatched current UI/runtime records'}
+  $allow=@('Bluestacks.exe','HD-Common.dll','Cries.Desktop.dll','Cries\wordmark.png','Cries\icon.png','Cries\wallpaper.png')
+  foreach($file in $uiManifest.files){if($file.relativePath-notin$allow){throw 'Unexpected current UI target'};$path=Join-Path $root ('runtime\BlueStacks_bgp64\Client\'+$file.relativePath);$value=if($overlay-and$file.relativePath-eq'Cries.Desktop.dll'){$overlay.desktopSha256}else{$file.sha256};if((Get-FileHash $path).Hash-ne$value){throw 'Current UI payload differs'};$uiHashes[$path]=$value}
+ }
+ foreach($p in $journal.protected.PSObject.Properties){$expected=if($p.Name-eq$currentKeymap){$currentKeymapHash}elseif($uiHashes.ContainsKey($p.Name)){$uiHashes[$p.Name]}elseif($overlay-and$overlay.playerSha256-and$p.Name-eq'C:\Program Files\BlueStacks_bgp64\HD-Player.exe'){$overlay.playerSha256}else{$p.Value};if((Get-FileHash -LiteralPath $p.Name).Hash-ne$expected){throw ('Protected file differs: '+$p.Name)}}
 }
 Protected
 $zig=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'

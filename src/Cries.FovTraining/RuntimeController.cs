@@ -24,7 +24,7 @@ namespace Cries.FovTraining {
     if(!string.Equals(root,@"D:\Cries.prj",StringComparison.OrdinalIgnoreCase)||!package.StartsWith(root+@"\build\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Unexpected installed project/package");
     var manifest=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(package,"manifest.json")));
     if(!Equals(manifest["purpose"],"persistent-viewmodel-runtime")||!Equals(manifest["controllerSha256"],Hash(Process.GetCurrentProcess().MainModule.FileName)))throw new InvalidDataException("Controller identity mismatch");
-    Pin(@"C:\Program Files\BlueStacks_bgp64\HD-Player.exe","51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD");
+    Pin(@"C:\Program Files\BlueStacks_bgp64\HD-Player.exe",PlayerRuntimeTrust.PlayerSha256);
     Pin(@"C:\Program Files\BlueStacks_bgp64\HD-Opengl-Native.dll","F3858993196244A24F55845AEC1E4677F7488A41D68F3780725BC9C48D12EC97");
     Pin(@"C:\Program Files\BlueStacks_bgp64\opengl32.dll",(string)manifest["dllSha256"]);
     string client=Path.Combine(root,@"runtime\BlueStacks_bgp64\Client");Pin(Path.Combine(client,"Cries.Desktop.dll"),(string)manifest["desktopSha256"]);
@@ -39,7 +39,9 @@ namespace Cries.FovTraining {
        if(!bridge.Refresh())throw new IOException("Initial profile read failed");channel.Armed=true;channel.Write();
        string locator=Path.Combine(inspect,"active-session.json");Save(locator,new{schema=3,channel=channel.Name,controllerPid=Process.GetCurrentProcess().Id,controllerSha256=(string)manifest["controllerSha256"],package=package});
        try{
-        var start=new ProcessStartInfo(Path.Combine(client,"Bluestacks.exe"),"-vmname Android_1"){UseShellExecute=false,WorkingDirectory=client};start.EnvironmentVariables["CRIES_VIEWMODEL_CHANNEL"]=channel.Name;
+        string subsystemReason="stock-player";bool disableHostPolling=PlayerRuntimeTrust.Tuned&&PlayerSubsystemPolicy.Read(root,out subsystemReason);
+        string performanceInspect=Path.Combine(root,@"inspect\performance");Directory.CreateDirectory(performanceInspect);Save(Path.Combine(performanceInspect,"host-subsystems-last.json"),new{schema=1,requested=disableHostPolling,reason=subsystemReason,playerSha256=PlayerRuntimeTrust.PlayerSha256,controllerPid=Process.GetCurrentProcess().Id});
+        var start=new ProcessStartInfo(Path.Combine(client,"Bluestacks.exe"),"-vmname Android_1"){UseShellExecute=false,WorkingDirectory=client};start.EnvironmentVariables["CRIES_VIEWMODEL_CHANNEL"]=channel.Name;start.EnvironmentVariables.Remove("CRIES_HOST_ACCELEROMETER_POLLING");if(disableHostPolling)start.EnvironmentVariables["CRIES_HOST_ACCELEROMETER_POLLING"]="1";
         using(var launched=Process.Start(start)){}ulong began=Channel.GetTickCount64(),lastSave=0,closedSince=0,traceUntil=0;long traceRequest=0;bool connected=false,renderUnavailable=false;uint seenNative=0;
         while(true){
          if(!bridge.Refresh())throw new IOException("Profile publisher stopped");
