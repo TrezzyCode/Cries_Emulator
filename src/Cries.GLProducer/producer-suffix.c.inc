@@ -40,6 +40,10 @@ unsigned CvProducerExtraEnter(const char *name,unsigned tag){
  unsigned lease=call_begin(1,name,tag);if(!read_or_irrelevant(name)){AcquireSRWLockExclusive(&gate);report.coverage_incomplete=1;ReleaseSRWLockExclusive(&gate);}return lease;
 }
 void CvProducerExtraLeave(unsigned lease){if(lease!=UINT32_MAX)call_end(lease);}
+unsigned CvProducerExtraFramebufferEnter(const char *name,unsigned tag,unsigned target){
+ unsigned lease=call_begin_target(1,name,tag,target);
+ AcquireSRWLockExclusive(&gate);report.coverage_incomplete=1;ReleaseSRWLockExclusive(&gate);return lease;
+}
 #endif
 unsigned CvProducerSymbolCount(void){AcquireSRWLockShared(&gate);unsigned n=symbol_count;ReleaseSRWLockShared(&gate);return n;}
 unsigned CvProducerSymbolOverflow(void){AcquireSRWLockShared(&gate);unsigned n=symbol_overflow;ReleaseSRWLockShared(&gate);return n;}

@@ -2,7 +2,8 @@
 
 The input contains observed resolver NAMES only, not signatures or game identity.
 Unknown/missing declarations fail compilation; never guess a varargs signature.
-The generated code does not inspect arguments or write any GL/game state.
+Only the two framebuffer-invalidation wrappers pass their typed target to the
+optional resource guard. Arguments/results and GL/game state are preserved.
 """
 from pathlib import Path
 import json
@@ -37,16 +38,22 @@ prefix=r'''#define WIN32_LEAN_AND_MEAN
    Each invocation is diagnostic-only and preserves original arguments/results.
    Coverage classification is independent of merely resolving this trampoline. */
 extern "C" unsigned CvProducerExtraEnter(const char *name,unsigned tag);
+extern "C" unsigned CvProducerExtraFramebufferEnter(const char *name,unsigned tag,unsigned target);
 extern "C" void CvProducerExtraLeave(unsigned lease);
 
 static const char *const names[]={NAMES};
 template<class F,unsigned Index>struct Forward;
+template<unsigned Index>struct FramebufferTarget {inline static constexpr bool value=false;};
+TARGETS
+template<class First,class... Rest>static unsigned first_enum(First first,Rest...){return static_cast<unsigned>(first);}
 template<unsigned Index,class R,class... Args>
 struct Forward<R(APIENTRY*)(Args...),Index>{
  using Fn=R(APIENTRY*)(Args...);
  inline static PVOID volatile original=nullptr;
  static R APIENTRY call(Args... args){
-  DWORD entry=GetLastError();unsigned lease=CvProducerExtraEnter(names[Index],64+Index);
+  DWORD entry=GetLastError();unsigned lease;
+  if constexpr(FramebufferTarget<Index>::value)lease=CvProducerExtraFramebufferEnter(names[Index],64+Index,first_enum(args...));
+  else lease=CvProducerExtraEnter(names[Index],64+Index);
   Fn fn=reinterpret_cast<Fn>(InterlockedCompareExchangePointer(&original,nullptr,nullptr));
   SetLastError(entry);
   if constexpr(std::is_void_v<R>){fn(args...);DWORD error=GetLastError();CvProducerExtraLeave(lease);SetLastError(error);}
@@ -77,6 +84,7 @@ for index,name in enumerate(names):
     # Owned proxy tests exercise the actual OS GDI->WGL alias path and outputs.
     declaration=pixel_aliases.get(name,name)
     cases.append(f' if(!std::strcmp(name,"{name}"))return Forward<decltype(&::{declaration}),{index}>::resolve(value,tag);')
-source=prefix.replace('NAMES',','.join(json.dumps(name) for name in names)).replace('CASES','\n'.join(cases))
+targets='\n'.join(f'template<>struct FramebufferTarget<{names.index(name)}> {{inline static constexpr bool value=true;}};' for name in ('glInvalidateFramebuffer','glInvalidateSubFramebuffer'))
+source=prefix.replace('NAMES',','.join(json.dumps(name) for name in names)).replace('CASES','\n'.join(cases)).replace('TARGETS',targets)
 (Path(sys.argv[1]) if len(sys.argv)>1 else root/'typed_extras.cpp').write_text(source,encoding='utf-8')
 print(f'Generated {len(names)} diagnostic trampolines using compiler-verified API types')

@@ -1,4 +1,16 @@
 #include "render_trim_raw.h"
+int CvTrimRawFramebuffer(const CvTrimRawGl *r,GLenum target,uint32_t *framebuffer){
+ DWORD error=GetLastError();int okay=0;GLenum query=0;GLint value=-1;
+ if(!r||!r->gl||!r->gl->integer||!r->gl->enabled||!framebuffer)goto done;
+ if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER)query=GL_DRAW_FRAMEBUFFER_BINDING;
+ else if(target==GL_READ_FRAMEBUFFER)query=GL_READ_FRAMEBUFFER_BINDING;
+ else goto done;
+ /* Refuse debug output entirely here: even a getter may call application code. */
+ if(r->gl->enabled(GL_DEBUG_OUTPUT)||r->gl->enabled(GL_DEBUG_OUTPUT_SYNCHRONOUS))goto done;
+ r->gl->integer(query,&value);if(value<0)goto done;
+ *framebuffer=(uint32_t)value;okay=1;
+done:SetLastError(error);return okay;
+}
 int CvTrimRawAccept(const CvTrimRawGl *r,GLuint program,GLint location,GLuint unit,GLuint texture){
  DWORD error=GetLastError();int okay=0;if(!r||!r->gl||!r->gl->integer||!r->gl->integer_i||!r->gl->enabled||!r->uniform_i||!r->query_i||location<0||unit>31||!program||!texture)goto done;
  const CvResetGl *g=r->gl;GLint value=-1,color[4]={0};

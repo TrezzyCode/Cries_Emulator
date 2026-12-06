@@ -22,6 +22,8 @@ static void APIENTRY depth(GLclampd a,GLclampd b){CHECK(a==.125&&b==.875);if(ent
 static void APIENTRY get_pointer(GLenum a,GLenum b,void **out){CHECK(a==0x8892&&b==0x88bd);*out=pointer;}
 static void APIENTRY get_data(GLenum target,GLintptr offset,GLsizeiptr size,void *out){CHECK(target==0x8892&&offset==(GLintptr)0x1234567887654321ull&&size==3);memset(out,0x5a,3);}
 static GLenum APIENTRY client_wait(GLsync sync,GLbitfield mask,GLuint64 timeout){CHECK((void*)sync==pointer&&mask==0x12&&timeout==0xfedcba9876543210ull);return 0x911a;}
+static void APIENTRY invalidate(GLenum target,GLsizei count,const GLenum *attachments){CHECK(target==GL_READ_FRAMEBUFFER&&count==2&&attachments==pointer&&GetLastError()==555);SetLastError(779);}
+static void APIENTRY invalidate_sub(GLenum target,GLsizei count,const GLenum *attachments,GLint x,GLint y,GLsizei w,GLsizei h){CHECK(target==GL_DRAW_FRAMEBUFFER&&count==1&&attachments==pointer&&x==-7&&y==9&&w==31&&h==17&&GetLastError()==555);SetLastError(780);}
 static void APIENTRY image3d(GLenum target,GLint level,GLint internal,GLsizei w,GLsizei h,GLsizei d,GLint border,GLenum format,GLenum type,const void *data){CHECK(target==0x806f&&level==2&&internal==0x8058&&w==3&&h==5&&d==7&&border==0&&format==0x1908&&type==0x1401&&data==pointer);}
 static uint64_t calls(const char *name){for(unsigned i=0;i<CvProducerSymbolCount();i++){CvResolvedSymbol s;CHECK(CvProducerSymbolGet(i,&s,sizeof(s)));if(!strcmp(s.name,name))return CvProducerSymbolCalls(i);}CHECK(0);return 0;}
 static CvProducerReport status(void){CvProducerReport p;CHECK(CvProducerReportGet(&p,sizeof(p)));return p;}
@@ -37,6 +39,11 @@ static LONG WINAPI fault(EXCEPTION_POINTERS *p){fprintf(stderr,"OWNED_TYPED_EXTR
 int main(void){
  setvbuf(stdout,NULL,_IONBF,0);SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);SetUnhandledExceptionFilter(fault);
  CHECK(CvProducerStart(NULL,0));
+ PFNGLINVALIDATEFRAMEBUFFERPROC discard=(PFNGLINVALIDATEFRAMEBUFFERPROC)(void*)CvProducerResolve("glInvalidateFramebuffer",ERASE(invalidate));
+ SetLastError(555);discard(GL_READ_FRAMEBUFFER,2,pointer);CHECK(GetLastError()==779&&calls("glInvalidateFramebuffer")==1);PASS("typed framebuffer READ target, pointer and original error forwarded");
+ PFNGLINVALIDATESUBFRAMEBUFFERPROC sub=(PFNGLINVALIDATESUBFRAMEBUFFERPROC)(void*)CvProducerResolve("glInvalidateSubFramebuffer",ERASE(invalidate_sub));
+ SetLastError(555);sub(GL_DRAW_FRAMEBUFFER,1,pointer,-7,9,31,17);CHECK(GetLastError()==780&&calls("glInvalidateSubFramebuffer")==1);PASS("typed framebuffer subregion and DRAW target forwarded");
+ CvProducerStop();CHECK(CvProducerStart(NULL,0));
  typedef void(APIENTRY *UniformFn)(GLint,GLfloat);
  FARPROC resolved=CvProducerResolve("glUniform1f",ERASE(uniform));CHECK(resolved!=ERASE(uniform)&&!status().coverage_incomplete&&calls("glUniform1f")==0);PASS("resolving a compiler-typed API is distinct from invoking an unmodeled mutation");
  SetLastError(555);((UniformFn)(void*)resolved)(-3,1.25f);CHECK(scalar_location==-3&&scalar==1.25f&&GetLastError()==777&&status().coverage_incomplete&&calls("glUniform1f")==1);PASS("scalar float and signed argument forwarding preserves original Win32 error");

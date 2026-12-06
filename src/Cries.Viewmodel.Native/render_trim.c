@@ -13,14 +13,16 @@ unsigned CvTrimClassify(const char *n){
  if(!strncmp(n,"glGet",5)||!strncmp(n,"glIs",4)||!strncmp(n,"wglGet",6))return 0;
  if(strstr(n,"ImageTexture")||strstr(n,"Handle")||strstr(n,"DispatchCompute")||strstr(n,"BeginTransformFeedback")||strstr(n,"BeginConditionalRender")||strstr(n,"CallList")||strstr(n,"ImportMemory")||strstr(n,"StorageMem")||strstr(n,"EGLImage")||strstr(n,"Semaphore")||!strncmp(n,"wglDX",5)||!strcmp(n,"wglCopyContext"))return CV_TRIM_UNSAFE;
  if(!strncmp(n,"glBindTexture",13)||!strcmp(n,"glActiveTexture"))return 0;
+ if(!strcmp(n,"glInvalidateFramebuffer")||!strcmp(n,"glInvalidateSubFramebuffer"))return CV_TRIM_FRAMEBUFFER_INVALIDATE;
  if(strstr(n,"Tex")||strstr(n,"GenerateMipmap")||strstr(n,"CopyImage")||strstr(n,"FramebufferTexture")||!strncmp(n,"glBindFramebuffer",17))return CV_TRIM_MUTATION;
+ /* Named targets are NOT the current draw binding. Keep this before glClear*. */
+ if(strstr(n,"BlitNamedFramebuffer")||strstr(n,"ClearNamedFramebuffer")||strstr(n,"InvalidateNamedFramebuffer")||strstr(n,"DiscardFramebuffer"))return CV_TRIM_MUTATION;
  if(!strncmp(n,"glDraw",6)||!strncmp(n,"glClear",7)||!strncmp(n,"glBlitFramebuffer",17)||!strcmp(n,"glCopyPixels")||!strcmp(n,"glBitmap")||!strcmp(n,"glBegin")||!strncmp(n,"glRect",6)||!strncmp(n,"glEval",6))return CV_TRIM_FRAMEBUFFER_WRITE;
- if(strstr(n,"BlitNamedFramebuffer")||strstr(n,"ClearNamedFramebuffer")||strstr(n,"InvalidateFramebuffer")||strstr(n,"InvalidateNamedFramebuffer")||strstr(n,"DiscardFramebuffer"))return CV_TRIM_MUTATION;
  return 0;
 }
 void CvTrimOperation(CvRenderTrim *s,unsigned op,int known,uint32_t framebuffer){
  if(!s)return;if(op&CV_TRIM_UNSAFE){s->unsafe=1;if(s->valid)s->invalidated++;s->valid=0;return;}
- if(!s->valid)return;if((op&CV_TRIM_MUTATION)||((op&CV_TRIM_FRAMEBUFFER_WRITE)&&(!known||framebuffer))){s->valid=0;s->invalidated++;if(++s->epoch==0){s->unsafe=1;}}
+ if(!s->valid)return;if((op&CV_TRIM_MUTATION)||((op&(CV_TRIM_FRAMEBUFFER_WRITE|CV_TRIM_FRAMEBUFFER_INVALIDATE))&&(!known||framebuffer))){s->valid=0;s->invalidated++;if(++s->epoch==0){s->unsafe=1;}}
 }
 int CvTrimLearn(CvRenderTrim *s,const CvExecutableIdentity *e,const CvTexturePreview *t,uint64_t now){
  if(!s||s->unsafe||!s->epoch||!e||!t||!now||e->identity.pending_delete||!e->identity.context_generation||!e->identity.program_generation||!e->identity.link_generation||!e->identity.share_group||!e->identity.program||t->schema!=1||t->reason||t->unit||t->program!=e->identity.program||t->bytes!=4096||t->preview_width!=32||t->preview_height!=32||t->base_width!=32||t->base_height!=32||t->level||t->width!=32||t->height!=32||t->format!=GL_RGBA8||t->blend_source!=GL_SRC_ALPHA||t->blend_destination!=GL_ONE||!t->texture||!digest_is(e->vertex,vertex)||!digest_is(e->fragment,fragment)||!digest_is(t->digest,texture_hash))return 0;

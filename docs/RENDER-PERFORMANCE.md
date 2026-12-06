@@ -1,5 +1,15 @@
 # Render observer diagnostic overhead
 
+## Target-aware framebuffer invalidation candidate, 2026-12-06
+
+RC19 refines the actual RC18 fallback at `glInvalidateFramebuffer`. The compiler-typed wrappers for that function and `glInvalidateSubFramebuffer` now pass their target enum to the optional resource guard. Inside the existing serial submission scope, outside the metadata lock, a read-only getter checks the actual READ or DRAW framebuffer binding in an already validated GL4.5+ context. `GL_FRAMEBUFFER` selects DRAW, as specified by [Khronos](https://wikis.khronos.org/opengl/GLAPI/glInvalidateFramebuffer).
+
+Only confirmed default-framebuffer invalidation preserves the captured token. Nonzero or unknown targets, missing context/program evidence, debug output, reentry and unhealthy observation revoke it. A READ target never inherits the DRAW binding. Unknown/named invalidation paths retain conservative revocation. The classifier also now catches named framebuffer clears before its generic `glClear*` branch, and catches subregion invalidation explicitly. The raw getter leaves bindings, GL errors and Win32 last error unchanged. Outside the two explicit diagnostic/preview leases, it performs no framebuffer getter and revokes any remaining token.
+
+This is deliberately narrower than complete texture ownership tracking. Texture changes, framebuffer binds and offscreen writes still revoke globally; selected versus unrelated non-default attachments are not yet distinguished. There is no broadened source/hash admission, automatic particle removal or persistent enabled policy. Current F1 recovery, launcher handoff, FOV controls, user values, sensor policy and resolution are retained.
+
+The candidate passed 120 policy/reuse/revocation checks, 3,558 owned real-GPU checks and 16 typed ABI checks. The GPU cases exercise distinct READ/DRAW bindings, default full/subregion invalidation, selected-texture FBO invalidation, preserved pre-existing errors and unchanged non-target pixels. The source suite retains the existing input and viewmodel checks. These tests do not establish sustained in-game interception or FPS gain; a fresh controlled training capture/preview is required after installation.
+
 ## Temporary single-material draw preview, 2026-12-06
 
 The optional RC18 experiment uses the existing hook to dispatch an eligible decorative draw with count zero. It is enabled only in an explicit `-DecorativeTrimPreview` build, for a fresh local request lasting 12.5 seconds. Ordinary builds omit the interception and mutation-tracking path. This is a visual classification experiment, not a persistent particle-reduction preset or measured FPS optimization.

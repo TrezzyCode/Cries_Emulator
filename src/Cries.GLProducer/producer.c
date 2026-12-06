@@ -13,6 +13,7 @@
 #include "render_trim.h"
 static CvRenderTrim render_trim;
 static unsigned trim_operation_for_tag[512];
+static int trim_framebuffer_binding(unsigned target,uint32_t *framebuffer);
 #endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
@@ -175,7 +176,7 @@ static void capture_pair(CvProducerOverlap *out,const ActiveCall *other,HGLRC co
  size_t a=strnlen(other->name,47),b=strnlen(name,47);memcpy(out->first_function,other->name,a);memcpy(out->second_function,name,b);
 }
 static void call_seen(unsigned tag);
-static unsigned call_begin(int check_context,const char *name,unsigned tag){
+static unsigned call_begin_target(int check_context,const char *name,unsigned tag,unsigned target){
 #ifdef CV_TRAINING_PREVIEW
  training_current_api=name;
 #endif
@@ -186,7 +187,7 @@ static unsigned call_begin(int check_context,const char *name,unsigned tag){
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
- else if(render_trim.valid&&trim_op){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ else if(render_trim.valid&&trim_op&&!(trim_op&CV_TRIM_FRAMEBUFFER_INVALIDATE)){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
 #endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
@@ -215,8 +216,23 @@ static unsigned call_begin(int check_context,const char *name,unsigned tag){
  }
  if(index<64)active_records[index]=(ActiveCall){GetCurrentThreadId(),context,group,name,domain,1};else{concurrency.capacity_failures++;lose_history();}
  if(observer){if(simultaneous>1)report.overlapping_calls++;if(check_context)verify_current(context);}
- ReleaseSRWLockExclusive(&gate);return index;
+ ReleaseSRWLockExclusive(&gate);
+#ifdef CV_RENDER_TRIM_PREVIEW
+ if(trim_was_valid&&(trim_op&CV_TRIM_FRAMEBUFFER_INVALIDATE)){
+  /* Raw getter OUTSIDE metadata lock, inside this call's serial submission.
+     No typed target (including future wrappers) means conservative revocation. */
+  uint32_t framebuffer=0;int known=target&&trim_framebuffer_binding(target,&framebuffer);
+  AcquireSRWLockExclusive(&gate);int valid=render_trim.valid;
+  CvTrimOperation(&render_trim,trim_op,known,framebuffer);
+  if(valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
+  ReleaseSRWLockExclusive(&gate);
+ }
+#else
+ (void)target;
+#endif
+ return index;
 }
+static unsigned call_begin(int check_context,const char *name,unsigned tag){return call_begin_target(check_context,name,tag,0);}
 static void call_end(unsigned index){AcquireSRWLockExclusive(&gate);if(index<64)memset(&active_records[index],0,sizeof(active_records[index]));InterlockedDecrement(&active_calls);ReleaseSRWLockExclusive(&gate);submission_leave();}
 static void cap_event(GLenum cap,int on){
  if(cap==GL_DEPTH_TEST)CvObserveState(observer,thread_id(),CV_STATE_DEPTH_TEST,on,0,0,0,0);
@@ -683,6 +699,10 @@ unsigned CvProducerExtraEnter(const char *name,unsigned tag){
  unsigned lease=call_begin(1,name,tag);if(!read_or_irrelevant(name)){AcquireSRWLockExclusive(&gate);report.coverage_incomplete=1;ReleaseSRWLockExclusive(&gate);}return lease;
 }
 void CvProducerExtraLeave(unsigned lease){if(lease!=UINT32_MAX)call_end(lease);}
+unsigned CvProducerExtraFramebufferEnter(const char *name,unsigned tag,unsigned target){
+ unsigned lease=call_begin_target(1,name,tag,target);
+ AcquireSRWLockExclusive(&gate);report.coverage_incomplete=1;ReleaseSRWLockExclusive(&gate);return lease;
+}
 #endif
 unsigned CvProducerSymbolCount(void){AcquireSRWLockShared(&gate);unsigned n=symbol_count;ReleaseSRWLockShared(&gate);return n;}
 unsigned CvProducerSymbolOverflow(void){AcquireSRWLockShared(&gate);unsigned n=symbol_overflow;ReleaseSRWLockShared(&gate);return n;}

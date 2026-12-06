@@ -2,7 +2,7 @@
 #define CV_RENDER_TRIM_H
 #include "observer.h"
 #include "render_texture.h"
-enum {CV_TRIM_MUTATION=1,CV_TRIM_FRAMEBUFFER_WRITE=2,CV_TRIM_UNSAFE=4};
+enum {CV_TRIM_MUTATION=1,CV_TRIM_FRAMEBUFFER_WRITE=2,CV_TRIM_UNSAFE=4,CV_TRIM_FRAMEBUFFER_INVALIDATE=8};
 typedef struct {
  uint64_t epoch,learned_epoch,captured,considered,matched,zeroed,invalidated;
  unsigned valid,unsafe;CvExecutableIdentity executable;uint32_t texture;

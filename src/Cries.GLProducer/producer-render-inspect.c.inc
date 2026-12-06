@@ -8,6 +8,23 @@ static unsigned texture_seen_count;static uint64_t texture_capture_deadline,text
 #ifdef CV_RENDER_TRIM_PREVIEW
 #include "render_trim_raw.h"
 static GLint trim_sampler_location=-1;
+static int trim_framebuffer_binding(unsigned target,uint32_t *framebuffer){
+ DWORD saved=GetLastError();int okay=0;CvExecutableIdentity current;uint64_t epoch=0;
+ uint64_t deadline=CvProgramAuditTrimDeadline(),now=GetTickCount64();
+ /* After both explicit leases expire, revoke instead of retaining extra GL
+    getters on ordinary frames. A later experiment must capture a fresh token. */
+ if(!CvProgramAuditTextureRequested()&&(!deadline||now>=deadline||deadline-now>15000))goto done;
+ AcquireSRWLockExclusive(&gate);
+ int healthy=render_trim.valid&&observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&CvObserverExecutableIdentity(observer,thread_id(),0,&current,sizeof(current));
+ if(healthy)epoch=render_trim.epoch;ReleaseSRWLockExclusive(&gate);
+ if(!healthy)goto done;
+ ResetContext *c=NULL;for(unsigned i=0;i<RESET_CONTEXTS;i++)if(reset_contexts[i].ready&&reset_contexts[i].generation==current.identity.context_generation&&reset_contexts[i].group==current.identity.share_group){c=&reset_contexts[i];break;}
+ if(!c||c->handle!=(uint64_t)(uintptr_t)actual_current()||c->caps.major<4||(c->caps.major==4&&c->caps.minor<5))goto done;
+ uint64_t recursive=(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0);
+ CvTrimRawGl raw={0};raw.gl=&c->gl;okay=CvTrimRawFramebuffer(&raw,target,framebuffer);
+ AcquireSRWLockExclusive(&gate);okay=okay&&render_trim.valid&&render_trim.epoch==epoch&&observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&recursive==(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0);ReleaseSRWLockExclusive(&gate);
+done:SetLastError(saved);return okay;
+}
 #endif
 static void render_texture_inspect(void){
  if(!CvProgramAuditTextureRequested())return;

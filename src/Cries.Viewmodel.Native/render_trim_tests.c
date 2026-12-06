@@ -13,8 +13,16 @@ int main(void){
  CvExecutableIdentity other=e;other.identity.link_generation++;CHECK(!CvTrimMatch(&s,&other,7,1001,2000));other=e;other.identity.program_generation++;CHECK(!CvTrimMatch(&s,&other,7,1001,2000));other=e;other.identity.context_generation++;CHECK(!CvTrimMatch(&s,&other,7,1001,2000));other=e;other.identity.pending_delete=1;CHECK(!CvTrimMatch(&s,&other,7,1001,2000));
  const char *bindings[]={"glBindTexture","glBindTextures","glBindTextureUnit","glActiveTexture","glUniform4fv","glGetTextureImage","glGetTextureHandleARB"};
  for(unsigned i=0;i<sizeof(bindings)/sizeof(bindings[0]);i++)CHECK(CvTrimClassify(bindings[i])==0);
- const char *mutations[]={"glDeleteTextures","glGenTextures","glTexImage2D","glCompressedTexSubImage2D","glTextureSubImage2D","glCopyImageSubData","glGenerateMipmap","glNamedFramebufferTexture","glInvalidateFramebuffer","glBlitNamedFramebuffer","glBindFramebuffer","glBindFramebufferEXT"};
+ const char *mutations[]={"glDeleteTextures","glGenTextures","glTexImage2D","glCompressedTexSubImage2D","glTextureSubImage2D","glCopyImageSubData","glGenerateMipmap","glNamedFramebufferTexture","glInvalidateNamedFramebufferData","glInvalidateNamedFramebufferSubData","glClearNamedFramebufferfv","glClearNamedFramebufferiv","glClearNamedFramebufferuiv","glClearNamedFramebufferfi","glBlitNamedFramebuffer","glBindFramebuffer","glBindFramebufferEXT"};
  for(unsigned i=0;i<sizeof(mutations)/sizeof(mutations[0]);i++){CHECK(CvTrimLearn(&s,&e,&t,1000));unsigned op=CvTrimClassify(mutations[i]);CHECK(op&CV_TRIM_MUTATION);CvTrimOperation(&s,op,1,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));}
+ const char *discards[]={"glInvalidateFramebuffer","glInvalidateSubFramebuffer"};
+ for(unsigned i=0;i<2;i++){
+  unsigned op=CvTrimClassify(discards[i]);CHECK(op==CV_TRIM_FRAMEBUFFER_INVALIDATE);
+  CHECK(CvTrimLearn(&s,&e,&t,1000));uint64_t epoch=s.epoch;CvTrimOperation(&s,op,1,0);
+  CHECK(s.epoch==epoch&&CvTrimMatch(&s,&e,7,1001,2000));
+  CvTrimOperation(&s,op,1,6);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
+  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,op,0,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
+ }
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CvTrimClassify("glDrawElements"),1,0);CHECK(CvTrimMatch(&s,&e,7,1001,2000));CvTrimOperation(&s,CvTrimClassify("glClear"),1,0);CHECK(CvTrimMatch(&s,&e,7,1001,2000));CvTrimOperation(&s,CvTrimClassify("glDrawArrays"),1,6);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CvTrimClassify("glClear"),0,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
  const char *unsafe[]={"glBindImageTexture","glDispatchCompute","glBeginTransformFeedback","glBeginConditionalRender","glCallList","glUniformHandleui64ARB","wglDXLockObjectsNV","glTexStorageMem2DEXT","glEGLImageTargetTexture2DOES"};
