@@ -5,7 +5,10 @@
 - Approved stronger ice-white electric arcs around the existing C wordmark, using the supplied React Bits component rather than a simulated still image.
 - Startup-only local WebView2/OGL surface, 30 FPS cap, hidden pause, completion disposal and native fallback. Only the loading logo overrides the OS reduced-motion preference by explicit user request; Cries ReduceMotion still disables it.
 - Smooth native corners on the simulator and instance manager using small passive alpha edge surfaces; opaque game viewport, no continuous corner redraw.
-- Nine owned WebGL startup/lifecycle and 39 corner raster/lifecycle checks passed. Existing FOV parameters, keymap and reviewed catalog are preserved.
+- Approved small-amplitude Thunder V2: short angular discharges and irregular localized double flashes, with fully transparent empty canvas pixels.
+- Live electric rendering no longer has a static wordmark underneath. Static fallback remains available for reduced motion or WebGL failure.
+- Native curtain is installed before the window is shown; replacement waits for the original Loaded callbacks and handles readiness arriving before curtain creation.
+- Eleven owned WebGL startup/transparency/lifecycle, twelve first-frame/Loaded-order/handoff and 39 corner raster/lifecycle checks passed. Existing FOV parameters, keymap and reviewed catalog are preserved.
 - Installed and checked through ordinary startup and the original manager entry. Real loading-mode readiness confirmed electric rendering; the loading browser exited after reaching home.
 
 This source update does not add a public full emulator installer or claim an in-game FPS increase.

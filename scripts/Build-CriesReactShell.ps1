@@ -5,6 +5,8 @@ $approval=Get-Content (Join-Path $root 'assets\previews\react-liquid-obsidian-v5
 if(-not$approval.approved){throw 'V5 visual approval required'}
 $electricApproval=Get-Content (Join-Path $root 'assets\previews\electric-logo-v2\preview.json') -Raw -Encoding UTF8|ConvertFrom-Json
 if(-not$electricApproval.approved){throw 'ElectricLogo V2 approval required'}
+$thunderApproval=Get-Content (Join-Path $root 'assets\previews\electric-logo-thunder-v2\preview.json') -Raw -Encoding UTF8|ConvertFrom-Json
+if(-not$thunderApproval.approved){throw 'Thunder V2 visual approval required'}
 $out=[IO.Path]::GetFullPath($OutputDirectory);if(Test-Path -LiteralPath $out){throw 'Use a fresh output directory'}
 New-Item -ItemType Directory -Path $out|Out-Null
 $web=Join-Path $root 'src\Cries.WebUI';Push-Location $web
@@ -32,5 +34,5 @@ if($LASTEXITCODE-ne0){throw 'Scoped electric startup host compilation failed'}
 if($LASTEXITCODE-ne0){throw 'Original manager entry replacement compilation failed'}
 '<?xml version="1.0"?><configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup></configuration>'|Set-Content -LiteralPath ($exe+'.config') -Encoding utf8
 $files=@(Get-ChildItem -LiteralPath $out -File -Recurse|ForEach-Object {[ordered]@{path=$_.FullName.Substring($out.Length+1);sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}})
-[ordered]@{schema=1;build='react-electric-loading-v6';approved=$true;host='Cries.Instances.Host.exe';startup='Cries.BootWeb.dll';features=@('electric-logo-v2','passive-antialiased-corners');files=$files}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
+[ordered]@{schema=1;build='react-electric-loading-v6';assetRevision='transparent-thunder-v2';approved=$true;host='Cries.Instances.Host.exe';startup='Cries.BootWeb.dll';features=@('electric-logo-v2','transparent-logo','thunder-v2','passive-antialiased-corners');files=$files}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
 Write-Output $out

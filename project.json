@@ -6,7 +6,7 @@
     "transparentPng": "assets/brand/cries-wordmark-c-vector-v1.png",
     "status": "selected-direction-vector-redraw-v1"
   },
-  "stage": "react-electric-v6-viewmodel-rc13",
+  "stage": "react-electric-v6-first-frame-viewmodel-rc14",
   "uiWorkflow": {
     "mockupFirst": true,
     "explicitInstructionBeforeImplementation": true,
@@ -208,7 +208,7 @@
   },
   "repository": "https://github.com/TrezzyCode/Cries_Emulator",
   "viewmodel": {
-    "runtime": "rc13-electric-v6",
+    "runtime": "rc14-first-frame-04",
     "catalogRevision": "c1",
     "extraReviewedPairs": 22,
     "normalLaunch": "Cries.exe",

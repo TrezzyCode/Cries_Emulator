@@ -1,0 +1,12 @@
+{
+  "approved": true,
+  "date": "2026-12-06",
+  "userInstruction": "合适，通过并接入",
+  "preview": "actual isolated React WebGL frame capture",
+  "transparentBackground": true,
+  "scope": "startup logo only",
+  "motion": "small contour displacement, angular short branches, irregular local double lightning pulse",
+  "systemMotionOverride": "logo only, own ReduceMotion still disables",
+  "implemented": true,
+  "runtimeInstalled": true
+}

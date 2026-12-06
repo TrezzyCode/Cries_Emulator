@@ -14,6 +14,7 @@ namespace Cries.Desktop {
   }
   internal static void Trace(string operation,string details){try{string file=Path.Combine(Assets,"input-focus.log");if(File.Exists(file)&&new FileInfo(file).Length>1048576)return;File.AppendAllText(file,DateTime.Now.ToString("s")+" "+operation+" "+details+Environment.NewLine);}catch{}}
   static Shell Get(Window window){Shell shell;if(!shells.TryGetValue(window,out shell)){shell=new Shell(window);shells.Add(window,shell);window.Closed+=(s,e)=>{shell.Dispose();shells.Remove(window);};}return shell;}
+  public static void PrepareWindow(object instance){var window=instance as Window;if(window==null)return;try{EarlyBootCurtain.Attach(window);}catch(Exception error){Log("early-loading",error);}}
   public static void AttachWindow(object instance){var window=instance as Window;if(window==null)return;window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{try{Get(window).Attach();}catch(Exception e){Log("attach",e);}}));}
   public static void AttachHome(object instance){var home=instance as ContentControl;if(home==null)return;home.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{try{var window=R.Get(home,"mMainWindow") as Window;if(window!=null)Get(window).AttachHome(home);}catch(Exception e){Log("home",e);}}));}
   public static void AttachLoading(object instance){try{BootSurface.Attach(instance);}catch(Exception error){Log("loading",error);}}

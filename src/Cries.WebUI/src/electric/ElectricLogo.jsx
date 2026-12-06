@@ -252,7 +252,7 @@ const traceShape = image => {
   };
 };
 
-const spawnArc = (shape, time, focus) => {
+const spawnArc = (shape, time, focus, discharge = false) => {
   const { edges, logoWidth, logoHeight } = shape;
   const count = edges.length / 2;
   if (count < 2) return null;
@@ -279,12 +279,12 @@ const spawnArc = (shape, time, focus) => {
     if (len < size * 0.08 || len > size * 0.3) continue;
     const nx = -(by - ay) / len;
     const ny = (bx - ax) / len;
-    const bow = len * (0.2 + Math.random() * 0.3);
+    const bow = len * (0.06 + Math.random() * 0.07);
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const left = sampleField(shape, mx + nx * bow, my + ny * bow);
     const right = sampleField(shape, mx - nx * bow, my - ny * bow);
-    if (Math.max(left, right) <= 0) continue;
+    if (!discharge && Math.max(left, right) <= 0) continue;
     return {
       ax,
       ay,
@@ -293,7 +293,7 @@ const spawnArc = (shape, time, focus) => {
       bow: left >= right ? bow : -bow,
       seed: 1 + Math.random() * 60,
       born: time,
-      life: 0.35 + Math.random() * 0.45
+      life: discharge ? .20 + Math.random()*.06 : .09 + Math.random()*.07
     };
   }
   return null;
@@ -331,6 +331,7 @@ uniform float uHoverRadius;
 uniform vec4 uPulses[${PULSES}];
 uniform float uPulseBoost;
 uniform float uFlash;
+uniform float uThunder;
 uniform vec3 uColor;
 uniform vec3 uGlowColor;
 uniform float uIntensity;
@@ -471,6 +472,30 @@ void addArc(vec2 p, vec4 ends, vec4 info, float t, inout vec3 light, inout float
   float taper = sin(3.14159265 * u);
   float bendSlope = s > 0.0 && s < len ? 3.14159265 / len * cos(3.14159265 * u) : 0.0;
   float beyond = max(-s, 0.0) + max(s - len, 0.0);
+  // Short angular discharges sit on the contour; the logo itself stays still.
+  if (uThunder > 0.01) {
+    vec2 normal = vec2(-dir.y, dir.x);
+    for (int j=0;j<7;j++) {
+      float a=float(j)/7.0,b=float(j+1)/7.0;
+      float na=fract(sin((float(j)+info.z)*127.1)*43758.5453)*2.0-1.0;
+      float nb=fract(sin((float(j+1)+info.z)*127.1)*43758.5453)*2.0-1.0;
+      vec2 pa=ends.xy+ab*a+normal*na*len*.10*sin(a*3.14159265);
+      vec2 pb=ends.xy+ab*b+normal*nb*len*.10*sin(b*3.14159265);
+      vec2 segment=pb-pa;float h=clamp(dot(p-pa,segment)/max(dot(segment,segment),1e-4),0.0,1.0);
+      float distance=length(p-pa-segment*h);vec2 g=glowShape(distance,distance,uThickness*.9);
+      float strength=info.y*uThunder*2.2;
+      light+=(vec3(1.0)*g.x+uGlowColor*g.y*.6)*strength;
+      energy+=(g.x+g.y*.6)*strength;
+      hot+=exp(-distance*distance/(uThickness*uThickness*.16))*strength;
+      if(j==3) {
+        vec2 tip=pa+dir*len*.14+normal*len*.12;
+        vec2 branch=tip-pa;float bh=clamp(dot(p-pa,branch)/max(dot(branch,branch),1e-4),0.0,1.0);
+        float bd=length(p-pa-branch*bh);vec2 bg=glowShape(bd,bd,uThickness*.6);
+        light+=(vec3(1.0)*bg.x+uGlowColor*bg.y*.4)*strength*.6;
+        energy+=(bg.x+bg.y*.4)*strength*.6;
+      }
+    }
+  }
   for (int c = 0; c < 2; c++) {
     uint seed = uint(info.z * 131.0) + uint(c) * 29u + 7u;
     float jag = 0.0;
@@ -520,10 +545,8 @@ void main() {
   float edge = abs(base);
   vec2 halo = aura(pr, k);
   float ink = uInk;
-  float bloom = (halo.x * 0.16 + halo.y * 0.08) * (1.0 - ink * 0.65) * uGlow * (1.0 + heat * 1.2);
   float body = smoothstep(0.75, -0.75, base) * uFill * (0.06 + 1.2 * min(halo.x, 1.0)) * (1.0 + heat * 0.5);
-  light += uGlowColor * bloom * grow * grow;
-  energy += bloom * grow * grow;
+  // Cries: keep the local strand glow, but no broad ambient logo plate.
 
   float reachScale = mix(0.15, 1.0, grow) * (1.0 + heat * 0.9);
   float reach = (uUnit * uBend * 16.0 + uCrackle * 3.0) * (1.0 + heatCap * 0.9) + uThickness * 20.0 + 8.0;
@@ -565,7 +588,7 @@ void main() {
 
   for (int i = 0; i < ${ARCS}; i++) addArc(pr, uArcEnds[i], uArcShape[i], t, light, energy, hot);
 
-  float gain = uIntensity * breath * (1.0 + heat * 0.45) * (1.0 + uFlash * 0.3) * 1.4;
+  float gain = uIntensity * breath * (1.0 + heat * 0.45) * (1.0 + uFlash * 0.3 + uThunder * 1.5) * 1.4;
   float alpha = 1.0 - exp(-energy * gain);
   vec3 color = mix(1.0 - exp(-light * gain), alpha * light / max(energy, 1e-4), ink);
   color = mix(color, vec3(alpha), clamp(hot * grow, 0.0, 1.0) * ink * 0.85);
@@ -573,8 +596,13 @@ void main() {
   color += uGlowColor * tint * (1.0 - alpha);
   alpha += tint * (1.0 - alpha);
   float grain = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
-  alpha = clamp(alpha + grain, 0.0, 1.0);
-  fragColor = vec4(clamp(color + grain, 0.0, alpha), alpha);
+  // Dither only existing foreground coverage. Never introduce alpha in empty
+  // pixels: even faint whole-canvas noise reveals a rectangle on dark pages.
+  float foreground = smoothstep(0.025, 0.06, alpha);
+  color *= foreground;
+  alpha *= foreground;
+  alpha = alpha < (1.0 / 255.0) ? 0.0 : clamp(alpha, 0.0, 1.0);
+  fragColor = vec4(clamp(color + grain * alpha, 0.0, alpha), alpha);
 }
 `;
 
@@ -736,6 +764,7 @@ const ElectricLogo = ({
       uPulses: { value: pulseData },
       uPulseBoost: { value: 0 },
       uFlash: { value: 0 },
+      uThunder: { value: 0 },
       uColor: { value: [1, 1, 1] },
       uGlowColor: { value: [0.43, 0.48, 1] },
       uIntensity: { value: 1 },
@@ -775,6 +804,7 @@ const ElectricLogo = ({
     ];
     let settled = false;
     let time = 0;
+    let thunderClock = 0, nextThunder = .9, lastThunder = -10;
     let width = 1;
     let height = 1;
     let raf = 0;
@@ -872,6 +902,11 @@ const ElectricLogo = ({
 
         const motion = reducedMotion ? 0 : 1;
         time += dt * s.speed * motion;
+        thunderClock += dt * motion;
+        if (!reducedMotion && presence > .8 && thunderClock >= nextThunder) {
+          lastThunder = thunderClock; nextThunder = thunderClock + 2.3 + Math.random() * 1.1;
+          for (let j=0;j<4&&sparks.length<ARCS;j++) { const spark=spawnArc(to,time,null,true); if(spark)sparks.push(spark); }
+        }
 
         for (let i = sparks.length - 1; i >= 0; i--) {
           if (time - sparks[i].born > sparks[i].life) sparks.splice(i, 1);
@@ -918,6 +953,8 @@ const ElectricLogo = ({
 
         let boost = 0;
         let flash = 0;
+        const thunderAge = thunderClock - lastThunder;
+        if (thunderAge < .24) flash = 2.8*Math.exp(-thunderAge*25)+(thunderAge>.10?1.4*Math.exp(-(thunderAge-.10)*35):0);
         for (let i = pulses.length - 1; i >= 0; i--) {
           if ((now - pulses[i].born) / 1000 > 2) pulses.splice(i, 1);
         }
@@ -956,6 +993,7 @@ const ElectricLogo = ({
         uniforms.uHoverRadius.value = Math.max(1, s.cursorRadius);
         uniforms.uPulseBoost.value = boost;
         uniforms.uFlash.value = flash;
+        uniforms.uThunder.value = thunderAge < .32 ? Math.max(Math.exp(-thunderAge*15),thunderAge>.12?.8*Math.exp(-(thunderAge-.12)*22):0) : 0;
         const targets = [hexToRgb(s.color), hexToRgb(s.glowColor)];
         const shift = settled ? 1 - Math.exp(-dt / 0.35) : 1;
         settled = true;

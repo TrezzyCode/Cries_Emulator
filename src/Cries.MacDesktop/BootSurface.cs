@@ -8,8 +8,8 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Cries.Desktop {
- // A native startup surface deliberately avoids creating a browser before the
- // game engine has booted. Completion comes from the existing native boot flag.
+ // Native first-frame fallback; a verified temporary web surface may replace
+ // it during loading. Completion follows the existing native boot flag.
  internal static class BootSurface {
   public static Grid Create(string project,Action logs){
    var root=new Grid{Background=UI.Brush("#0B0F14")};string wallpaper=Path.Combine(project,@"assets\desktop\macos-charcoal-v3.png");
@@ -42,9 +42,9 @@ namespace Cries.Desktop {
    Action logs=()=>{try{string path=Path.Combine(project,@"runtime\BlueStacks_bgp64\Engine\Android_1\Logs");if(!Directory.Exists(path))path=Path.Combine(project,"inspect");Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception error){Entry.Log("boot-logs",error);}};
    string instanceName=Convert.ToString(R.Get(window,"mVmName"));if(!System.Text.RegularExpressions.Regex.IsMatch(instanceName??"",@"^Android(?:_[0-9]+)?$"))instanceName="Android_1";
    Action disposeWeb=()=>{var disposable=cover.Content as IDisposable;if(disposable!=null)disposable.Dispose();};
-   Action reset=()=>{disposeWeb();var native=Create(project,logs);try{cover.Content=StartupWebLoader.Create(project,native,instanceName);}catch(Exception error){Entry.Log("loading-web-fallback",error);cover.Content=native;}};reset();DateTime deadline=DateTime.UtcNow.AddMinutes(2);bool failed=false;
+   Action reset=()=>{disposeWeb();var native=Create(project,logs);try{cover.Content=StartupWebLoader.Create(project,native,instanceName);}catch(Exception error){Entry.Log("loading-web-fallback",error);cover.Content=native;}};reset();EarlyBootCurtain.LoadingReady(window);DateTime deadline=DateTime.UtcNow.AddMinutes(2);bool failed=false;
    var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(200)};EventHandler closed=null;
-   Action stop=()=>{timer.Stop();disposeWeb();layer.Children.Remove(cover);if(closed!=null)window.Closed-=closed;};closed=(s,e)=>stop();window.Closed+=closed;
+   Action stop=()=>{timer.Stop();disposeWeb();layer.Children.Remove(cover);EarlyBootCurtain.LoadingEnded(window);if(closed!=null)window.Closed-=closed;};closed=(s,e)=>stop();window.Closed+=closed;
    timer.Tick+=(s,e)=>{try{
     if(Convert.ToBoolean(R.Get(window,"mGuestBootCompleted")??false)){stop();Entry.RestoreInputAfterLoading(window);return;}
     if(!failed&&DateTime.UtcNow>deadline){failed=true;disposeWeb();cover.Content=Failure(()=>{failed=false;deadline=DateTime.UtcNow.AddMinutes(2);reset();},logs,()=>{try{R.Call(window,"MainWindow_RestartEngineConfirmationAcceptedHandler",null,EventArgs.Empty);}catch(Exception error){Entry.Log("boot-retry",error);}});}

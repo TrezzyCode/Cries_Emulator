@@ -42,6 +42,9 @@ class V3Patcher {
     Redirect(m,Method(m,"BlueStacks.BlueStacksUI.CommonHandlers","KeyMapButtonHandler"),"RouteEditor",false,true);
     Redirect(m,Method(m,"BlueStacks.BlueStacksUI.KMManager","ShowAdvancedSettings"),"RouteEditor",false,false);
     foreach(string name in new[]{"ShowOverlayWindow","ShowOverlayWindowAfterReparenting","ShowDynamicOverlay","HandleInputMapperWindow"})Noop(Method(m,"BlueStacks.BlueStacksUI.KMManager",name));
+    var constructor=Method(m,"BlueStacks.BlueStacksUI.MainWindow",".ctor");
+    if(constructor.Body.Instructions.Any(i=>i.Operand is IMethod&&new[]{"Show","ShowDialog"}.Contains(((IMethod)i.Operand).Name.String)))throw new Exception("Window shows before constructor curtain");
+    Hook(m,constructor,"PrepareWindow");
     Hook(m,Method(m,"BlueStacks.BlueStacksUI.MainWindow","MainWindow_Loaded"),"AttachWindow");
     Hook(m,Method(m,"BlueStacks.BlueStacksUI.HomeApp",".ctor"),"AttachHome");
     var title=Method(m,"BlueStacks.BlueStacksUI.MainWindow","SetWindowTitle");var il=title.Body.Instructions;if(il.Count<5||il[0].OpCode!=OpCodes.Ldarg_0)throw new Exception("Unexpected title method");il[1].OpCode=OpCodes.Ldstr;il[1].Operand="Cries";for(int i=2;i<=3;i++){il[i].OpCode=OpCodes.Nop;il[i].Operand=null;}
@@ -66,7 +69,7 @@ class V3Patcher {
    if(a.Assembly.FullName!=b.Assembly.FullName||a.Mvid!=b.Mvid)throw new Exception("Assembly identity changed");
    var changes=new List<string>();var byToken=b.GetTypes().SelectMany(t=>t.Methods).ToDictionary(x=>x.MDToken.Raw);
    foreach(var old in a.GetTypes().SelectMany(t=>t.Methods)){var current=byToken[old.MDToken.Raw];if(old.FullName!=current.FullName)throw new Exception("Token changed");if(Fingerprint(old)!=Fingerprint(current))changes.Add(old.FullName);}
-   int expectedCount=common?3:36;if(changes.Count!=expectedCount)throw new Exception("Unexpected changed method count "+changes.Count+" / "+expectedCount);
+   int expectedCount=common?3:37;if(changes.Count!=expectedCount)throw new Exception("Unexpected changed method count "+changes.Count+" / "+expectedCount);
    if(a.Resources.Count!=b.Resources.Count)throw new Exception("Resource count changed");for(int i=0;i<a.Resources.Count;i++){var x=a.Resources[i] as EmbeddedResource;var y=b.Resources[i] as EmbeddedResource;if(x!=null&&(y==null||!x.CreateReader().ToArray().SequenceEqual(y.CreateReader().ToArray())))throw new Exception("Embedded resource changed");}
    if(common){var setter=Method(b,"BlueStacks.Common.EngineSettingBaseViewModel","set_EnableHighFrameRates");if(setter.Body.Instructions.Count(i=>i.IsLdcI4()&&i.GetLdcI4Value()==1000)!=1||setter.Body.Instructions.Count(i=>i.IsLdcI4()&&i.GetLdcI4Value()==60)!=3)throw new Exception("FPS 60/1000 contract failed");}
    return new{input=input,output=output,originalSha256=expected,patchedSha256=Hash(output),changedMethods=changes,resourcesPreserved=true};
