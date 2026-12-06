@@ -194,7 +194,7 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
     observed state; failed binds therefore cannot reuse or invent a proof. */
  if(trim_was_valid&&trim_op==CV_TRIM_FRAMEBUFFER_BIND)CvTrimWriteCacheReset(&trim_write_cache);
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
- else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_FRAMEBUFFER_WRITE)))CvTrimOperation(&render_trim,trim_op,0,0);
+ else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_UPLOAD_2D|CV_TRIM_FRAMEBUFFER_WRITE)))CvTrimOperation(&render_trim,trim_op,0,0);
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
 #endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
@@ -228,13 +228,13 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  if(trim_was_valid&&trim_op==CV_TRIM_FRAMEBUFFER_WRITE){
   CvTrimFramebufferProof proof;trim_write_proof(&proof);AcquireSRWLockExclusive(&gate);int valid=render_trim.valid;CvTrimFramebufferQualified(&render_trim,&proof);if(valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);ReleaseSRWLockExclusive(&gate);
  }
- if(trim_was_valid&&(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))){
+ if(trim_was_valid&&(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_UPLOAD_2D))){
   /* Raw getter OUTSIDE metadata lock, inside this call's serial submission.
      No typed target (including future wrappers) means conservative revocation. */
-  uint32_t binding=0;uint64_t resource_group=0;int copy=(trim_op&CV_TRIM_COPY_2D)!=0,parameter=(trim_op&CV_TRIM_PARAMETER_2D)!=0;
-  int known=target&&trim_target_binding(target,copy||parameter,&resource_group,&binding);
+  uint32_t binding=0;uint64_t resource_group=0;int copy=(trim_op&CV_TRIM_COPY_2D)!=0,parameter=(trim_op&CV_TRIM_PARAMETER_2D)!=0,upload=(trim_op&CV_TRIM_UPLOAD_2D)!=0;
+  int known=target&&trim_target_binding(target,copy||parameter||upload,&resource_group,&binding);
   AcquireSRWLockExclusive(&gate);int valid=render_trim.valid;
-  if(parameter)CvTrimParameter2D(&render_trim,known,resource_group,binding);else if(copy)CvTrimCopy2D(&render_trim,known,resource_group,binding);else CvTrimOperation(&render_trim,trim_op,known,binding);
+  if(upload)CvTrimUpload2D(&render_trim,known,resource_group,binding);else if(parameter)CvTrimParameter2D(&render_trim,known,resource_group,binding);else if(copy)CvTrimCopy2D(&render_trim,known,resource_group,binding);else CvTrimOperation(&render_trim,trim_op,known,binding);
   if(valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
   ReleaseSRWLockExclusive(&gate);
  }

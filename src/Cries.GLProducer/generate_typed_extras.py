@@ -2,7 +2,7 @@
 
 The input contains observed resolver NAMES only, not signatures or game identity.
 Unknown/missing declarations fail compilation; never guess a varargs signature.
-Only selected framebuffer-invalidation/2D-copy/parameter wrappers pass their typed target to the
+Only selected framebuffer-invalidation/2D-copy/parameter/upload wrappers pass their typed target to the
 optional resource guard. Arguments/results and GL/game state are preserved.
 """
 from pathlib import Path
@@ -84,7 +84,7 @@ for index,name in enumerate(names):
     # Owned proxy tests exercise the actual OS GDI->WGL alias path and outputs.
     declaration=pixel_aliases.get(name,name)
     cases.append(f' if(!std::strcmp(name,"{name}"))return Forward<decltype(&::{declaration}),{index}>::resolve(value,tag);')
-targets='\n'.join(f'template<>struct TypedTarget<{names.index(name)}> {{inline static constexpr bool value=true;}};' for name in ('glInvalidateFramebuffer','glInvalidateSubFramebuffer','glCopyTexSubImage2D','glTexParameterf','glTexParameterfv','glTexParameteri','glTexParameteriv'))
+targets='\n'.join(f'template<>struct TypedTarget<{names.index(name)}> {{inline static constexpr bool value=true;}};' for name in ('glInvalidateFramebuffer','glInvalidateSubFramebuffer','glCopyTexSubImage2D','glTexParameterf','glTexParameterfv','glTexParameteri','glTexParameteriv','glTexSubImage2D'))
 source=prefix.replace('NAMES',','.join(json.dumps(name) for name in names)).replace('CASES','\n'.join(cases)).replace('TARGETS',targets)
 (Path(sys.argv[1]) if len(sys.argv)>1 else root/'typed_extras.cpp').write_text(source,encoding='utf-8')
 print(f'Generated {len(names)} diagnostic trampolines using compiler-verified API types')

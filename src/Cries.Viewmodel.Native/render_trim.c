@@ -26,6 +26,7 @@ unsigned CvTrimClassify(const char *n){
  if(!strcmp(n,"glBindFramebuffer")||!strcmp(n,"glBindFramebufferEXT"))return CV_TRIM_FRAMEBUFFER_BIND;
  if(!strcmp(n,"glInvalidateFramebuffer")||!strcmp(n,"glInvalidateSubFramebuffer"))return CV_TRIM_FRAMEBUFFER_INVALIDATE;
  if(!strcmp(n,"glCopyTexSubImage2D"))return CV_TRIM_COPY_2D;
+ if(!strcmp(n,"glTexSubImage2D"))return CV_TRIM_UPLOAD_2D;
  if(!strcmp(n,"glTexParameterf")||!strcmp(n,"glTexParameterfv")||!strcmp(n,"glTexParameteri")||!strcmp(n,"glTexParameteriv"))return CV_TRIM_PARAMETER_2D;
  if(strstr(n,"DeleteFramebuffers")||strstr(n,"FramebufferRenderbuffer"))return CV_TRIM_MUTATION;
  if(strstr(n,"Tex")||strstr(n,"GenerateMipmap")||strstr(n,"CopyImage")||strstr(n,"FramebufferTexture")||!strncmp(n,"glBindFramebuffer",17))return CV_TRIM_MUTATION;
@@ -36,7 +37,7 @@ unsigned CvTrimClassify(const char *n){
 }
 void CvTrimOperation(CvRenderTrim *s,unsigned op,int known,uint32_t framebuffer){
  if(!s)return;if(op&CV_TRIM_UNSAFE){s->unsafe=1;if(s->valid)s->invalidated++;s->valid=0;return;}
- if(!s->valid)return;if((op&(CV_TRIM_MUTATION|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))||((op&(CV_TRIM_FRAMEBUFFER_WRITE|CV_TRIM_FRAMEBUFFER_INVALIDATE))&&(!known||framebuffer))){s->valid=0;s->invalidated++;if(++s->epoch==0){s->unsafe=1;}}
+ if(!s->valid)return;if((op&(CV_TRIM_MUTATION|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_UPLOAD_2D))||((op&(CV_TRIM_FRAMEBUFFER_WRITE|CV_TRIM_FRAMEBUFFER_INVALIDATE))&&(!known||framebuffer))){s->valid=0;s->invalidated++;if(++s->epoch==0){s->unsafe=1;}}
 }
 static void trim_destination(CvRenderTrim *s,CvTrimCopyInfo *info,int known,uint64_t group,uint32_t destination){
  if(!s->valid)return;info->checked++;info->known=known!=0;info->group=group;info->destination=destination;
@@ -48,6 +49,7 @@ static void trim_destination(CvRenderTrim *s,CvTrimCopyInfo *info,int known,uint
 }
 void CvTrimCopy2D(CvRenderTrim *s,int known,uint64_t group,uint32_t destination){if(s)trim_destination(s,&s->copy,known,group,destination);}
 void CvTrimParameter2D(CvRenderTrim *s,int known,uint64_t group,uint32_t destination){if(s)trim_destination(s,&s->parameters,known,group,destination);}
+void CvTrimUpload2D(CvRenderTrim *s,int known,uint64_t group,uint32_t destination){if(s)trim_destination(s,&s->upload,known,group,destination);}
 void CvTrimFramebufferWrite(CvRenderTrim *s,int known,uint64_t group,uint32_t framebuffer){
  CvTrimFramebufferProof proof={0};proof.framebuffer_known=known!=0;proof.group=group;proof.framebuffer=framebuffer;proof.result=known&&!framebuffer?CV_TRIM_FBO_INDEPENDENT:CV_TRIM_FBO_UNKNOWN;CvTrimFramebufferQualified(s,&proof);
 }
