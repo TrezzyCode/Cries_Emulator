@@ -187,7 +187,7 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
- else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);if(trim_op==CV_TRIM_FRAMEBUFFER_WRITE)CvTrimFramebufferWrite(&render_trim,known,CvObserverContextGroup(observer,(uint64_t)(uintptr_t)context),framebuffer);else CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
 #endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC

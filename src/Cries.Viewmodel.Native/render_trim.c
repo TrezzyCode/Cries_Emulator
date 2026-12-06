@@ -36,6 +36,10 @@ static void trim_destination(CvRenderTrim *s,CvTrimCopyInfo *info,int known,uint
 }
 void CvTrimCopy2D(CvRenderTrim *s,int known,uint64_t group,uint32_t destination){if(s)trim_destination(s,&s->copy,known,group,destination);}
 void CvTrimParameter2D(CvRenderTrim *s,int known,uint64_t group,uint32_t destination){if(s)trim_destination(s,&s->parameters,known,group,destination);}
+void CvTrimFramebufferWrite(CvRenderTrim *s,int known,uint64_t group,uint32_t framebuffer){
+ if(!s||!s->valid)return;s->framebuffer.checked++;s->framebuffer.group=group;s->framebuffer.framebuffer=framebuffer;s->framebuffer.known=known!=0;
+ CvTrimOperation(s,CV_TRIM_FRAMEBUFFER_WRITE,known,framebuffer);if(!s->valid)s->framebuffer.revoked++;
+}
 int CvTrimLearn(CvRenderTrim *s,const CvExecutableIdentity *e,const CvTexturePreview *t,uint64_t now){
  if(!s||s->unsafe||!s->epoch||!e||!t||!now||e->identity.pending_delete||!e->identity.context_generation||!e->identity.program_generation||!e->identity.link_generation||!e->identity.share_group||!e->identity.program||t->schema!=1||t->reason||t->unit||t->program!=e->identity.program||t->bytes!=4096||t->preview_width!=32||t->preview_height!=32||t->base_width!=32||t->base_height!=32||t->level||t->width!=32||t->height!=32||t->format!=GL_RGBA8||t->blend_source!=GL_SRC_ALPHA||t->blend_destination!=GL_ONE||!t->texture||!digest_is(e->vertex,vertex)||!digest_is(e->fragment,fragment)||!digest_is(t->digest,texture_hash))return 0;
  s->executable=*e;s->texture=t->texture;s->learned_epoch=s->epoch;s->captured=now;s->valid=1;return 1;

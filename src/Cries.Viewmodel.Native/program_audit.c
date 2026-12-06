@@ -43,7 +43,7 @@ void CvProgramAuditLink(uint32_t program,const CvExecutableIdentity *identity,in
 void CvProgramAuditBinary(uint32_t program){finish(begin(3,program,0,0,0,0));}
 uint64_t CvProgramAuditTextureDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+40),0,0):0;}
 uint64_t CvProgramAuditTrimDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+48),0,0):0;}
-void CvProgramAuditTrim(const CvRenderTrim *s){if(!s)return;_Static_assert(sizeof(CvTrimCopyInfo)==40,"Trim destination wire");unsigned char *p=begin(9,s->texture,s->executable.identity.context_generation,s->valid,s->unsafe,144);if(!p)return;memcpy(p+40,s->executable.vertex,32);memcpy(p+72,s->executable.fragment,32);memcpy(p+128,s,64);memcpy(p+192,&s->copy,40);memcpy(p+232,&s->parameters,40);finish(p);}
+void CvProgramAuditTrim(const CvRenderTrim *s){if(!s)return;_Static_assert(sizeof(CvTrimCopyInfo)==40,"Trim destination wire");_Static_assert(sizeof(CvTrimFramebufferInfo)==32,"Trim framebuffer wire");unsigned char *p=begin(9,s->texture,s->executable.identity.context_generation,s->valid,s->unsafe,176);if(!p)return;memcpy(p+40,s->executable.vertex,32);memcpy(p+72,s->executable.fragment,32);memcpy(p+128,s,64);memcpy(p+192,&s->copy,40);memcpy(p+232,&s->parameters,40);memcpy(p+272,&s->framebuffer,32);finish(p);}
 void CvProgramAuditTrimInvalidated(const char *name){size_t n=name?strnlen(name,96):0;if(!n||n>=96)return;unsigned char *p=begin(10,0,0,0,0,n);if(!p)return;memcpy(p+128,name,n);finish(p);}
 int CvProgramAuditTextureRequested(void){
  uint64_t deadline=CvProgramAuditTextureDeadline();if(!deadline)return 0;uint64_t now=GetTickCount64();return now<deadline&&deadline-now<=15000;
