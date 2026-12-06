@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "reviewed": true,
+  "visibleAcceptance": true,
+  "scope": "Exact additional lit first-person pistol decal material; user confirmed all four stickers followed, including after ordinary restart and inspect/reload. This does not establish every future pistol or map. No shader, texture, depth or game-file replacement.",
+  "sourcePairs": [
+    {
+      "Reviewed": true,
+      "Vertex": "c7aadfa366b38b78598ff366e1176ebdf0e9b6ef2cdd604b003e59a7e38c4509",
+      "Fragment": "2b0b04b9965e4c1bc5f1b20c55c26ca2427e0e233a0ad1dfd1588334bcc5de7b",
+      "Role": "weapon",
+      "AllowDepthMasked": true
+    }
+  ],
+  "review": {
+    "vertexPosition": "Original ObjectToWorld position followed by the standard MatrixVP; auxiliary lighting/view calculations remain unchanged.",
+    "fragment": "Original lit material sampling, alpha and lighting output are retained without rewriting.",
+    "observedState": "Default framebuffer, depth test enabled, LEQUAL, depth writes disabled, foreground camera focal relation approximately 1.5862568 on both axes.",
+    "admission": "Exact source pair only; existing per-draw reset, camera, geometry, context and state validation still required. No wildcard material acceptance."
+  }
+}

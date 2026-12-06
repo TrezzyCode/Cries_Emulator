@@ -195,6 +195,14 @@
       "AllowDepthMasked": false,
       "AllowDepthLess": false,
       "Evidence": "inspect/viewmodel-runtime/sniper-sticker-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "c7aadfa366b38b78598ff366e1176ebdf0e9b6ef2cdd604b003e59a7e38c4509",
+      "Fragment": "2b0b04b9965e4c1bc5f1b20c55c26ca2427e0e233a0ad1dfd1588334bcc5de7b",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/pistol-lit-sticker-review-20261206.json"
     }
   ]
 }

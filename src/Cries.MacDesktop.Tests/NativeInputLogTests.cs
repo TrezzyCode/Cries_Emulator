@@ -1,4 +1,4 @@
-using System;using System.Globalization;using Cries.Desktop;
+using System;using System.Globalization;using System.IO;using Cries.Desktop;
 class NativeInputLogTests {
  static int count;static void Check(bool value,string text){if(!value)throw new Exception(text);count++;}
  static string Line(string time,string pid,string vm,string package){return "2026-12-06 "+time+" "+pid+":0000000E (HD-Player) INFO: "+vm+": Package name is "+package+"\r\n";}
@@ -12,6 +12,11 @@ class NativeInputLogTests {
   Check(NativeKeymapLog.Parse(game+Line("16:00:20.000","124","Android_1","com.bluestacks.appmart"),123,"Android_1",started).Package=="com.axlebolt.standoff2","later unrelated process does not override current game observation");
   Check(NativeKeymapLog.Parse("prefix "+home,123,"Android_1",started)==null,"partial first tail line cannot fabricate a native event");Check(NativeKeymapLog.Parse("2026-12-06 16:00:20.000 123:0000000E (HD-Player) INFO: Android_1: Got response: Package name is com.bluestacks.appmart",123,"Android_1",started)==null,"quoted diagnostic text is not a native configuration event");
   Check(NativeKeymapLog.Parse(home.Replace("16:00:19","99:99:99"),123,"Android_1",started)==null,"invalid timestamp ignored");Check(NativeKeymapLog.Parse(null,123,"Android_1",started)==null,"missing log gives no repair permission");Check(!new NativeKeymapObservation("com.android.vending","x").ConflictingHome("com.axlebolt.standoff2"),"only the observed legacy home package can qualify");
-  Console.WriteLine("{\"passed\":"+count+",\"scope\":\"Owned current-PID/current-instance native late-home log evidence; no process or game input writes\"}");return 0;
+  string folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"native-log-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string path=Path.Combine(folder,"Player.log");File.WriteAllText(path+".1",game+home);File.WriteAllText(path,"current diagnostic only\r\n");Check(NativeKeymapLog.ReadFiles(path,123,"Android_1",started).ConflictingHome("com.axlebolt.standoff2"),"rotated native-home evidence survives a current log with no package event");
+  File.WriteAllText(path,Line("16:00:21.000","123","Android_1","com.axlebolt.standoff2"));Check(!NativeKeymapLog.ReadFiles(path,123,"Android_1",started).ConflictingHome("com.axlebolt.standoff2"),"later current game event overrides rotated home and prevents repeat reload");
+  File.WriteAllText(path,"diagnostic only");Check(NativeKeymapLog.ReadFiles(path,124,"Android_1",started)==null,"rotated foreign-PID events cannot authorize repair");Check(NativeKeymapLog.ReadFiles(path,123,"Android_1",started.AddMinutes(1))==null,"rotated records before process birth cannot authorize repair");
+  File.Delete(path+".1");File.WriteAllText(path,game);Check(NativeKeymapLog.ReadFiles(path,123,"Android_1",started).Package=="com.axlebolt.standoff2","missing rotated file preserves current observation");File.Delete(path);File.WriteAllText(path+".1",new string('x',70000)+"\r\n"+home);Check(NativeKeymapLog.ReadFiles(path,123,"Android_1",started).ConflictingHome("com.axlebolt.standoff2"),"bounded rotated tail preserves event when current is temporarily absent");
+  string blocked=Path.Combine(folder,"directory-not-log");Directory.CreateDirectory(blocked);File.WriteAllText(blocked+".1",home);Check(NativeKeymapLog.ReadFiles(blocked,123,"Android_1",started).ConflictingHome("com.axlebolt.standoff2"),"one unreadable tail does not discard the other valid observed file");
+  Console.WriteLine("{\"passed\":"+count+",\"scope\":\"Owned current-PID/current-instance bounded rotated native-home log evidence; no process or game input writes\"}");return 0;
  }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

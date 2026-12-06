@@ -1,5 +1,17 @@
 # Render observer diagnostic overhead
 
+## RC22 follow-up: restore input and decal coverage before interpreting filtering
+
+The first installed RC22 trial could not exercise filtering: the user reported unavailable F1 and detached pistol decals, and its trim record learned no token and skipped zero draws. Both experimental leases were explicitly cleared. No performance conclusion can be drawn from that window.
+
+The actual native log showed the SO2 package loaded, followed roughly nineteen seconds later by the legacy home package. The desktop's bounded reader inspected only `Player.log`, while the conflicting event was in `Player.log.1`. A single native-only refresh restored F1 in the user's check without changing the keymap. The permanent desktop correction reads at most 64 KiB from each of the current and immediately rotated files, preserving logger order and current native PID/instance/process-birth checks. Missing or unreadable files cannot discard the other valid tail; a newer game event wins over older rotated home evidence. Existing shooting-active/editor/background guards and bounded observations remain, with no resident polling. Nineteen log cases and the full input/settings/session/source suite passed.
+
+Pistol inspection found an additional exact lit decal source pair with the same qualified foreground camera relationship, depth test/LEQUAL and depth writes disabled. Catalog revision `pistol-lit-sticker-v23-01` appended one reviewed depth-masked pair while preserving the existing 22 entries and user settings. It hot-loaded without replacing a runtime binary. The user confirmed all four stickers followed the pistol, then confirmed F1 and decals again after an ordinary restart with the desktop repair. The native renderer/player and launcher bytes were retained; the public catalog includes the sanitized review, not captured shader/image bytes.
+
+With that baseline restored, a subsequent user-confirmed rifle firing/reload/movement trial learned the point token and skipped two draws. One unrelated copy and four parameter updates retained it. The new framebuffer evidence recorded **55 write checks, then one revocation on a known nonzero draw framebuffer (1) in the same share group**. Thus this remaining stop is an observed offscreen-target write, not a missing initial-default binding. It does not establish whether the offscreen target actually attaches the selected texture. The next step is attachment/storage ownership validation with alias, context and object-reuse guards; suppressing that revocation indiscriminately would remove needed evidence.
+
+Both experimental leases are zero. F1, viewmodel and picture remained normal in the final user check. Sustained game filtering and FPS gain remain unverified; counts from different trials are not a frame-rate comparison.
+
 ## Observed-default framebuffer candidate: RC22
 
 The RC21 training trial did **not** meet the sustained-filtering target. The user confirmed normal firing/movement, F1, viewmodel and picture. One unrelated copy and four unrelated parameter updates retained the token, but it was revoked at `glDrawArrays` after two zero-count dispatches. The old event recorded only the function name, so it does not distinguish an unknown framebuffer from an actual offscreen target. Audit loss/native errors were zero; both explicit leases expired to zero and user values were preserved.
