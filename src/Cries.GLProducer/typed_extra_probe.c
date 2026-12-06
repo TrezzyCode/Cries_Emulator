@@ -25,6 +25,10 @@ static GLenum APIENTRY client_wait(GLsync sync,GLbitfield mask,GLuint64 timeout)
 static void APIENTRY invalidate(GLenum target,GLsizei count,const GLenum *attachments){CHECK(target==GL_READ_FRAMEBUFFER&&count==2&&attachments==pointer&&GetLastError()==555);SetLastError(779);}
 static void APIENTRY invalidate_sub(GLenum target,GLsizei count,const GLenum *attachments,GLint x,GLint y,GLsizei w,GLsizei h){CHECK(target==GL_DRAW_FRAMEBUFFER&&count==1&&attachments==pointer&&x==-7&&y==9&&w==31&&h==17&&GetLastError()==555);SetLastError(780);}
 static void APIENTRY copy2d(GLenum target,GLint level,GLint xo,GLint yo,GLint x,GLint y,GLsizei w,GLsizei h){CHECK(target==GL_TEXTURE_2D&&level==2&&xo==3&&yo==4&&x==-7&&y==9&&w==31&&h==17&&GetLastError()==555);SetLastError(781);}
+static void APIENTRY parameter_f(GLenum target,GLenum name,GLfloat value){CHECK(target==GL_TEXTURE_2D&&name==GL_TEXTURE_MIN_LOD&&value==.125f&&GetLastError()==555);SetLastError(782);}
+static void APIENTRY parameter_fv(GLenum target,GLenum name,const GLfloat *values){CHECK(target==GL_TEXTURE_2D&&name==GL_TEXTURE_BORDER_COLOR&&(const void*)values==pointer&&GetLastError()==555);SetLastError(783);}
+static void APIENTRY parameter_i(GLenum target,GLenum name,GLint value){CHECK(target==GL_TEXTURE_2D&&name==GL_TEXTURE_WRAP_S&&value==GL_CLAMP_TO_EDGE&&GetLastError()==555);SetLastError(784);}
+static void APIENTRY parameter_iv(GLenum target,GLenum name,const GLint *values){CHECK(target==GL_TEXTURE_2D&&name==GL_TEXTURE_SWIZZLE_RGBA&&(const void*)values==pointer&&GetLastError()==555);SetLastError(785);}
 static void APIENTRY image3d(GLenum target,GLint level,GLint internal,GLsizei w,GLsizei h,GLsizei d,GLint border,GLenum format,GLenum type,const void *data){CHECK(target==0x806f&&level==2&&internal==0x8058&&w==3&&h==5&&d==7&&border==0&&format==0x1908&&type==0x1401&&data==pointer);}
 static uint64_t calls(const char *name){for(unsigned i=0;i<CvProducerSymbolCount();i++){CvResolvedSymbol s;CHECK(CvProducerSymbolGet(i,&s,sizeof(s)));if(!strcmp(s.name,name))return CvProducerSymbolCalls(i);}CHECK(0);return 0;}
 static CvProducerReport status(void){CvProducerReport p;CHECK(CvProducerReportGet(&p,sizeof(p)));return p;}
@@ -46,6 +50,11 @@ int main(void){
  SetLastError(555);sub(GL_DRAW_FRAMEBUFFER,1,pointer,-7,9,31,17);CHECK(GetLastError()==780&&calls("glInvalidateSubFramebuffer")==1);PASS("typed framebuffer subregion and DRAW target forwarded");
  typedef void(APIENTRY *Copy2DFn)(GLenum,GLint,GLint,GLint,GLint,GLint,GLsizei,GLsizei);Copy2DFn copy=(Copy2DFn)(void*)CvProducerResolve("glCopyTexSubImage2D",ERASE(copy2d));
  SetLastError(555);copy(GL_TEXTURE_2D,2,3,4,-7,9,31,17);CHECK(GetLastError()==781&&calls("glCopyTexSubImage2D")==1);PASS("typed 2D copy target and eight original arguments retained");
+ typedef void(APIENTRY *ParamF)(GLenum,GLenum,GLfloat);typedef void(APIENTRY *ParamFV)(GLenum,GLenum,const GLfloat*);typedef void(APIENTRY *ParamI)(GLenum,GLenum,GLint);typedef void(APIENTRY *ParamIV)(GLenum,GLenum,const GLint*);
+ ParamF pf=(ParamF)(void*)CvProducerResolve("glTexParameterf",ERASE(parameter_f));SetLastError(555);pf(GL_TEXTURE_2D,GL_TEXTURE_MIN_LOD,.125f);CHECK(GetLastError()==782&&calls("glTexParameterf")==1);PASS("parameter scalar float target/name/value forwarded exactly");
+ ParamFV pfv=(ParamFV)(void*)CvProducerResolve("glTexParameterfv",ERASE(parameter_fv));SetLastError(555);pfv(GL_TEXTURE_2D,GL_TEXTURE_BORDER_COLOR,pointer);CHECK(GetLastError()==783&&calls("glTexParameterfv")==1);PASS("parameter float-vector pointer not read or replaced");
+ ParamI pi=(ParamI)(void*)CvProducerResolve("glTexParameteri",ERASE(parameter_i));SetLastError(555);pi(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);CHECK(GetLastError()==784&&calls("glTexParameteri")==1);PASS("parameter scalar integer forwarded exactly");
+ ParamIV piv=(ParamIV)(void*)CvProducerResolve("glTexParameteriv",ERASE(parameter_iv));SetLastError(555);piv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,pointer);CHECK(GetLastError()==785&&calls("glTexParameteriv")==1);PASS("parameter integer-vector pointer not read or replaced");
  CvProducerStop();CHECK(CvProducerStart(NULL,0));
  typedef void(APIENTRY *UniformFn)(GLint,GLfloat);
  FARPROC resolved=CvProducerResolve("glUniform1f",ERASE(uniform));CHECK(resolved!=ERASE(uniform)&&!status().coverage_incomplete&&calls("glUniform1f")==0);PASS("resolving a compiler-typed API is distinct from invoking an unmodeled mutation");

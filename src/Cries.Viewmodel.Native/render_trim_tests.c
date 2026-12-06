@@ -34,6 +34,18 @@ int main(void){
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,0,8);CHECK(!s.valid);
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CV_TRIM_COPY_2D,1,0);CHECK(!s.valid); /* Missing typed destination must revoke. */
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,e.identity.share_group,8);CvTrimOperation(&s,CvTrimClassify("glDeleteTextures"),1,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000)); /* Unrelated copy never defeats delete/reuse. */
+ const char *parameter_names[]={"glTexParameterf","glTexParameterfv","glTexParameteri","glTexParameteriv"};
+ for(unsigned i=0;i<4;i++){
+  CHECK(CvTrimClassify(parameter_names[i])==CV_TRIM_PARAMETER_2D);CHECK(CvTrimLearn(&s,&e,&t,1000));uint64_t epoch=s.epoch;CvTrimParameter2D(&s,1,e.identity.share_group,8);CHECK(s.epoch==epoch&&CvTrimMatch(&s,&e,7,1001,2000));
+  CvTrimParameter2D(&s,1,e.identity.share_group,7);CHECK(!s.valid);
+  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimParameter2D(&s,0,e.identity.share_group,8);CHECK(!s.valid);
+  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimParameter2D(&s,1,e.identity.share_group+1,8);CHECK(!s.valid);
+ }
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimParameter2D(&s,1,e.identity.share_group,0);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimParameter2D(&s,1,0,8);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CV_TRIM_PARAMETER_2D,1,0);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));s.parameters=(CvTrimCopyInfo){0};uint64_t retained_epoch=s.epoch;for(unsigned i=0;i<10000;i++)CvTrimParameter2D(&s,1,e.identity.share_group,8);CHECK(s.valid&&s.epoch==retained_epoch&&s.parameters.checked==10000&&s.parameters.unrelated==10000&&s.parameters.revoked==0&&s.parameters.known==1&&s.parameters.group==e.identity.share_group&&s.parameters.destination==8);CvTrimOperation(&s,CvTrimClassify("glDeleteTextures"),1,0);CHECK(!s.valid); /* Long unrelated sequence never defeats delete/reuse. */
+ CHECK((CvTrimClassify("glTextureParameteriv")&CV_TRIM_MUTATION)!=0); /* Unreviewed DSA family still revokes. */
  const char *unsafe[]={"glBindImageTexture","glDispatchCompute","glBeginTransformFeedback","glBeginConditionalRender","glCallList","glUniformHandleui64ARB","wglDXLockObjectsNV","glTexStorageMem2DEXT","glEGLImageTargetTexture2DOES","glTextureView","glTextureViewEXT","glTextureViewOES","wglBindTexImageARB","wglReleaseTexImageARB"};
  for(unsigned i=0;i<sizeof(unsafe)/sizeof(unsafe[0]);i++){CvTrimReset(&s);CHECK(CvTrimLearn(&s,&e,&t,1000));unsigned op=CvTrimClassify(unsafe[i]);CHECK(op&CV_TRIM_UNSAFE);CvTrimOperation(&s,op,1,0);CHECK(!CvTrimLearn(&s,&e,&t,1002)&&!CvTrimMatch(&s,&e,7,1003,2000));}
  for(unsigned i=0;i<sizeof(unsafe)/sizeof(unsafe[0]);i++){CvTrimReset(&s);CvTrimOperation(&s,CvTrimClassify(unsafe[i]),0,0);CHECK(!CvTrimLearn(&s,&e,&t,1000));} /* Aliases created BEFORE capture remain unsafe. */

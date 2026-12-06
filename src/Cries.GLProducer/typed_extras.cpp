@@ -23,6 +23,10 @@ template<unsigned Index>struct TypedTarget {inline static constexpr bool value=f
 template<>struct TypedTarget<251> {inline static constexpr bool value=true;};
 template<>struct TypedTarget<252> {inline static constexpr bool value=true;};
 template<>struct TypedTarget<20> {inline static constexpr bool value=true;};
+template<>struct TypedTarget<83> {inline static constexpr bool value=true;};
+template<>struct TypedTarget<84> {inline static constexpr bool value=true;};
+template<>struct TypedTarget<85> {inline static constexpr bool value=true;};
+template<>struct TypedTarget<86> {inline static constexpr bool value=true;};
 template<class First,class... Rest>static unsigned first_enum(First first,Rest...){return static_cast<unsigned>(first);}
 template<unsigned Index,class R,class... Args>
 struct Forward<R(APIENTRY*)(Args...),Index>{

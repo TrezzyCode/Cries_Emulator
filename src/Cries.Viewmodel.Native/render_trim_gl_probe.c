@@ -49,6 +49,21 @@ int main(void){
  active_texture(GL_TEXTURE0);CHECK(CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination)&&destination==textures[0]);CvTrimCopy2D(&copy_state,1,identity.identity.share_group,destination);glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,48,48,1,1);image(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,4096,after_copy);CHECK(!copy_state.valid&&copy_state.copy.revoked==1&&memcmp(before_copy,after_copy,4096));
  destination=123;CHECK(!CvTrimRawCopy2D(&raw,GL_TEXTURE_CUBE_MAP_POSITIVE_X,&destination)&&destination==123);glBindTexture(GL_TEXTURE_2D,0);CHECK(!CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination));glBindTexture(GL_TEXTURE_2D,textures[0]);
  glEnable(0xffff);CHECK(CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination)&&glGetError()==GL_INVALID_ENUM);CHECK(glGetError()==GL_NO_ERROR);glEnable(GL_DEBUG_OUTPUT);CHECK(!CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination));glDisable(GL_DEBUG_OUTPUT);
+ /* Sustained owned sequence: four parameter setters on active unit3 between
+    every selected unit0 draw. The selected pixels, active unit and scene stay
+    intact while 1000 original zero-count draw dispatches remain eligible. */
+ CvRenderTrim parameter_state=state;unsigned continued=0;const GLfloat border[4]={.25f,.5f,.75f,1.f};const GLint channels[4]={GL_RED,GL_GREEN,GL_BLUE,GL_ALPHA};image(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,4096,before_copy);active_texture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,textures[1]);
+ for(unsigned frame_index=0;frame_index<1000;frame_index++){
+  for(unsigned variant=0;variant<4;variant++){
+   destination=0;int known=CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination);CvTrimParameter2D(&parameter_state,known,identity.identity.share_group,destination);
+   if(variant==0)glTexParameterf(GL_TEXTURE_2D,GL_TEXTURE_MIN_LOD,-.5f);else if(variant==1)glTexParameterfv(GL_TEXTURE_2D,GL_TEXTURE_BORDER_COLOR,border);else if(variant==2)glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);else glTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,channels);
+  }
+  GLsizei count=3;if(CvTrimMatch(&parameter_state,&identity,textures[0],1001,2000)&&CvTrimRawAccept(&raw,prog,location,0,textures[0])){count=0;continued++;}glDrawArrays(GL_TRIANGLES,0,count);
+ }
+ CHECK(continued==1000&&parameter_state.valid&&parameter_state.parameters.checked==4000&&parameter_state.parameters.unrelated==4000&&parameter_state.parameters.revoked==0);
+ GLfloat lod=0,read_border[4]={0};GLint wrap=0,read_channels[4]={0};glGetTexParameterfv(GL_TEXTURE_2D,GL_TEXTURE_MIN_LOD,&lod);glGetTexParameterfv(GL_TEXTURE_2D,GL_TEXTURE_BORDER_COLOR,read_border);glGetTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,&wrap);glGetTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,read_channels);CHECK(lod==-.5f&&!memcmp(border,read_border,sizeof(border))&&wrap==GL_CLAMP_TO_EDGE&&!memcmp(channels,read_channels,sizeof(channels)));
+ image(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,4096,after_copy);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,baseline);glGetIntegerv(GL_ACTIVE_TEXTURE,&active);gl.integer_i(GL_TEXTURE_BINDING_2D,0,&binding);CHECK(!memcmp(before_copy,after_copy,4096)&&!memcmp(baseline,filtered,sizeof(baseline))&&active==GL_TEXTURE3&&binding==(GLint)textures[0]&&glGetError()==GL_NO_ERROR);
+ active_texture(GL_TEXTURE0);CHECK(CvTrimRawCopy2D(&raw,GL_TEXTURE_2D,&destination)&&destination==textures[0]);CvTrimParameter2D(&parameter_state,1,identity.identity.share_group,destination);const GLint swapped[4]={GL_GREEN,GL_RED,GL_BLUE,GL_ALPHA};glTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,swapped);glGetTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,read_channels);image(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,4096,after_copy);CHECK(!parameter_state.valid&&parameter_state.parameters.revoked==1&&!memcmp(swapped,read_channels,sizeof(swapped))&&!memcmp(before_copy,after_copy,4096));glTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_RGBA,channels);
  /* Two distinct names CAN share storage. The view call disables the preview
     before copying through the alias actually modifies its parent image. */
  PFNGLTEXSTORAGE2DPROC storage=(PFNGLTEXSTORAGE2DPROC)get("glTexStorage2D");PFNGLTEXTUREVIEWPROC texture_view=(PFNGLTEXTUREVIEWPROC)get("glTextureView");CHECK(storage&&texture_view);GLuint aliases[2];glGenTextures(2,aliases);CHECK(aliases[0]&&aliases[1]&&aliases[0]!=aliases[1]);glBindTexture(GL_TEXTURE_2D,aliases[0]);storage(GL_TEXTURE_2D,1,GL_RGBA8,32,32);memset(before_copy,17,4096);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,before_copy);
@@ -70,5 +85,5 @@ int main(void){
  glEnable(GL_DEBUG_OUTPUT);CHECK(!CvTrimRawFramebuffer(&raw,GL_FRAMEBUFFER,&actual));glDisable(GL_DEBUG_OUTPUT);CHECK(glGetError()==GL_NO_ERROR);
  bind_fbo(GL_FRAMEBUFFER,0);delete_fbo(1,&fbo);
  glDeleteTextures(2,textures);use_program(0);((PFNGLDELETEPROGRAMPROC)get("glDeleteProgram"))(prog);CHECK(wglMakeCurrent(NULL,NULL)&&wglDeleteContext(context));ReleaseDC(window,dc);DestroyWindow(window);
- printf("{\"passed\":%u,\"zeroedDraws\":%u,\"scope\":\"Owned GPU additive sprite zero-count dispatch; other texture/HUD/world pixels exact; raw stencil/depth/blend/query guards, not game classification or FPS acceptance\"}\n",checks,zeroed);return 0;
+ printf("{\"passed\":%u,\"zeroedDraws\":%u,\"continuedDraws\":%u,\"unrelatedParameterUpdates\":4000,\"scope\":\"Owned GPU selected zero-count dispatch continues across unrelated parameter changes; scene/selected pixels exact; selected state/view aliases revoke; not sustained game or FPS acceptance\"}\n",checks,zeroed,continued);return 0;
 }
