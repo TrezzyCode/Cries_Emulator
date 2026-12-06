@@ -13,7 +13,7 @@
 #include "render_trim.h"
 static CvRenderTrim render_trim;
 static unsigned trim_operation_for_tag[512];
-static int trim_framebuffer_binding(unsigned target,uint32_t *framebuffer);
+static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t *binding);
 #endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
@@ -187,7 +187,7 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
- else if(render_trim.valid&&trim_op&&!(trim_op&CV_TRIM_FRAMEBUFFER_INVALIDATE)){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D))){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
 #endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
@@ -218,12 +218,13 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  if(observer){if(simultaneous>1)report.overlapping_calls++;if(check_context)verify_current(context);}
  ReleaseSRWLockExclusive(&gate);
 #ifdef CV_RENDER_TRIM_PREVIEW
- if(trim_was_valid&&(trim_op&CV_TRIM_FRAMEBUFFER_INVALIDATE)){
+ if(trim_was_valid&&(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D))){
   /* Raw getter OUTSIDE metadata lock, inside this call's serial submission.
      No typed target (including future wrappers) means conservative revocation. */
-  uint32_t framebuffer=0;int known=target&&trim_framebuffer_binding(target,&framebuffer);
+  uint32_t binding=0;uint64_t resource_group=0;int copy=(trim_op&CV_TRIM_COPY_2D)!=0;
+  int known=target&&trim_target_binding(target,copy,&resource_group,&binding);
   AcquireSRWLockExclusive(&gate);int valid=render_trim.valid;
-  CvTrimOperation(&render_trim,trim_op,known,framebuffer);
+  if(copy)CvTrimCopy2D(&render_trim,known,resource_group,binding);else CvTrimOperation(&render_trim,trim_op,known,binding);
   if(valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
   ReleaseSRWLockExclusive(&gate);
  }

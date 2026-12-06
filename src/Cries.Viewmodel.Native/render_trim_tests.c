@@ -25,8 +25,18 @@ int main(void){
  }
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CvTrimClassify("glDrawElements"),1,0);CHECK(CvTrimMatch(&s,&e,7,1001,2000));CvTrimOperation(&s,CvTrimClassify("glClear"),1,0);CHECK(CvTrimMatch(&s,&e,7,1001,2000));CvTrimOperation(&s,CvTrimClassify("glDrawArrays"),1,6);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
  CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CvTrimClassify("glClear"),0,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000));
- const char *unsafe[]={"glBindImageTexture","glDispatchCompute","glBeginTransformFeedback","glBeginConditionalRender","glCallList","glUniformHandleui64ARB","wglDXLockObjectsNV","glTexStorageMem2DEXT","glEGLImageTargetTexture2DOES"};
+ CHECK(CvTrimClassify("glCopyTexSubImage2D")==CV_TRIM_COPY_2D);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));uint64_t copy_epoch=s.epoch;CvTrimCopy2D(&s,1,e.identity.share_group,8);CHECK(CvTrimMatch(&s,&e,7,1001,2000)&&s.epoch==copy_epoch&&s.copy.checked==1&&s.copy.unrelated==1&&s.copy.revoked==0&&s.copy.destination==8&&s.copy.known==1);
+ CvTrimCopy2D(&s,1,e.identity.share_group,7);CHECK(!s.valid&&s.copy.checked==2&&s.copy.revoked==1);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,e.identity.share_group+1,8);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,0,e.identity.share_group,8);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,e.identity.share_group,0);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,0,8);CHECK(!s.valid);
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimOperation(&s,CV_TRIM_COPY_2D,1,0);CHECK(!s.valid); /* Missing typed destination must revoke. */
+ CHECK(CvTrimLearn(&s,&e,&t,1000));CvTrimCopy2D(&s,1,e.identity.share_group,8);CvTrimOperation(&s,CvTrimClassify("glDeleteTextures"),1,0);CHECK(!CvTrimMatch(&s,&e,7,1001,2000)); /* Unrelated copy never defeats delete/reuse. */
+ const char *unsafe[]={"glBindImageTexture","glDispatchCompute","glBeginTransformFeedback","glBeginConditionalRender","glCallList","glUniformHandleui64ARB","wglDXLockObjectsNV","glTexStorageMem2DEXT","glEGLImageTargetTexture2DOES","glTextureView","glTextureViewEXT","glTextureViewOES","wglBindTexImageARB","wglReleaseTexImageARB"};
  for(unsigned i=0;i<sizeof(unsafe)/sizeof(unsafe[0]);i++){CvTrimReset(&s);CHECK(CvTrimLearn(&s,&e,&t,1000));unsigned op=CvTrimClassify(unsafe[i]);CHECK(op&CV_TRIM_UNSAFE);CvTrimOperation(&s,op,1,0);CHECK(!CvTrimLearn(&s,&e,&t,1002)&&!CvTrimMatch(&s,&e,7,1003,2000));}
+ for(unsigned i=0;i<sizeof(unsafe)/sizeof(unsafe[0]);i++){CvTrimReset(&s);CvTrimOperation(&s,CvTrimClassify(unsafe[i]),0,0);CHECK(!CvTrimLearn(&s,&e,&t,1000));} /* Aliases created BEFORE capture remain unsafe. */
  CvTrimReset(&s);t.digest[0]^=1;CHECK(!CvTrimLearn(&s,&e,&t,1000));t.digest[0]^=1;t.level=1;CHECK(!CvTrimLearn(&s,&e,&t,1000));t.level=0;t.program++;CHECK(!CvTrimLearn(&s,&e,&t,1000));t.program--;t.blend_destination=GL_ONE_MINUS_SRC_ALPHA;CHECK(!CvTrimLearn(&s,&e,&t,1000));
  printf("{\"passed\":%u,\"scope\":\"Owned temporary single-material selection, source/link/object reuse, texture mutation and unsafe-path revocation; no game acceptance\"}\n",passed);return 0;
 }

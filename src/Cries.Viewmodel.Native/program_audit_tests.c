@@ -92,6 +92,6 @@ int main(void){
  if(after!=before+1||kind!=8||length!=104||memcmp(record+224,texture.pixels,8)){fprintf(stderr,"Native texture payload differs from managed layout\n");return 1;}
  texture.bytes=9;CvProgramAuditTexture(&executable,&texture);uint64_t rejected;memcpy(&rejected,mapped+24,8);if(rejected!=after){fprintf(stderr,"Malformed preview published\n");return 1;}
  InterlockedExchange64((volatile LONG64*)(mapped+40),0);if(CvProgramAuditTextureRequested()){fprintf(stderr,"Texture capture lease not revoked\n");return 1;}
- _Static_assert(offsetof(CvRenderTrim,executable)==64,"Trim diagnostic wire prefix");CvRenderTrim trim={0};trim.epoch=2;trim.zeroed=7;CvProgramAuditTrim(&trim);memcpy(&after,mapped+24,8);record=mapped+64+(size_t)((after-1)%CAP)*STRIDE;memcpy(&kind,record+16,4);memcpy(&length,record+36,4);uint64_t zeroed;memcpy(&zeroed,record+168,8);if(kind!=9||length!=64||zeroed!=7){fprintf(stderr,"Trim counter wire differs\n");return 1;}
+ _Static_assert(offsetof(CvRenderTrim,executable)==64,"Trim diagnostic wire prefix");CvRenderTrim trim={0};trim.epoch=2;trim.zeroed=7;trim.copy=(CvTrimCopyInfo){11,9,2,0x1234567887654321ull,71,1};CvProgramAuditTrim(&trim);memcpy(&after,mapped+24,8);record=mapped+64+(size_t)((after-1)%CAP)*STRIDE;memcpy(&kind,record+16,4);memcpy(&length,record+36,4);uint64_t zeroed;memcpy(&zeroed,record+168,8);if(kind!=9||length!=104||zeroed!=7||memcmp(record+192,&trim.copy,40)){fprintf(stderr,"Trim counter/copy wire differs\n");return 1;}
  return 0;
 }

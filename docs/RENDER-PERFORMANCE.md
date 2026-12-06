@@ -1,5 +1,17 @@
 # Render observer diagnostic overhead
 
+## Destination-aware 2D copy candidate, 2026-12-06
+
+RC20 targets the actual RC19 revocation at `glCopyTexSubImage2D`. Its compiler-typed wrapper preserves all eight original arguments and forwards only the target enum to the resource guard. For a known healthy GL4.5+ context under the existing serialized submission scope, a getter reads the **current active unit's** `GL_TEXTURE_BINDING_2D`. It does not assume the copy uses the sampled material's unit zero and does not switch active units, bindings, errors or game state.
+
+Only a nonzero, distinct destination in the captured token's verified share group can preserve the token. Writes to the selected object, missing/foreign group or context/program evidence, unsupported targets and expired diagnostic/preview leases revoke it. Deletion/reuse, other texture mutations, framebuffer bindings and offscreen writes retain their existing global revocation. Texture-view and pbuffer-image sharing paths are sticky unsafe even if encountered before capture; existing external-memory, image-write, compute, bindless and unknown-symbol guards remain. Different numeric texture names alone are not proof of independent storage.
+
+Bounded diagnostic counters record checked copies, proven unrelated copies, revocations and the last observed destination/group. The native trim payload now has a 104-byte form, retaining its original 64-byte prefix. The paired controller validates the complete payload and still accepts the legacy 64-byte form. There is no extra per-copy file I/O or readback and no new GL getter after both explicit leases expire.
+
+The candidate passed **165 policy checks, 3,575 owned GPU checks, 17 ABI checks and 14 managed diagnostic transport checks**, plus the full source/input/settings/session suite and the original 368-export/default-GPU transparency checks. The GPU fixture copies on active unit three while sampling unit zero, verifies the original copy updates its destination and leaves the selected image unchanged, verifies selected-image copies revoke, and demonstrates that copying through a separate texture-view name really changes the parent's storage while the unsafe guard has already revoked. Pre-existing GL errors and Win32 last error remain intact.
+
+RC20 is prepared for installation; these are owned-fixture results, not sustained game filtering or a frame-rate improvement. RC19 remains the installed baseline until the separate update completes. The single exact small-glow candidate and short manual preview remain unchanged; no smoke, flame or shared particle-shader suppression was added.
+
 ## Target-aware framebuffer invalidation candidate, 2026-12-06
 
 RC19 refines the actual RC18 fallback at `glInvalidateFramebuffer`. The compiler-typed wrappers for that function and `glInvalidateSubFramebuffer` now pass their target enum to the optional resource guard. Inside the existing serial submission scope, outside the metadata lock, a read-only getter checks the actual READ or DRAW framebuffer binding in an already validated GL4.5+ context. `GL_FRAMEBUFFER` selects DRAW, as specified by [Khronos](https://wikis.khronos.org/opengl/GLAPI/glInvalidateFramebuffer).

@@ -1,4 +1,13 @@
 #include "render_trim_raw.h"
+int CvTrimRawCopy2D(const CvTrimRawGl *r,GLenum target,uint32_t *texture){
+ DWORD error=GetLastError();int okay=0;GLint value=-1;
+ if(target!=GL_TEXTURE_2D||!r||!r->gl||!r->gl->integer||!r->gl->enabled||!texture)goto done;
+ if(r->gl->enabled(GL_DEBUG_OUTPUT)||r->gl->enabled(GL_DEBUG_OUTPUT_SYNCHRONOUS))goto done;
+ /* This is the CURRENT ACTIVE unit, not sampler unit zero. Do not change it. */
+ r->gl->integer(GL_TEXTURE_BINDING_2D,&value);if(value<=0)goto done;
+ *texture=(uint32_t)value;okay=1;
+done:SetLastError(error);return okay;
+}
 int CvTrimRawFramebuffer(const CvTrimRawGl *r,GLenum target,uint32_t *framebuffer){
  DWORD error=GetLastError();int okay=0;GLenum query=0;GLint value=-1;
  if(!r||!r->gl||!r->gl->integer||!r->gl->enabled||!framebuffer)goto done;
