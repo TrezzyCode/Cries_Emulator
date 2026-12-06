@@ -1,0 +1,21 @@
+[CmdletBinding()]
+param([string]$ZigPath)
+$ErrorActionPreference='Stop';$root=Split-Path -Parent $PSScriptRoot
+if(-not$ZigPath){$ZigPath=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'}
+if(-not(Test-Path -LiteralPath $ZigPath)){throw 'Provide Zig0.15.2 via -ZigPath'}
+foreach($script in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1'){
+ $tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errors)
+ if($errors.Count){throw ('PowerShell parse errors: '+$script.Name)}
+}
+$out=Join-Path $root 'build\source-check';New-Item -ItemType Directory -Path $out -Force|Out-Null
+$env:ZIG_GLOBAL_CACHE_DIR=Join-Path $out 'zig-cache';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $out 'zig-local'
+$native=Join-Path $root 'src\Cries.Viewmodel.Native'
+$common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
+foreach($name in @('observer','catalog','session_snapshot')){
+ $files=@((Join-Path $native ($name+'_tests.c')));if($name-ne'session_snapshot'){$files+=$common};if($name-eq'catalog'){$files+=Join-Path $native 'training_policy.c'}
+ $exe=Join-Path $out ($name+'.exe')
+ & $ZigPath cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_TRAINING_PREVIEW -DCV_RELEASE_VIEWMODEL @files -lbcrypt -o $exe
+ if($LASTEXITCODE-ne0){throw ('Compile failed: '+$name)}
+ & $exe;if($LASTEXITCODE-ne0){throw ('Test failed: '+$name)}
+}
+& (Join-Path $PSScriptRoot 'Install-CriesCatalogEvidence.ps1') -PreflightOnly

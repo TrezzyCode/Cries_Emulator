@@ -1,0 +1,33 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+namespace Cries.FovTraining {
+ class CatalogAuditTests {
+  static int count;static void Check(bool okay){if(!okay)throw new Exception("Catalog/audit case "+count);count++;}
+  static int Main(string[] args){try{
+   string root=Path.GetFullPath(args[0]);Directory.CreateDirectory(Path.Combine(root,"profiles","viewmodel"));Directory.CreateDirectory(Path.Combine(root,"inspect"));File.WriteAllText(Path.Combine(root,"inspect","evidence.txt"),"owned diagnostic evidence");string file=Path.Combine(root,"profiles","viewmodel","reviewed-source-variants.json");var json=new JavaScriptSerializer();string v=new string('a',64),f=new string('b',64);Func<bool,string,object> entry=(reviewed,evidence)=>new{Reviewed=reviewed,Vertex=v,Fragment=f,Role="weapon",Evidence=evidence};Action<object[]> save=entries=>File.WriteAllText(file,json.Serialize(new{Schema=1,Instance="Android_1",Package="com.axlebolt.standoff2",Entries=entries}));
+   using(var catalog=new LiveCatalog("Local\\OwnedCatalog-"+Guid.NewGuid().ToString("N"),root)){
+    Check(catalog.view.ReadInt32(16)==0);save(new[]{entry(true,@"inspect\evidence.txt")});catalog.Refresh();Check(catalog.Status=="Reviewed"&&catalog.view.ReadInt32(16)==1&&catalog.view.ReadByte(32)==0xaa&&catalog.view.ReadUInt32(96)==1&&(catalog.view.ReadInt32(12)&1)==0);
+    int seq=catalog.view.ReadInt32(12);catalog.Refresh();Check(catalog.view.ReadInt32(12)==seq&&catalog.view.ReadUInt32(4)==2);
+    var expanded=new System.Collections.Generic.List<object>();for(int i=1;i<=62;i++)expanded.Add(new{Reviewed=true,Vertex=i.ToString("x64"),Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt"});save(expanded.ToArray());catalog.Refresh();Check(catalog.Status=="Reviewed"&&catalog.view.ReadInt32(16)==62&&catalog.view.ReadUInt32(32+61*72+64)==1);expanded.Add(entry(true,@"inspect\evidence.txt"));save(expanded.ToArray());catalog.Refresh();Check(catalog.Status=="Invalid"&&catalog.view.ReadInt32(16)==0);
+    File.WriteAllText(file,json.Serialize(new{Schema=1,Instance="Android_1",Package="com.axlebolt.standoff2",Entries=new[]{new{Reviewed=true,Vertex=v,Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt",AllowDepthMasked=true}}}));catalog.Refresh();Check(catalog.Status=="Reviewed"&&catalog.view.ReadUInt32(96)==257);
+    save(new object[]{new{Reviewed=true,Vertex=v,Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt",AllowDepthMasked=true,AllowDepthLess=true}});catalog.Refresh();Check(catalog.Status=="Reviewed"&&catalog.view.ReadUInt32(96)==769);
+    save(new object[]{new{Reviewed=true,Vertex=v,Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt",AllowDepthLess="true"}});catalog.Refresh();Check(catalog.Status=="Invalid"&&catalog.view.ReadInt32(16)==0);
+    save(new object[]{new{Reviewed=true,Vertex=v,Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt",AllowDepthOnly=true}});catalog.Refresh();Check(catalog.Status=="Reviewed"&&catalog.view.ReadUInt32(96)==1025);
+    save(new object[]{new{Reviewed=true,Vertex=v,Fragment=f,Role="weapon",Evidence=@"inspect\evidence.txt",AllowDepthOnly="true"}});catalog.Refresh();Check(catalog.Status=="Invalid"&&catalog.view.ReadInt32(16)==0);
+    save(new[]{entry(false,@"inspect\evidence.txt")});catalog.Refresh();Check(catalog.Status=="Invalid"&&catalog.view.ReadInt32(16)==0);
+    save(new[]{entry(true,@"inspect\missing.txt")});catalog.Refresh();Check(catalog.Status=="Invalid");save(new[]{entry(true,@"inspect\evidence.txt"),entry(true,@"inspect\evidence.txt")});catalog.Refresh();Check(catalog.Status=="Invalid");
+    save(new[]{entry(true,@"inspect\evidence.txt")});catalog.Refresh();File.Delete(file);catalog.Refresh();Check(catalog.Status=="Default"&&catalog.view.ReadInt32(16)==0);File.WriteAllText(file,"null");catalog.Refresh();Check(catalog.Status=="Invalid"&&catalog.view.ReadInt32(16)==0);
+   }
+   using(var audit=new ProgramAudit("Local\\OwnedAudit-"+Guid.NewGuid().ToString("N"))){
+    byte[] data=Encoding.UTF8.GetBytes("owned shader");byte[] hash;using(var sha=SHA256.Create())hash=sha.ComputeHash(data);long offset=64;audit.view.Write(offset+16,1u);audit.view.Write(offset+20,9u);audit.view.Write(offset+36,(uint)data.Length);audit.view.WriteArray(offset+40,hash,0,32);audit.view.WriteArray(offset+128,data,0,data.Length);audit.view.Write(offset,1L);audit.view.Write(24,1L);string output=Path.Combine(root,"audit");audit.Drain(output);Check(File.Exists(Path.Combine(output,BitConverter.ToString(hash).Replace("-","").ToLowerInvariant()+".glsl")));
+    offset=64+65664;audit.view.Write(offset+16,1u);audit.view.Write(offset+36,1u);audit.view.Write(offset+128,(byte)42);audit.view.Write(offset,2L);audit.view.Write(24,2L);audit.Drain(output);var summary=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(Path.Combine(output,"summary.json")));Check(Convert.ToInt64(summary["lost"])==1&&Convert.ToInt32(summary["sources"])==1);
+    offset=64+2*65664;audit.view.Write(offset+16,6u);audit.view.Write(offset+20,128u);audit.view.Write(offset+120,128u);audit.view.Write(offset+124,2u);audit.view.Write(offset+104,0d);audit.view.Write(offset+112,100d);audit.view.Write(offset,3L);audit.view.Write(24,3L);audit.Drain(output);var lines=File.ReadAllLines(Path.Combine(output,"program-events.jsonl"));var cache=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(lines[lines.Length-1]);Check(Convert.ToInt32(cache["cacheCapacity"])==128&&Convert.ToInt32(cache["cacheActive"])==128&&Convert.ToInt32(cache["cacheEvictions"])==2&&Convert.ToInt32(cache["cacheBlocked"])==0&&Convert.ToInt32(cache["cacheThrottled"])==100);
+   }
+   using(var audit=new ProgramAudit("Local\\OwnedResetAudit-"+Guid.NewGuid().ToString("N"))){long offset=64;audit.view.Write(offset+16,7u);audit.view.Write(offset+20,51u);audit.view.Write(offset+36,600u);audit.view.Write(offset+136,123ul);audit.view.Write(offset+272,51);audit.view.Write(offset+528,1f);audit.view.Write(offset,1L);audit.view.Write(24,1L);string output=Path.Combine(root,"reset-audit");audit.Drain(output);var row=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(Path.Combine(output,"program-events.jsonl")).Trim());Check(Convert.ToUInt64(((System.Collections.IList)row["resetIdentities"])[0])==123&&Convert.ToInt32(((System.Collections.IList)row["resetState"])[0])==51&&Convert.ToDouble(((System.Collections.IList)row["resetMatrices"])[0])==1);}
+   Console.WriteLine("{\"passed\":"+count+",\"scope\":\"Owned reviewed-source policy and bounded diagnostic transport, no game permissions\"}");return 0;
+  }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+ }
+}

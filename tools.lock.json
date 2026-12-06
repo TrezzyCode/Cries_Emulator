@@ -1,0 +1,22 @@
+{
+  "dnlib": {
+    "version": "4.5.0",
+    "packageUrl": "https://api.nuget.org/v3-flatcontainer/dnlib/4.5.0/dnlib.4.5.0.nupkg",
+    "packageSha256": "63BC2F9579568204CC8B30FA9F6700A231BCF868A8032E09118887AF3EAFEE58",
+    "dllPath": ".tools/dnlib/4.5.0/package/lib/net45/dnlib.dll",
+    "dllSha256": "97EF5328D1D1703924C48D9CD1D45B7227FE3836E116DCDED623B6A0DBD52C23"
+  },
+  "presentmon": {
+    "version": "2.6.0",
+    "url": "https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe",
+    "sha256": "B2A706BC6AD475749E3B7E3409263AA1E6906D45BDCF993F6DBC0F660188F1AF",
+    "path": ".tools/presentmon/2.6.0/PresentMon.exe",
+    "observedAuthenticode": "Valid: Intel Corporation",
+    "purpose": "Targeted emulator graphics-event diagnostics; not a runtime dependency"
+  },
+  "zig": {
+    "version": "0.15.2",
+    "url": "https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip",
+    "sha256": "3A0ED1E8799A2F8CE2A6E6290A9FF22E6906F8227865911FB7DDEDC3CC14CB0C"
+  }
+}

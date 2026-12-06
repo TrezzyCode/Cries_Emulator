@@ -1,0 +1,71 @@
+[CmdletBinding()]
+param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory)
+$ErrorActionPreference='Stop'
+if($ReleaseViewmodel){if($TrainingPreview-or$OwnedApplicationFixture){throw 'Release runtime excludes manual/owned build policies'};$TrainingPreview=$true}
+if($BuildName-notmatch'^[A-Za-z0-9._-]+$'){throw 'Invalid build name'}
+if($ResetDiagnostic-and-not$SerialPreview){throw 'Reset diagnostic requires serial submission'}
+if($ViewmodelApplication-and-not$ResetDiagnostic){throw 'Viewmodel application requires reset provider'}
+if($OwnedApplicationFixture-and-not$ViewmodelApplication){throw 'Owned application fixture requires application join'}
+if($OwnedPbufferFixture-and-not$OwnedApplicationFixture){throw 'Pbuffer application fixture requires the never-deploy owned policy'}
+if($OwnedCoreFixture-and-not$OwnedApplicationFixture){throw 'Core fixture requires the never-deploy owned policy'}
+if($OwnedCameraFixture-and-not$OwnedApplicationFixture){throw 'Camera fixture requires the never-deploy owned policy'}
+if($OwnedLegacyFixture-and(-not$OwnedApplicationFixture-or$OwnedCoreFixture)){throw 'Legacy fixture requires never-deploy owned policy and excludes core fixture'}
+if($TrainingPreview-and(-not$ViewmodelApplication-or$OwnedApplicationFixture)){throw 'Training preview requires application join, excludes owned fixture'}
+$root=(Resolve-Path -LiteralPath $ProjectRoot).Path;$out=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $root ('build\'+$BuildName)}
+if(Test-Path -LiteralPath $out){throw 'Use a fresh proxy build directory'}
+New-Item -ItemType Directory -Path $out|Out-Null
+$zig=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'
+if((Get-FileHash -LiteralPath (Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2.zip')).Hash-ne'3A0ED1E8799A2F8CE2A6E6290A9FF22E6906F8227865911FB7DDEDC3CC14CB0C'){throw 'Compiler archive mismatch'}
+$proxy=Join-Path $root 'src\Cries.GLProxy';$producer=Join-Path $root 'src\Cries.GLProducer';$native=Join-Path $root 'src\Cries.Viewmodel.Native'
+$exports=Get-Content -LiteralPath (Join-Path $proxy 'original-exports.json') -Raw|ConvertFrom-Json
+if((Get-FileHash -LiteralPath $exports.systemPath).Hash-ne$exports.systemSha256){throw 'System OpenGL changed; regenerate and inspect the original export map'}
+$priorGlobal=$env:ZIG_GLOBAL_CACHE_DIR;$priorLocal=$env:ZIG_LOCAL_CACHE_DIR
+try{
+ $env:ZIG_GLOBAL_CACHE_DIR=if($CacheDirectory){[IO.Path]::GetFullPath($CacheDirectory)}else{Join-Path $root '.tools\zig\cache'};$env:ZIG_LOCAL_CACHE_DIR=Join-Path $env:ZIG_GLOBAL_CACHE_DIR 'local'
+ $object=Join-Path $out 'typed_extras.obj'
+ $python=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+ $typed=Join-Path $out 'typed_extras.cpp'; & $python -X utf8 (Join-Path $producer 'generate_typed_extras.py') $typed
+ if($LASTEXITCODE-ne0){throw 'Typed extra generation failed'}
+ & $zig c++ -std=c++17 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -c $typed -o $object
+ if($LASTEXITCODE-ne0){throw 'Typed extra compilation failed'}
+ $flags=@('-std=c11','-O2','-Wall','-Wextra','-Werror','-DCRIES_VM_BUILD','-DCV_TYPED_EXTRA_CALLS',('-I'+$proxy),('-I'+$producer),('-I'+$native))
+ if($SerialPreview){$flags+='-DCV_SERIAL_HOST_PREVIEW'}
+ $diagnosticSources=@();$diagnosticLibraries=@();if($ResetDiagnostic){$flags+='-DCV_HOST_RESET_DIAGNOSTIC';$diagnosticSources+=(Join-Path $native 'reset_reader.c');$diagnosticLibraries+='-luser32'}
+ if($ViewmodelApplication){$flags+='-DCV_HOST_VIEWMODEL_APPLICATION';$diagnosticSources+=(Join-Path $native 'draw_apply.c');$diagnosticSources+=(Join-Path $native 'runtime_profile.c')}
+ if($OwnedCoreFixture-or$OwnedLegacyFixture){$flags+='-DCV_RESET_READER_TEST_DIAGNOSTICS'}
+ if($OwnedCameraFixture){$flags+='-DCV_OWNED_CAMERA_CACHE'}
+ $fixtureSha=$null
+ $controllerSha=$null
+ if($TrainingPreview){
+  $controller=Join-Path $out $(if($ReleaseViewmodel){'Cries.Viewmodel.Runtime.exe'}else{'Cries.FovTraining.exe'})
+  $controllerOptions=@('/target:exe');$controllerSources=@();if($ReleaseViewmodel){$controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)}}
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo @controllerOptions /optimize+ "/out:$controller" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\TrainingController.cs') (Join-Path $root 'src\Cries.FovTraining\ActionEvents.cs') (Join-Path $root 'src\Cries.Viewmodel.Bridge\ProfileBridge.cs') @controllerSources
+  if($LASTEXITCODE-ne0){throw 'Training controller compilation failed'}
+  if($ReleaseViewmodel){$selfTest=Join-Path $out 'controller-self-test.json';$p=Start-Process -FilePath $controller -ArgumentList @('--self-test',('"'+$selfTest+'"')) -WindowStyle Hidden -PassThru -Wait;if($p.ExitCode-ne0-or-not(Test-Path -LiteralPath $selfTest)){throw 'Release controller ABI verification failed'}}else{& $controller --self-test;if($LASTEXITCODE-ne0){throw 'Training controller ABI verification failed'}}
+  $controllerSha=(Get-FileHash -LiteralPath $controller).Hash;$pin=@();for($i=0;$i-lt32;$i++){$pin+=('0x'+$controllerSha.Substring($i*2,2))}
+  ('static const unsigned char training_controller_sha256[32]={'+($pin-join',')+'};')|Set-Content -LiteralPath (Join-Path $out 'training_controller_pin.h') -Encoding ascii
+  $flags+='-DCV_TRAINING_PREVIEW';$flags+=('-I'+$out);$diagnosticSources+=(Join-Path $native 'training_policy.c');$diagnosticSources+=(Join-Path $native 'training_session.c');$diagnosticLibraries+='-lshell32'
+  if($ReleaseViewmodel){$flags+='-DCV_RELEASE_VIEWMODEL';$diagnosticSources+=Join-Path $native 'program_audit.c'}
+ }
+ if($OwnedApplicationFixture){
+  $fixture=Join-Path $out 'proxy-application-probe.exe'
+  $fixtureFlags=@('-DCV_APPLICATION_FIXTURE_PROBE');if($OwnedPbufferFixture){$fixtureFlags+='-DCV_PBUFFER_FIXTURE_PROBE'}
+  if($OwnedCameraFixture){$fixtureFlags+='-DCV_CAMERA_RECOVERY_FIXTURE'}
+  if($OwnedCoreFixture){$fixtureFlags+='-DCV_CORE_PROFILE_FIXTURE_PROBE'}
+  if($OwnedLegacyFixture){$fixtureFlags+='-DCV_LEGACY_PROFILE_FIXTURE_PROBE'}
+  & $zig cc -std=c11 -O2 -Wall -Wextra -Werror @fixtureFlags ('-I'+$native) ('-I'+$producer) (Join-Path $proxy 'proxy_reset_probe.c') -lgdi32 -luser32 -o $fixture
+  if($LASTEXITCODE-ne0){throw 'Pinned owned application fixture compilation failed'}
+  $fixtureSha=(Get-FileHash -LiteralPath $fixture).Hash
+  $pin=@();for($i=0;$i-lt32;$i++){$pin+=('0x'+$fixtureSha.Substring($i*2,2))}
+  ('static const unsigned char owned_image_sha256[32]={'+($pin-join',')+'};')|Set-Content -LiteralPath (Join-Path $out 'owned_application_pin.h') -Encoding ascii
+  $flags+='-DCV_OWNED_APPLICATION_FIXTURE';$flags+=('-I'+$out);$diagnosticSources+=(Join-Path $proxy 'owned_application_fixture.c')
+ }
+ $generated=Join-Path $out 'producer.c';$python=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+ & $python -X utf8 (Join-Path $producer 'generate_producer.py') $generated
+ if($LASTEXITCODE-ne0){throw 'Producer generation failed'}
+ & $zig cc @flags -shared (Join-Path $proxy 'proxy.c') (Join-Path $proxy 'proxy_exports.S') (Join-Path $proxy 'proxy_exports.def') $generated (Join-Path $native 'observer.c') (Join-Path $native 'viewmodel.c') (Join-Path $native 'reset_packet.c') (Join-Path $native 'program_gate.c') @diagnosticSources $object @diagnosticLibraries -lbcrypt -o (Join-Path $out 'opengl32.dll')
+ if($LASTEXITCODE-ne0){throw 'OpenGL proxy compilation failed'}
+ Copy-Item -LiteralPath (Join-Path $proxy 'original-exports.json') -Destination $out
+ [ordered]@{purpose=$(if($TrainingPreview){'manual-training-viewmodel-preview'}elseif($OwnedApplicationFixture){'owned-executable-only-application-fixture-never-deploy'}else{'application-local-opengl-proxy'});dllSha256=(Get-FileHash -LiteralPath (Join-Path $out 'opengl32.dll')).Hash;controllerSha256=$controllerSha;originalExports=$exports.entries.Count;serialPreview=[bool]$SerialPreview;resetDiagnostic=[bool]$ResetDiagnostic;ownedApplicationFixture=[bool]$OwnedApplicationFixture;trainingPreview=[bool]$TrainingPreview;fixtureProbeSha256=$fixtureSha;runtimeInstalled=$false;fovApplied=$false;gdiSwapBuffersRouted=$false;drawApplicationLinked=[bool]$ViewmodelApplication;gameAccepted=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
+ Write-Output $out
+}finally{$env:ZIG_GLOBAL_CACHE_DIR=$priorGlobal;$env:ZIG_LOCAL_CACHE_DIR=$priorLocal}

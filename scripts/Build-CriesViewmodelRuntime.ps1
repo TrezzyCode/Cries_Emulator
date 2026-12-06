@@ -1,0 +1,30 @@
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$OutputDirectory,[string]$CacheDirectory,[string]$InstallBuild='viewmodel-runtime-v1-rc11',[string]$ReviewedSourceCatalog)
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+& (Join-Path $PSScriptRoot 'Build-CriesGlProxy.ps1') -ProjectRoot $root -SerialPreview -ResetDiagnostic -ViewmodelApplication -ReleaseViewmodel -OutputDirectory $OutputDirectory -CacheDirectory $CacheDirectory
+if($LASTEXITCODE-ne0){throw 'Persistent runtime native build failed'}
+$out=(Resolve-Path -LiteralPath $OutputDirectory).Path
+$m=Get-Content -LiteralPath (Join-Path $out 'manifest.json') -Raw|ConvertFrom-Json
+$controllerSha=(Get-FileHash -LiteralPath (Join-Path $out 'Cries.Viewmodel.Runtime.exe')).Hash
+('namespace Cries.Desktop { internal static class TrainingPreviewTrust { public const string ControllerSha256="'+$controllerSha+'"; } }')|Set-Content -LiteralPath (Join-Path $out 'TrainingPreviewTrust.cs') -Encoding ascii
+$csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$wpf=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\WPF'
+$sources=@(Get-ChildItem -LiteralPath (Join-Path $root 'src\Cries.MacDesktop') -Filter '*.cs'|Select-Object -ExpandProperty FullName)
+& $csc /nologo /target:library /optimize+ /define:CRIES_FOV_TRAINING,CRIES_RELEASE_VIEWMODEL "/out:$out\Cries.Desktop.dll" /reference:System.Core.dll /reference:System.Web.Extensions.dll /reference:System.Xaml.dll "/resource:$root\assets\brand\cries-wordmark-c-v1.svg,Cries.Wordmark.svg" "/reference:$wpf\PresentationFramework.dll" "/reference:$wpf\PresentationCore.dll" "/reference:$wpf\WindowsBase.dll" "/reference:$wpf\UIAutomationProvider.dll" "/reference:$wpf\UIAutomationTypes.dll" $sources (Join-Path $out 'TrainingPreviewTrust.cs')
+if($LASTEXITCODE-ne0){throw 'Persistent runtime settings build failed'}
+$icon=Join-Path $root 'build\launcher-tools\icon.ico';$iconArgs=@();if(Test-Path -LiteralPath $icon){$iconArgs+='/win32icon:'+$icon}
+& $csc /nologo /target:winexe /optimize+ "/out:$out\Cries.exe" @iconArgs /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.Desktop\Launcher.cs')
+if($LASTEXITCODE-ne0){throw 'Persistent runtime launcher build failed'}
+$m.purpose='persistent-viewmodel-runtime';$m.trainingPreview=$false
+$m|Add-Member -NotePropertyName releaseViewmodel -NotePropertyValue $true
+$m|Add-Member -NotePropertyName installBuild -NotePropertyValue $InstallBuild
+$m|Add-Member -NotePropertyName desktopSha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'Cries.Desktop.dll')).Hash
+$m|Add-Member -NotePropertyName launcherSha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'Cries.exe')).Hash
+$m|Add-Member -NotePropertyName baseline -NotePropertyValue '0.3.0-macos-v3-30'
+$m|Add-Member -NotePropertyName sourceCatalogCount -NotePropertyValue 2
+if($ReviewedSourceCatalog){$policy=Get-Content -LiteralPath $ReviewedSourceCatalog -Raw|ConvertFrom-Json;if($policy.Schema-ne1-or$policy.Instance-ne'Android_1'-or$policy.Package-ne'com.axlebolt.standoff2'-or@($policy.Entries).Count-gt62){throw 'Invalid reviewed source policy'};Copy-Item -LiteralPath $ReviewedSourceCatalog -Destination (Join-Path $out 'reviewed-source-variants.json');$m|Add-Member -NotePropertyName sourcePolicySha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'reviewed-source-variants.json')).Hash}
+$m|Add-Member -NotePropertyName coverage -NotePropertyValue 'Reviewed shared gun/arms sources and compatible first-person render pipeline; all-weapon/map acceptance pending'
+foreach($name in @('Install-CriesViewmodelRuntime.ps1','ViewmodelRuntimeTransaction.ps1')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $out}
+$m|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
+Write-Output $out

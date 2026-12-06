@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Cries.Desktop {
+ internal sealed class KeyHintPreference {public bool Enabled=false;public double Opacity=.35;}
+ internal sealed class KeyHintStore {
+  readonly string path;Dictionary<string,KeyHintPreference> values=new Dictionary<string,KeyHintPreference>();
+  public KeyHintStore(string file){path=file;if(File.Exists(path))values=new JavaScriptSerializer().Deserialize<Dictionary<string,KeyHintPreference>>(File.ReadAllText(path))??values;}
+  public KeyHintPreference Get(string package){KeyHintPreference value;if(!values.TryGetValue(package,out value))values[package]=value=new KeyHintPreference();if(double.IsNaN(value.Opacity)||double.IsInfinity(value.Opacity))value.Opacity=.35;value.Opacity=Math.Max(0,Math.Min(1,value.Opacity));return value;}
+  public void Save(){Directory.CreateDirectory(Path.GetDirectoryName(path));string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(temporary,new JavaScriptSerializer().Serialize(values));if(File.Exists(path))File.Replace(temporary,path,null);else File.Move(temporary,path);}finally{if(File.Exists(temporary))File.Delete(temporary);}}
+ }
+ internal sealed class KeyHintLabel {public string Text;public double X,Y;}
+ internal static class KeyHintLayout {
+  static double Value(Dictionary<string,object> control,string key){double value;return double.TryParse(KeymapDocument.Text(control,key),NumberStyles.Float,CultureInfo.InvariantCulture,out value)&&!double.IsNaN(value)&&!double.IsInfinity(value)?value:0;}
+  public static List<KeyHintLabel> Read(KeymapDocument document){var result=new List<KeyHintLabel>();foreach(var control in document.Controls){object shown;if(control.TryGetValue("ShowOnOverlay",out shown)&&!Convert.ToBoolean(shown))continue;if(control.TryGetValue("IsVisibleInOverlay",out shown)&&!Convert.ToBoolean(shown))continue;bool swipe=KeymapDocument.Text(control,"Type")=="Swipe";if(!swipe&&(!control.ContainsKey("X")||!control.ContainsKey("Y")))continue;string text=KeymapDocument.Caption(control);if(KeymapDocument.Text(control,"Type")=="Dpad")text=string.Join(" ",new[]{"KeyUp","KeyLeft","KeyDown","KeyRight"}.Select(k=>KeymapDocument.Text(control,k)).Where(k=>!string.IsNullOrWhiteSpace(k)));if(string.IsNullOrWhiteSpace(text))continue;double x=Value(control,swipe?"X1":"X")+Value(control,"XOverlayOffset"),y=Value(control,swipe?"Y1":"Y")+Value(control,"YOverlayOffset");result.Add(new KeyHintLabel{Text=text,X=Math.Max(0,Math.Min(100,x)),Y=Math.Max(0,Math.Min(100,y))});}return result;}
+  public static Rect Fit(double width,double height,double guestWidth,double guestHeight){if(width<=0||height<=0||guestWidth<=0||guestHeight<=0)return Rect.Empty;double scale=Math.Min(width/guestWidth,height/guestHeight);return new Rect((width-guestWidth*scale)/2,(height-guestHeight*scale)/2,guestWidth*scale,guestHeight*scale);}
+ }
+ internal sealed class GameKeyHints:IDisposable {
+  readonly Shell shell;readonly KeyHintStore store;readonly Func<bool> isForeground;readonly DispatcherTimer timer;Window layer;Canvas canvas;string package="";DateTime modified;long length;double lastWidth=-1,lastHeight=-1,lastGuestWidth=-1,lastGuestHeight=-1;bool disposed,failed;
+  List<KeyHintLabel> labels=new List<KeyHintLabel>();
+  public GameKeyHints(Shell owner):this(owner,NativeSurface.IsForeground){}
+  internal GameKeyHints(Shell owner,Func<bool> foregroundProbe){if(foregroundProbe==null)throw new ArgumentNullException("foregroundProbe");isForeground=foregroundProbe;shell=owner;store=new KeyHintStore(Path.Combine(shell.Bridge.Root,"profiles","key-hints",shell.Bridge.Vm+".json"));timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(200)};timer.Tick+=(s,e)=>Sync();shell.Window.Activated+=LifecycleChanged;shell.Window.Deactivated+=LifecycleChanged;shell.Window.StateChanged+=LifecycleChanged;shell.Window.IsVisibleChanged+=VisibilityChanged;}
+  void LifecycleChanged(object sender,EventArgs e){Sync();}void VisibilityChanged(object sender,DependencyPropertyChangedEventArgs e){Sync();}
+  public UIElement Controls(string app){var value=store.Get(app);var body=new StackPanel();var enabled=new CheckBox{Content="游戏中显示键位",IsChecked=value.Enabled,Foreground=UI.Ink,FontSize=14};C.Switch(enabled);AutomationProperties.SetName(enabled,"游戏中显示键位");body.Children.Add(enabled);var row=new Grid{Margin=new Thickness(0,12,0,0)};row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.Children.Add(UI.Text("键位可见度",13));var level=UI.Text(Math.Round(value.Opacity*100)+"%",13,UI.Muted);Grid.SetColumn(level,1);row.Children.Add(level);body.Children.Add(row);var slider=new Slider{Minimum=0,Maximum=100,Value=Math.Round(value.Opacity*100),IsSnapToTickEnabled=true,TickFrequency=1,Margin=new Thickness(0,9,0,0),IsEnabled=value.Enabled};UI.DarkSlider(slider);AutomationProperties.SetName(slider,"游戏键位可见度");body.Children.Add(slider);
+   Action persist=()=>shell.Guard("键位显示偏好",()=>{store.Save();Sync();});enabled.Checked+=(s,e)=>{value.Enabled=true;slider.IsEnabled=true;persist();};enabled.Unchecked+=(s,e)=>{value.Enabled=false;slider.IsEnabled=false;persist();};slider.ValueChanged+=(s,e)=>{value.Opacity=slider.Value/100;level.Text=Math.Round(slider.Value)+"%";if(layer!=null&&package==app)layer.Opacity=value.Opacity;if(!slider.IsMouseCaptureWithin)persist();};slider.PreviewMouseLeftButtonUp+=(s,e)=>persist();return body;
+  }
+  void EnsureLayer(){if(layer!=null)return;canvas=new Canvas{Background=Brushes.Transparent,ClipToBounds=true,IsHitTestVisible=false};layer=new Window{Title="Cries 键位提示",Owner=shell.Window,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Focusable=false,IsHitTestVisible=false,Content=canvas,Left=-10000,Top=-10000,Width=1,Height=1};layer.SourceInitialized+=(s,e)=>NativeSurface.MakePassive(layer);}
+  public void Sync(){if(disposed)return;try{string selected=shell.Bridge.SelectedPackage;bool game=!string.IsNullOrWhiteSpace(selected)&&selected!="com.bluestacks.appmart"&&shell.Bridge.SelectedTab!=shell.Bridge.HomeTab;var preference=store.Get(game?selected:"com.axlebolt.standoff2");if(!game||!preference.Enabled||shell.HintsSuppressed||!shell.Window.IsVisible||shell.Window.WindowState==WindowState.Minimized||!isForeground()||preference.Opacity<=0){timer.Stop();Hide();return;}if(!timer.IsEnabled)timer.Start();var viewport=R.Get(shell.Window,"mFrontendGrid") as FrameworkElement;if(viewport==null||!viewport.IsVisible||viewport.ActualWidth<1||viewport.ActualHeight<1){Hide();return;}
+    string file=shell.Bridge.KeymapPath(selected);if(!File.Exists(file)){Hide();return;}var info=new FileInfo(file);bool redraw=selected!=package||modified!=info.LastWriteTimeUtc||length!=info.Length;if(redraw){labels=KeyHintLayout.Read(new KeymapDocument(file));package=selected;modified=info.LastWriteTimeUtc;length=info.Length;}
+    EnsureLayer();var source=PresentationSource.FromVisual(shell.Window);if(source==null){Hide();return;}var point=source.CompositionTarget.TransformFromDevice.Transform(viewport.PointToScreen(new Point()));if(layer.Left!=point.X)layer.Left=point.X;if(layer.Top!=point.Y)layer.Top=point.Y;double width=viewport.ActualWidth,height=viewport.ActualHeight;var registry=R.Get(shell.Window,"EngineInstanceRegistry");double guestWidth=Convert.ToDouble(R.Get(registry,"GuestWidth")),guestHeight=Convert.ToDouble(R.Get(registry,"GuestHeight"));if(redraw||lastWidth!=width||lastHeight!=height||lastGuestWidth!=guestWidth||lastGuestHeight!=guestHeight){layer.Width=width;layer.Height=height;Draw(width,height,guestWidth,guestHeight);lastWidth=width;lastHeight=height;lastGuestWidth=guestWidth;lastGuestHeight=guestHeight;}layer.Opacity=preference.Opacity;if(!layer.IsVisible)layer.Show();failed=false;
+   }catch(Exception e){Hide();if(!failed)Entry.Log("game-key-hints",e);failed=true;}}
+  void Draw(double width,double height,double guestWidth,double guestHeight){canvas.Children.Clear();var fit=KeyHintLayout.Fit(width,height,guestWidth,guestHeight);if(fit.IsEmpty)return;foreach(var item in labels){var text=UI.Text(item.Text,12);text.HorizontalAlignment=HorizontalAlignment.Center;var chip=new Border{Child=text,MinWidth=28,Height=28,Padding=new Thickness(7,0,7,0),Background=UI.Brush("#E6161A20"),BorderBrush=UI.Brush("#B3CAD1DC"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(7)};chip.Measure(new Size(double.PositiveInfinity,28));double w=chip.DesiredSize.Width;Canvas.SetLeft(chip,Math.Max(0,Math.Min(width-w,fit.X+fit.Width*item.X/100-w/2)));Canvas.SetTop(chip,Math.Max(0,Math.Min(height-28,fit.Y+fit.Height*item.Y/100-14)));canvas.Children.Add(chip);}}
+  void Hide(){if(layer!=null&&layer.IsVisible)layer.Hide();}
+  public void Dispose(){if(disposed)return;disposed=true;timer.Stop();shell.Window.Activated-=LifecycleChanged;shell.Window.Deactivated-=LifecycleChanged;shell.Window.StateChanged-=LifecycleChanged;shell.Window.IsVisibleChanged-=VisibilityChanged;if(layer!=null)layer.Close();}
+ }
+}
+

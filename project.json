@@ -1,0 +1,217 @@
+{
+  "name": "Cries",
+  "brand": {
+    "selectedConcept": "C",
+    "wordmark": "assets/brand/cries-wordmark-c-v1.svg",
+    "transparentPng": "assets/brand/cries-wordmark-c-vector-v1.png",
+    "status": "selected-direction-vector-redraw-v1"
+  },
+  "stage": "v3-ui30-viewmodel-rc11-c1",
+  "uiWorkflow": {
+    "mockupFirst": true,
+    "explicitInstructionBeforeImplementation": true,
+    "approvalFile": "docs/ui-approvals.json"
+  },
+  "projectRoot": "D:\\Cries.prj",
+  "paths": {
+    "installer": "base/installer/BlueStacks-Installer_4.220.0.4001_amd64_native.exe",
+    "extractedFiles": "base/extracted",
+    "inspection": "inspect",
+    "documents": "docs"
+  },
+  "purpose": "Standoff 2 focused BlueStacks client customization",
+  "keymap": {
+    "defaultCandidate": "profiles/so2/user-keymap-v1.cfg",
+    "manifest": "profiles/so2/manifest.json",
+    "preserveUserBindings": true,
+    "aspectRatioSelectionRequired": false,
+    "runtimeImportVerified": true,
+    "runtimeSelectedSchemeEqual": true
+  },
+  "distribution": {
+    "defaultInstanceMode": "Android N-64 (32 bit apps)",
+    "androidFamily": "Nougat",
+    "androidArchitecture": "64-bit",
+    "appMode": "32-bit apps",
+    "manualInstanceCreationRequired": false,
+    "firstLaunch": "provision-and-launch-correct-mode-automatically",
+    "cleanImageRequired": true,
+    "modeMappingVerified": true,
+    "gameCompatibilityVerified": true,
+    "cleanProvisionRuntimeVerified": false,
+    "bootstrap": "scripts/Initialize-Cries.ps1",
+    "freshCreationVerified": true,
+    "freshFirstBootVerified": false
+  },
+  "base": {
+    "version": "4.220.0.4001",
+    "androidArchitecture": "64-bit",
+    "oem": "bgp64",
+    "installerSha256": "21F7BD552839B327B1F9437D067E0E5E2C282A7EB2D893A09DEB7FAD3281979A"
+  },
+  "websiteIntegration": {
+    "stage": "later",
+    "enabled": false,
+    "note": "Prioritize completing the emulator before integration with the user's website."
+  },
+  "verification": {
+    "baseStaticInspection": "confirmed",
+    "currentGameCompatibility": "original-base-training-ground-observed",
+    "gameInstallation": "adb-confirmed-1.1.0-armeabi-v7a",
+    "modifiedClientRuntime": "cold-boot-home-so2-menu-fullscreen-settings-verified; see report for coverage",
+    "performanceImprovement": "not-measured",
+    "existingInstanceLaunch": "verified-game-and-engine-process-preserved",
+    "originalFactoryImages": "byte-identical-to-installer",
+    "temporaryFreshInstance": "created-abi7-verified-cleaned-original-engine-preserved"
+  },
+  "workPriorities": {
+    "updatedByUser": "2026-12-02",
+    "current": [
+      "review-running-dark-desktop-v2-first-version",
+      "complete-native-tool-and-settings-integration",
+      "verify-native-frame-pacing-before-claiming-over-240"
+    ],
+    "workingBaseline": "existing-so2-installation-and-mature-keymap",
+    "standaloneCompatibilityAcceptanceRequiredNow": false,
+    "changeSpecificRegressionRequired": true,
+    "releasePreparation": [
+      "clean-instance-first-boot",
+      "default-installer-and-shortcut-integration",
+      "cold-start-upgrade-and-fresh-windows-acceptance"
+    ],
+    "note": "Deferred acceptance remains unverified; user confidence is not recorded as a completed test."
+  },
+  "performance": {
+    "scope": "emulator-internal-shippable-optimizations",
+    "priority": "remove-verified-unrelated-emulator-content",
+    "hostTuningEnabled": false,
+    "renderExperiment": "profiles/render/render-ab-v1.json",
+    "renderBackendApplied": false,
+    "liveRenderCapture": "archived-user-stopped-route-reference-restored",
+    "ipcExperiments": "deferred-not-installed",
+    "fpsImprovementVerified": false,
+    "activeRenderTestMode": 1,
+    "activeRenderTestAdoptedAsDefault": false,
+    "measurementCalibrationRequired": false,
+    "renderRouteStatus": "stopped-by-user-2026-12-02",
+    "measurementCalibrationStatus": "unresolved-archived-not-current-work",
+    "fpsTarget": {
+      "normalCap": 60,
+      "highFpsCap": 1000,
+      "enabledTransition": "preserve-current-target",
+      "disabledTransition": "clamp-to-60",
+      "managed60And240LimitsLocated": true,
+      "nativeUnlockVerified": false,
+      "liveConfigChanged": true,
+      "plan": "docs/FPS-1000-PLAN.md",
+      "managedLimitChanged": true,
+      "configAndGuest1000Accepted": true,
+      "restartPersistenceVerified": true,
+      "profile": "profiles/performance/fps-60-1000-v1.json"
+    }
+  },
+  "cleanup": {
+    "report": "docs/EMULATOR-CLEANUP.md",
+    "manifest": "inspect/cleanup-pass1-manifest.json",
+    "verification": "inspect/cleanup-pass1-verification.json",
+    "tool": "scripts/Manage-CriesCleanup.py",
+    "status": "safe-file-pass-applied",
+    "quarantinedFiles": 1367,
+    "quarantinedBytes": 13654332,
+    "backup": "backups/cleanup/20261201T184047699575Z",
+    "userKeymapPreserved": true,
+    "processContinuityVerified": true,
+    "coldBootVerifiedAfterCleanup": true,
+    "fpsImprovementVerified": false,
+    "themesCefAndSystemPackagesRemoved": false
+  },
+  "androidLightweight": {
+    "profile": "profiles/android/lightweight-v1.json",
+    "report": "docs/ANDROID-LIGHTWEIGHT.md",
+    "tool": "scripts/Manage-CriesAndroidLite.py",
+    "snapshot": "backups/android-lite/20261201T190014Z/state.json",
+    "status": "three-background-packages-disabled-user0",
+    "gameMenuObserved": true,
+    "userKeymapUnchanged": true,
+    "protectedPackageStatesUnchanged": true,
+    "gameCenterRemoved": false,
+    "homeAnalyticsDisabled": false,
+    "contactsSyncRestoredAndProtected": true,
+    "appliedToReleaseImage": false,
+    "gameplayRegressionTested": false,
+    "restartAfterProfileTested": true,
+    "fpsGainVerified": false,
+    "note": "Android package retained; client game-center UI removed separately in V2."
+  },
+  "visualCleanup": {
+    "version": "dark-desktop-v2",
+    "state": "implemented-first-development-version",
+    "plan": "docs/DARK-DESKTOP-V2.md",
+    "mainPreview": "assets/previews/dark-desktop-v2/home-v2.png",
+    "menuPreview": "assets/previews/dark-desktop-v2/toolbox-v2.png",
+    "startupDestination": "my-games",
+    "removeGameCenter": true,
+    "removeEmulatorAds": true,
+    "sidebarEssentials": [
+      "android-back",
+      "keymapping",
+      "cursor-lock",
+      "fullscreen",
+      "volume",
+      "screenshot",
+      "settings",
+      "toolbox"
+    ],
+    "navigation": [
+      "pinned-my-games",
+      "android-back",
+      "local-app-drawer"
+    ],
+    "overflowTools": [
+      "keymapping",
+      "cursor-lock",
+      "fullscreen",
+      "screenshot",
+      "screen-recording",
+      "volume",
+      "install-apk",
+      "shared-files",
+      "multi-instance-manager",
+      "operation-recorder",
+      "rotation",
+      "settings"
+    ],
+    "explicitInstructionAfterPreviewRequired": true,
+    "previousPlan": "docs/MAIN-CLIENT-PREVIEW.md",
+    "settingsPreview": "assets/previews/dark-desktop-v2/settings-highfps-v2.png",
+    "reference": "C:/Users/danie/Downloads/2026-11-12 13-03-20.gif",
+    "referenceResolution": [
+      400,
+      169
+    ],
+    "layout": "desktop-clock-local-search-bottom-app-dock-top-emulator-tools",
+    "preserveToolCapabilities": true,
+    "toolPresentation": "top-toolbar-plus-grouped-toolbox",
+    "build": "0.2.0-v2-first-12",
+    "report": "docs/V2-FIRST-IMPLEMENTATION.md",
+    "startupRuntimeVerified": true,
+    "gameCenterUiRemoved": true,
+    "knownPromotionPathsDisabled": true,
+    "allBackgroundAdvertisingRemovedVerified": false
+  },
+  "developmentEntry": {
+    "executable": "Cries.exe",
+    "mode": "existing-abi7-instance-forwarder",
+    "freshProvisioning": false,
+    "manifestValidation": true,
+    "releaseInstaller": false
+  },
+  "repository": "https://github.com/TrezzyCode/Cries_Emulator",
+  "viewmodel": {
+    "runtime": "rc11",
+    "catalogRevision": "c1",
+    "extraReviewedPairs": 22,
+    "normalLaunch": "Cries.exe",
+    "universalAcceptance": false
+  }
+}

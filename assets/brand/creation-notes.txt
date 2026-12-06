@@ -1,0 +1,29 @@
+Cries Logo creation record
+
+Selected direction: C wordmark, explicitly selected by the user.
+Concepts generated with the built-in image_gen tool. Two transparent extraction attempts retained edge artifacts and were not selected for project use. The clean project SVG is a native path redraw of concept C, rendered directly to PNG with the bundled sharp renderer; it is not a bitmap edit or an automatic trace.
+Production source: cries-wordmark-c-v1.svg
+Color: #F3F0E9, transparent background.
+Current exports: SVG, transparent PNG, opaque dark preview. No ICO or full kit produced yet.
+
+CONCEPT PROMPT
+Use case: logo-brand. Create a polished identity concept overview for "Cries", a premium Windows Android emulator focused on Standoff 2. Brand adjectives: dark, refined, precise, powerful, restrained. This is a first-round logo concept sheet for review, not a finished brand kit.
+
+Composition: one wide landscape canvas, three equally spaced columns labeled only A, B, C in small neutral type. Flat near-black charcoal background, warm off-white marks, extremely clean high-contrast vector-like edges. Each column presents one large original mark/wordmark with ample breathing room and one small understated app-icon-size study below it. No decorative frames, no marketing copy, no fake UI, no photography, no 3D mockups, no gradients, no chrome, no glow, no shadows. All three designs must look genuinely different and be visibly resolved and usable, with generous negative spaces and strong silhouettes.
+
+A: a distinctive custom capital C letterform, constructed from a substantial softly squared open ring with one precise diagonal cut in its right opening. Refined and optically balanced, substantial enough to work as a small taskbar icon. Under the large symbol, the exact word "Cries" in a quiet beautifully spaced bespoke sans-serif wordmark. Avoid the appearance of a generic esports shield or a stock tech C.
+
+B: an abstract folded teardrop emblem, referencing the name Cries subtly, made from two bold interlocking flat shapes with one clean central negative-space incision. Nearly square footprint, compact, confident, elegant rather than sad, no face, eye, or literal tears. Under the large emblem, the exact word "Cries" in a refined bespoke sans-serif wordmark.
+
+C: a wordmark-first concept: the exact word "Cries", custom drawn, dark luxury editorial meets performance software, medium-heavy contemporary letterforms, a distinctive open C and carefully considered r and i, subtle precise cuts, excellent legibility, no italic racing font. For the small icon study extract the same custom C.
+
+Text must read exactly "Cries", capital C followed by lowercase r i e s. Labels exactly "A", "B", "C". No extra text or slogans. Original designs, no imitation of existing emulator, gaming, fashion, or browser logos. Sophisticated professional identity design, one-color simplicity, not a rendered object.
+
+EXTRACTION PROMPT
+Use case: logo-brand / precise-object-edit. The reference is a three-column Cries identity concept board labeled A, B, C. The user has selected C, the wordmark in the RIGHTMOST column. Extract and faithfully refine ONLY that rightmost large Cries wordmark into a standalone clean transparent-background logo asset. Preserve its actual custom letter shapes, medium-heavy geometry, open capital C, diagonal terminal cuts, square i dot, lowercase r i e s, horizontal proportions and distinctive visual character. Text must read exactly "Cries". Do not use the left column A emblem or center B teardrop. Do not include the small C icon, concept label C, any labels, backdrop, frames or mockup.
+
+Composition: one horizontal wordmark centered in a landscape transparent canvas, logo taking most of the canvas width with even clear padding on all sides. Flat uniform solid warm off-white #F3F0E9 fill, fully opaque letter interiors, crisp smooth vector-like edges, only edge anti-aliasing. No texture, gradient, shadows, metallic shading, bevel, glow, distress or simulated transparency checkerboard. Make transparency real alpha. Refine edge cleanliness and optical spacing only; do not redesign or add new decoration. This asset will appear on dark premium emulator UI.
+
+CLEANUP ATTEMPT PROMPT
+Use case: logo-brand refinement. Re-render the reference Cries wordmark as CLEAN SOLID TYPOGRAPHIC SHAPES on a genuinely transparent background. Preserve the custom Cries letter geometry and diagonal cuts closely. Exact text "Cries". Completely REMOVE every speckle, splash, halo, edge dirt and all residual pixels surrounding the five letters. The ONLY visible pixels must belong to the five letterforms and the single square dot above the i. All other pixels, including the C opening and e counter, must have alpha=0. Solid uniform warm-white #F3F0E9 letters, alpha=255 in interiors, with a very narrow normal smooth antialias only at the edges. No texture of any kind. Do not reproduce the distressed background artifacts in the reference. Rebuild the crisp clean outlines, do not trace the splatter. Flat vector-logo appearance, no outline, no gradient, no shadows. One horizontal wordmark centered with balanced modest transparent padding, landscape canvas. The design is a premium refined software wordmark with capital C and lowercase ries.
+

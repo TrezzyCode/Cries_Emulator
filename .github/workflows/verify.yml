@@ -1,0 +1,29 @@
+name: Verify source
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check public repository contents
+        run: python scripts/Test-CriesRepository.py
+      - name: Download pinned Zig compiler
+        shell: pwsh
+        run: |
+          $lock=Get-Content tools.lock.json -Raw|ConvertFrom-Json
+          New-Item -ItemType Directory -Force .tools/zig | Out-Null
+          Invoke-WebRequest $lock.zig.url -OutFile .tools/zig/zig.zip
+          if((Get-FileHash .tools/zig/zig.zip).Hash-ne$lock.zig.sha256){throw 'Zig archive hash differs'}
+          Expand-Archive .tools/zig/zig.zip .tools/zig
+      - name: Run isolated native checks
+        shell: pwsh
+        run: ./scripts/Test-CriesSource.ps1

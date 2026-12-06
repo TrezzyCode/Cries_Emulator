@@ -1,0 +1,47 @@
+{
+  "id": "android-lite-v1",
+  "baseVersion": "4.220.0.4001",
+  "sdk": 25,
+  "mode": "per-user-package-disable-no-uninstall-no-data-clear",
+  "instanceMode": "Android N-64 (32 bit apps)",
+  "targets": [
+    {
+      "package": "com.android.printspooler",
+      "action": "disable-user",
+      "state": 3,
+      "apkSha256": "09F533379EB432BFE3CC1B2F74DDC4D061BDCEAEC1742F4054C95EC7E9947EA0"
+    },
+    {
+      "package": "com.android.printservice.recommendation",
+      "action": "disable-user",
+      "state": 3,
+      "apkSha256": "35564745189CD758236659B4E6A98BB97C5DA81A3A98B6C0544C36E25B3A6D86"
+    },
+    {
+      "package": "com.google.android.syncadapters.calendar",
+      "action": "disable-user",
+      "state": 3,
+      "apkSha256": "CE3A2AB097DB6EF4883EAB4BD6F14C78902C3594F8858F121C6DE1B82D02D56A"
+    }
+  ],
+  "protectedPackages": [
+    "com.axlebolt.standoff2",
+    "com.google.android.gms",
+    "com.google.android.gsf",
+    "com.google.android.gsf.login",
+    "com.google.android.play.games",
+    "com.android.vending",
+    "com.android.chrome",
+    "com.android.inputmethod.latin",
+    "com.bluestacks.BstCommandProcessor",
+    "com.bluestacks.appguidance",
+    "com.bluestacks.appmart",
+    "com.bluestacks.home",
+    "com.android.providers.contacts",
+    "com.android.providers.calendar",
+    "com.google.android.syncadapters.contacts"
+  ],
+  "tool": "scripts/Manage-CriesAndroidLite.py",
+  "scope": "existing-instance-verified-not-baked-into-release-image",
+  "performanceGainVerified": false
+}

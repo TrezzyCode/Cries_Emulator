@@ -1,0 +1,200 @@
+{
+  "Schema": 1,
+  "Instance": "Android_1",
+  "Package": "com.axlebolt.standoff2",
+  "Entries": [
+    {
+      "Reviewed": true,
+      "Vertex": "e5c017c896c87a79c6460c0b2bd9b109bb7b9dfc62fe7dd4419c3e828ac80392",
+      "Fragment": "1d7e3e206fa03fce832b233ff1094ad6ffd79912cd8296ff306aaea12d7f4ed7",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/fog-variant-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "e214f06264b9919afc44005a967eb8af9d1904f4e17fb1cb57cdd1a176c5b088",
+      "Fragment": "61d45cf13c587c58e70ebdf61ae5b74220e4e0add05c36f8d2776e2c5641496c",
+      "Role": "arms",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/fog-variant-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "74f559550787a2d05e57feab8243643ce200a458c3a8d61804817e254edbf9d4",
+      "Fragment": "dc32140cfc93a3ae9038b84e798145a906f3ee28e990c7efdd9f188e21556da6",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/pbr-variant-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "74f559550787a2d05e57feab8243643ce200a458c3a8d61804817e254edbf9d4",
+      "Fragment": "74c48e8ca07c0c8df54444a6fa375618f63ea56898c3ebd8c1e639abd3066572",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/pbr-variant-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "74f559550787a2d05e57feab8243643ce200a458c3a8d61804817e254edbf9d4",
+      "Fragment": "b2ddbd5d42ee7d67ad7ea3f48795620d9453445bbeb1f3c65f63718f8beba07e",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/pbr-variant-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "dcd3fbdfd35108a469b16f0cc1ee781eda7f7f772fd3f4311a47135130d91878",
+      "Fragment": "9d01e1c1899c4438bef1de4c6472bf4c392ed2da802b509220e4e27680a58916",
+      "Role": "arms",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/less-pass-review-20261205.json",
+      "AllowDepthLess": true
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "8dd209d549e7b7f8284c88d399ac6a7826ccdc469fcb9d90d2771d836b40d919",
+      "Fragment": "56557794693c18d8361ee3ae4008fa32f164e59971cbc2c90c032692a39ca812",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/color-pass-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "997636647a82c7d9339507d4a2d340f64375ca4bf5c3ff7251813b096b72d918",
+      "Fragment": "daf646c265340de179be5e0b0c2561a6f08bda25bac040a112d6c050c793a1c7",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "Evidence": "inspect/viewmodel-runtime/color-pass-review-20261205.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "d8bfec33d75d26d1c91d0edfee27618c3438b73c410b58597b98bf3277e467f5",
+      "Fragment": "5e7e2a0d2cc4922594b50535f1b993d4abd0b5a769e1aabe9f10d988dedec1a4",
+      "Role": "weapon",
+      "Evidence": "inspect/viewmodel-runtime/famas-lit-variant-review-20261205.json",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "2222d4003a5476c38caa26f52dad19866f139299e955f8897aa32ef5135770b8",
+      "Fragment": "d324c349cba52215ed6baf8ae8e3f9ea3b9f43a923d0e9f761e0f823ae1b07e3",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "2b8f04d500473dfb7719abe09d69cc2cf00fb596875a936a66a2b3abade4692b",
+      "Fragment": "2fa58106f660e1ea78f40b37696884ab8e43512ad9a3ba185764751ce551c0b7",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "2b8f04d500473dfb7719abe09d69cc2cf00fb596875a936a66a2b3abade4692b",
+      "Fragment": "c5f1480713fb8f84654400d81cb01e6ab4ac3112d8db36d446fc5f2dea059161",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "5171912e2b8177b17bd9be590d96f58e1a7f170011266de138eecc3578c8dfc5",
+      "Fragment": "09684cf8c3bcb44d00235feb0558d408fe95acacdab79f5e487e71ba17c5c63a",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "5ac0331312f74ab57bdae2721faf8085e235788e61246c83dc3ead7912209607",
+      "Fragment": "c80e500ab4615b0cc17a80704eea04f07ca97e56cb2186314ea6c1933158eeec",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "74f559550787a2d05e57feab8243643ce200a458c3a8d61804817e254edbf9d4",
+      "Fragment": "9b879447b85aa7bf6e1512fb3f74d7f6b79e7ec758094b6a97ea710f08a6f1d5",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "996f31aa11f452d44ec41eef7c64b385a022a21395f2345a909add5f063de775",
+      "Fragment": "1d7e3e206fa03fce832b233ff1094ad6ffd79912cd8296ff306aaea12d7f4ed7",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "f7883c42ad02a5aa278486aaa0179dced409d5ccd1f45bba66a5f2d2081db0a6",
+      "Fragment": "0606b68d6ff51b558998d94f9a040309cdc440aa6f09c5588ae1d78ef027d14f",
+      "Role": "arms",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": true,
+      "Evidence": "inspect/viewmodel-runtime/material-coverage-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "9586167ef4e4d768f5aebe652b9f76f28c853e1de9828e5b809685d107a32212",
+      "Fragment": "4eae58afa0451bd326f1555e43b294b064cea52ba9448f04f299cb97f782c151",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/sticker-pass-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "dac8972ca5aea19467b0642a293032e620db017d42f5b68044b594a5b9639d5e",
+      "Fragment": "a4ffe32eace3be780d6ef08e75bd73d6538207af2074eb20ba3181ab6239b1d0",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/sticker-pass-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "ed9d3f19736ad963b92ea4bdbb3641a5f2d90b89c6e2bc39f0d140333b368f41",
+      "Fragment": "80865dbeb7344627920c308e89f62c785d23fe36429fbd7372ce7b919854446d",
+      "Role": "weapon",
+      "AllowDepthOnly": true,
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/sticker-depth-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "58f82fc6769050d1d63b209ba7e4505310d3a02ecdf04536725aa94a79da84f3",
+      "Fragment": "2b5d72e2d83a2e100f49905b924219b68f23799a5259ca940014a4e50c45b782",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/sticker-depth-review-20261206.json"
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "6619785095ba6a1995c61a520c9ce1ee468b8a186c1e0165069f238992e6388b",
+      "Fragment": "d193d71b7bf92fe3143c58accd8cc5fad6fd5a7407ad541f329467fdbd1d3eb7",
+      "Role": "weapon",
+      "AllowDepthOnly": false,
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false,
+      "Evidence": "inspect/viewmodel-runtime/sniper-sticker-review-20261206.json"
+    }
+  ]
+}

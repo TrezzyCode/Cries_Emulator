@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Cries.Viewmodel;
+
+namespace Cries.FovTraining {
+ internal static class RuntimeProgram {
+  static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
+  static string Hash(string path){using(var f=File.OpenRead(path))using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(f)).Replace("-","");}
+  static void Save(string path,object value){string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temp,Json.Serialize(value));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}
+  static void Pin(string path,string expected){if(!File.Exists(path)||Hash(path)!=expected)throw new InvalidDataException("Runtime payload mismatch: "+Path.GetFileName(path));}
+  static bool Exists(string name){var all=Process.GetProcessesByName(name);bool result=all.Length>0;foreach(var p in all)p.Dispose();return result;}
+  [STAThread] static int Main(string[] args){
+   if(args.Length==2&&args[0]=="--self-test")return SelfTest(args[1]);
+   string status=null;try{
+    if(args.Length!=2)throw new ArgumentException("Expected installed project root and release package");
+    if(new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))throw new InvalidOperationException("Start Cries as an ordinary user; installation alone is elevated");
+    string root=Path.GetFullPath(args[0]),package=Path.GetFullPath(args[1]);
+    if(!string.Equals(root,@"D:\Cries.prj",StringComparison.OrdinalIgnoreCase)||!package.StartsWith(root+@"\build\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Unexpected installed project/package");
+    var manifest=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(package,"manifest.json")));
+    if(!Equals(manifest["purpose"],"persistent-viewmodel-runtime")||!Equals(manifest["controllerSha256"],Hash(Process.GetCurrentProcess().MainModule.FileName)))throw new InvalidDataException("Controller identity mismatch");
+    Pin(@"C:\Program Files\BlueStacks_bgp64\HD-Player.exe","51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD");
+    Pin(@"C:\Program Files\BlueStacks_bgp64\HD-Opengl-Native.dll","F3858993196244A24F55845AEC1E4677F7488A41D68F3780725BC9C48D12EC97");
+    Pin(@"C:\Program Files\BlueStacks_bgp64\opengl32.dll",(string)manifest["dllSha256"]);
+    string client=Path.Combine(root,@"runtime\BlueStacks_bgp64\Client");Pin(Path.Combine(client,"Cries.Desktop.dll"),(string)manifest["desktopSha256"]);
+    bool created;using(var mutex=new Mutex(true,@"Local\CriesViewmodelRuntime-Android_1",out created)){
+     if(!created)return 0;
+     try{
+      // Do not attach after GL initialization, inherit an unknown session or
+      // create a second Android instance. The normal launcher starts us first.
+      if(Exists("Bluestacks")||Exists("HD-Player"))throw new InvalidOperationException("Close the existing emulator normally before first persistent launch");
+      string inspect=Path.Combine(root,@"inspect\viewmodel-runtime");Directory.CreateDirectory(inspect);status=Path.Combine(inspect,"latest-status.json");
+      using(var channel=new Channel(true))using(var audit=new ProgramAudit(channel.Name))using(var catalog=new LiveCatalog(channel.Name,root))using(var bridge=new ProfileBridge(root,"Android_1","com.axlebolt.standoff2",channel)){
+       if(!bridge.Refresh())throw new IOException("Initial profile read failed");channel.Armed=true;channel.Write();
+       string locator=Path.Combine(inspect,"active-session.json");Save(locator,new{schema=3,channel=channel.Name,controllerPid=Process.GetCurrentProcess().Id,controllerSha256=(string)manifest["controllerSha256"],package=package});
+       try{
+        var start=new ProcessStartInfo(Path.Combine(client,"Bluestacks.exe"),"-vmname Android_1"){UseShellExecute=false,WorkingDirectory=client};start.EnvironmentVariables["CRIES_VIEWMODEL_CHANNEL"]=channel.Name;
+        using(var launched=Process.Start(start)){}ulong began=Channel.GetTickCount64(),lastSave=0,closedSince=0,traceUntil=0;long traceRequest=0;bool connected=false,renderUnavailable=false;uint seenNative=0;
+        while(true){
+         if(!bridge.Refresh())throw new IOException("Profile publisher stopped");
+         catalog.Refresh();
+         // Missing/corrupt preferences publish disabled settings. Keep the
+         // service available so the existing settings page can repair them.
+         channel.Armed=bridge.Status=="Valid"&&!renderUnavailable;channel.Write();var state=channel.Read();ulong now=Channel.GetTickCount64();
+         string request=Path.Combine(inspect,"capture-actions.request"),actions=Path.Combine(inspect,"actions-"+Process.GetCurrentProcess().Id);if(File.Exists(request)){long modified=File.GetLastWriteTimeUtc(request).Ticks;if(modified>traceRequest){traceRequest=modified;channel.BeginActionTrace();traceUntil=now+12500;Directory.CreateDirectory(actions);}}if(now<=traceUntil)channel.DrainActions(actions);
+         try{audit.Drain(Path.Combine(inspect,"program-audit-"+Process.GetCurrentProcess().Id));}catch(IOException){/* diagnostics never revoke a valid render lease */}catch(UnauthorizedAccessException){}
+         if(state!=null){
+          connected=true;
+          if(state.Pid!=seenNative){seenNative=state.Pid;renderUnavailable=false;}
+          if(now-lastSave>=1000){Save(status,new{schema=3,status=(state.Flags&8)!=0?"unavailable-original-rendering":"running",profileStatus=bridge.Status,native=state});lastSave=now;}
+          if((state.Flags&16)!=0){
+           channel.Armed=false;channel.Stop=true;channel.Write();Save(status,new{schema=3,status="faulted",profileStatus=bridge.Status,native=state});
+           // A partial upload/restore fault is not a safe renderer fallback.
+           // Ask the original agent for normal shutdown, never force-kill.
+           var stop=new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -File \""+Path.Combine(root,@"scripts\Stop-CriesDevelopmentInstance.ps1")+"\""){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden};using(var p=Process.Start(stop))p.WaitForExit(15000);
+           return 3;
+          }
+          if((state.Flags&8)!=0||((state.Flags&1)==0&&state.Reason>=0x10000)){
+           // Loss of classification/history BEFORE writes is a safe original-
+           // rendering fallback. Keep the game running and disable only this
+           // feature until a new native instance establishes fresh history.
+           renderUnavailable=true;channel.Armed=false;channel.Write();
+           if(now-lastSave>=1000){Save(status,new{schema=3,status="unavailable-original-rendering",profileStatus=bridge.Status,native=state});lastSave=now;}
+          }
+         }
+         if(connected){bool any=Exists("Bluestacks")||Exists("HD-Player");if(any)closedSince=0;else if(closedSince==0)closedSince=now;else if(now-closedSince>3000)break;}
+         if(!connected&&now-began>90000)throw new TimeoutException("Native runtime did not connect in 90 seconds");
+         // A minimized/occluded game can stop presenting for arbitrarily long.
+         // Do not end the service solely because the renderer heartbeat is old.
+         Thread.Sleep(200);
+        }
+        Save(status,new{schema=3,status="stopped",profileStatus=bridge.Status});return 0;
+       }finally{if(File.Exists(locator)){var active=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(locator));if(Convert.ToInt32(active["controllerPid"])==Process.GetCurrentProcess().Id)File.Delete(locator);}}
+      }
+     }finally{mutex.ReleaseMutex();}
+    }
+   }catch(Exception e){try{if(status!=null)Save(status,new{schema=3,status="error",message=e.Message});else File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"runtime-error.log"),DateTime.UtcNow.ToString("o")+" "+e+Environment.NewLine);}catch{}return 1;}
+  }
+  static int SelfTest(string output){try{
+   using(var c=new Channel(true)){
+    if(c.Deadline!=0||c.view.ReadUInt32(4)!=3||!c.Name.StartsWith(@"Local\CriesViewmodel-"))throw new Exception("Release channel identity");
+    c.Publish(new NativeSettings{enabled=1,offset_x=-1,offset_y=1,target_vertical_degrees=120,offset_z=-.3f});c.Armed=true;c.Write();
+    if(c.view.ReadSingle(52)!=-1||c.view.ReadSingle(56)!=1||c.view.ReadSingle(60)!=120||c.view.ReadSingle(12)!=-.3f||c.view.ReadUInt32(28)!=1||c.view.ReadUInt64(32)<=Channel.GetTickCount64()||(c.view.ReadInt32(24)&1)!=0)throw new Exception("Complete settings/renewable lease");
+    c.Armed=false;c.Write();if(c.view.ReadUInt32(28)!=0)throw new Exception("Immediate disable");c.Stop=true;c.Write();if(c.view.ReadUInt32(28)!=2)throw new Exception("Stop gate");
+   }
+   using(var old=new Channel()){if(old.Deadline<=Channel.GetTickCount64()||old.view.ReadUInt32(4)!=2||!old.Name.StartsWith(@"Local\CriesFovTraining-"))throw new Exception("Legacy preview isolation");}
+   Save(output,new{passed=5,scope="Owned release control channel lifecycle, no game acceptance"});return 0;
+  }catch(Exception e){Save(output,new{error=e.ToString()});return 1;}}
+ }
+}

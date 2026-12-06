@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "reviewed": true,
+  "sourcePairs": [
+    {
+      "Reviewed": true,
+      "Vertex": "dcd3fbdfd35108a469b16f0cc1ee781eda7f7f772fd3f4311a47135130d91878",
+      "Fragment": "9d01e1c1899c4438bef1de4c6472bf4c392ed2da802b509220e4e27680a58916",
+      "Role": "arms",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": true
+    }
+  ],
+  "scope": "Sanitized review summary: exact source pair plus independent foreground camera, genuine depth reset and raw draw state are required. Source alone grants no transform. No game shader or captured memory included."
+}

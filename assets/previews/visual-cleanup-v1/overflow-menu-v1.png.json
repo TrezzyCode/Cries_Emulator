@@ -1,0 +1,7 @@
+{
+  "version": "visual-cleanup-v1",
+  "status": "preview-only-awaiting-user-instruction",
+  "generationMode": "built-in-image_gen",
+  "prompt": "Edit this Cries visual review board. Preserve the primary app screenshot, its exact wordmark, typography, palette, Standoff 2 tile, minimal toolbar and lower boot-window preview. Change ONLY the primary screenshot to show the overflow menu open next to the right rail's three-dot ellipsis. Menu opens LEFTWARD into the quiet dark main canvas, never outside the window. A refined dark compact native-looking popover about 220px wide, one row per action, with subtle consistent outline icons and clear legible simplified Chinese. Exact five rows, in this order: 截图 ; 光标锁定 ; 键位提示 ; then a thin divider ; Google Play ; 系统应用 . No keyboard shortcut text, no fake checkmarks, no new product claims. The dark menu must not cover the Standoff 2 tile. Remove the keyboard tooltip and pointer at the upper rail because overflow is now active; place a small pointer at the ellipsis. Update external board heading from 我的游戏 · 方案 V1 to 更多工具 · 方案 V1. The lower 无广告启动页 remains exactly the same. No other changes, no new icons elsewhere. This is a second detail-state preview, not a new design direction.",
+  "implementationApproved": false
+}

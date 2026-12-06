@@ -1,0 +1,17 @@
+{
+  "id": "fps-60-1000-v1",
+  "status": "applied-config-and-guest-verified",
+  "normalMaxSelectableFps": 60,
+  "highMaxSelectableFps": 1000,
+  "minimumSelectableFps": 1,
+  "normalDefaultTargetFps": 60,
+  "enableHighMode": "preserve-current-target",
+  "disableHighMode": "clamp-target-to-60",
+  "managed240LimitChanged": true,
+  "nativeActualOver240Verified": false,
+  "gameActual1000Guaranteed": false,
+  "currentLiveConfigFps": 1000,
+  "currentHighModeEnabled": true,
+  "currentGuestPropertyFps": 1000,
+  "plan": "docs/FPS-1000-PLAN.md"
+}

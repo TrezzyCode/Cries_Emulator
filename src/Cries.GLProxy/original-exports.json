@@ -1,0 +1,1846 @@
+{
+  "systemPath": "C:\\WINDOWS\\System32\\opengl32.dll",
+  "systemSha256": "C11D8D5331DFD90B72DF278FFFCF3DAA7CC2BABD9F09FA88AC564B6C46CF9F79",
+  "entries": [
+    {
+      "name": "GlmfBeginGlsBlock",
+      "ordinal": 1,
+      "rva": "0x1e410"
+    },
+    {
+      "name": "GlmfCloseMetaFile",
+      "ordinal": 2,
+      "rva": "0x1e6b0"
+    },
+    {
+      "name": "GlmfEndGlsBlock",
+      "ordinal": 3,
+      "rva": "0x1e610"
+    },
+    {
+      "name": "GlmfEndPlayback",
+      "ordinal": 4,
+      "rva": "0x1e650"
+    },
+    {
+      "name": "GlmfInitPlayback",
+      "ordinal": 5,
+      "rva": "0x1e280"
+    },
+    {
+      "name": "GlmfPlayGlsRecord",
+      "ordinal": 6,
+      "rva": "0x1e480"
+    },
+    {
+      "name": "glAccum",
+      "ordinal": 7,
+      "rva": "0x27800"
+    },
+    {
+      "name": "glAlphaFunc",
+      "ordinal": 8,
+      "rva": "0x280e0"
+    },
+    {
+      "name": "glAreTexturesResident",
+      "ordinal": 9,
+      "rva": "0x29910"
+    },
+    {
+      "name": "glArrayElement",
+      "ordinal": 10,
+      "rva": "0x29f10"
+    },
+    {
+      "name": "glBegin",
+      "ordinal": 11,
+      "rva": "0x24250"
+    },
+    {
+      "name": "glBindTexture",
+      "ordinal": 12,
+      "rva": "0x29980"
+    },
+    {
+      "name": "glBitmap",
+      "ordinal": 13,
+      "rva": "0x24270"
+    },
+    {
+      "name": "glBlendFunc",
+      "ordinal": 14,
+      "rva": "0x28140"
+    },
+    {
+      "name": "glCallList",
+      "ordinal": 15,
+      "rva": "0x24110"
+    },
+    {
+      "name": "glCallLists",
+      "ordinal": 16,
+      "rva": "0x24130"
+    },
+    {
+      "name": "glClear",
+      "ordinal": 17,
+      "rva": "0x27400"
+    },
+    {
+      "name": "glClearAccum",
+      "ordinal": 18,
+      "rva": "0x27450"
+    },
+    {
+      "name": "glClearColor",
+      "ordinal": 19,
+      "rva": "0x27540"
+    },
+    {
+      "name": "glClearDepth",
+      "ordinal": 20,
+      "rva": "0x27620"
+    },
+    {
+      "name": "glClearIndex",
+      "ordinal": 21,
+      "rva": "0x274e0"
+    },
+    {
+      "name": "glClearStencil",
+      "ordinal": 22,
+      "rva": "0x275d0"
+    },
+    {
+      "name": "glClipPlane",
+      "ordinal": 23,
+      "rva": "0x25fb0"
+    },
+    {
+      "name": "glColor3b",
+      "ordinal": 24,
+      "rva": "0x24320"
+    },
+    {
+      "name": "glColor3bv",
+      "ordinal": 25,
+      "rva": "0x24340"
+    },
+    {
+      "name": "glColor3d",
+      "ordinal": 26,
+      "rva": "0x24360"
+    },
+    {
+      "name": "glColor3dv",
+      "ordinal": 27,
+      "rva": "0x24380"
+    },
+    {
+      "name": "glColor3f",
+      "ordinal": 28,
+      "rva": "0x243a0"
+    },
+    {
+      "name": "glColor3fv",
+      "ordinal": 29,
+      "rva": "0x243c0"
+    },
+    {
+      "name": "glColor3i",
+      "ordinal": 30,
+      "rva": "0x243e0"
+    },
+    {
+      "name": "glColor3iv",
+      "ordinal": 31,
+      "rva": "0x24400"
+    },
+    {
+      "name": "glColor3s",
+      "ordinal": 32,
+      "rva": "0x24420"
+    },
+    {
+      "name": "glColor3sv",
+      "ordinal": 33,
+      "rva": "0x24440"
+    },
+    {
+      "name": "glColor3ub",
+      "ordinal": 34,
+      "rva": "0x24460"
+    },
+    {
+      "name": "glColor3ubv",
+      "ordinal": 35,
+      "rva": "0x24480"
+    },
+    {
+      "name": "glColor3ui",
+      "ordinal": 36,
+      "rva": "0x244a0"
+    },
+    {
+      "name": "glColor3uiv",
+      "ordinal": 37,
+      "rva": "0x244c0"
+    },
+    {
+      "name": "glColor3us",
+      "ordinal": 38,
+      "rva": "0x244e0"
+    },
+    {
+      "name": "glColor3usv",
+      "ordinal": 39,
+      "rva": "0x24500"
+    },
+    {
+      "name": "glColor4b",
+      "ordinal": 40,
+      "rva": "0x24520"
+    },
+    {
+      "name": "glColor4bv",
+      "ordinal": 41,
+      "rva": "0x24550"
+    },
+    {
+      "name": "glColor4d",
+      "ordinal": 42,
+      "rva": "0x24570"
+    },
+    {
+      "name": "glColor4dv",
+      "ordinal": 43,
+      "rva": "0x245a0"
+    },
+    {
+      "name": "glColor4f",
+      "ordinal": 44,
+      "rva": "0x245c0"
+    },
+    {
+      "name": "glColor4fv",
+      "ordinal": 45,
+      "rva": "0x245f0"
+    },
+    {
+      "name": "glColor4i",
+      "ordinal": 46,
+      "rva": "0x24610"
+    },
+    {
+      "name": "glColor4iv",
+      "ordinal": 47,
+      "rva": "0x24640"
+    },
+    {
+      "name": "glColor4s",
+      "ordinal": 48,
+      "rva": "0x24660"
+    },
+    {
+      "name": "glColor4sv",
+      "ordinal": 49,
+      "rva": "0x24690"
+    },
+    {
+      "name": "glColor4ub",
+      "ordinal": 50,
+      "rva": "0x246b0"
+    },
+    {
+      "name": "glColor4ubv",
+      "ordinal": 51,
+      "rva": "0x246e0"
+    },
+    {
+      "name": "glColor4ui",
+      "ordinal": 52,
+      "rva": "0x24700"
+    },
+    {
+      "name": "glColor4uiv",
+      "ordinal": 53,
+      "rva": "0x24730"
+    },
+    {
+      "name": "glColor4us",
+      "ordinal": 54,
+      "rva": "0x24750"
+    },
+    {
+      "name": "glColor4usv",
+      "ordinal": 55,
+      "rva": "0x24780"
+    },
+    {
+      "name": "glColorMask",
+      "ordinal": 56,
+      "rva": "0x276d0"
+    },
+    {
+      "name": "glColorMaterial",
+      "ordinal": 57,
+      "rva": "0x26010"
+    },
+    {
+      "name": "glColorPointer",
+      "ordinal": 58,
+      "rva": "0x29f30"
+    },
+    {
+      "name": "glCopyPixels",
+      "ordinal": 59,
+      "rva": "0x286b0"
+    },
+    {
+      "name": "glCopyTexImage1D",
+      "ordinal": 60,
+      "rva": "0x299a0"
+    },
+    {
+      "name": "glCopyTexImage2D",
+      "ordinal": 61,
+      "rva": "0x29a40"
+    },
+    {
+      "name": "glCopyTexSubImage1D",
+      "ordinal": 62,
+      "rva": "0x29af0"
+    },
+    {
+      "name": "glCopyTexSubImage2D",
+      "ordinal": 63,
+      "rva": "0x29b80"
+    },
+    {
+      "name": "glCullFace",
+      "ordinal": 64,
+      "rva": "0x26070"
+    },
+    {
+      "name": "glDebugEntry",
+      "ordinal": 65,
+      "rva": "0x24030"
+    },
+    {
+      "name": "glDeleteLists",
+      "ordinal": 66,
+      "rva": "0x24150"
+    },
+    {
+      "name": "glDeleteTextures",
+      "ordinal": 67,
+      "rva": "0x29c30"
+    },
+    {
+      "name": "glDepthFunc",
+      "ordinal": 68,
+      "rva": "0x282d0"
+    },
+    {
+      "name": "glDepthMask",
+      "ordinal": 69,
+      "rva": "0x27760"
+    },
+    {
+      "name": "glDepthRange",
+      "ordinal": 70,
+      "rva": "0x294c0"
+    },
+    {
+      "name": "glDisable",
+      "ordinal": 71,
+      "rva": "0x27860"
+    },
+    {
+      "name": "glDisableClientState",
+      "ordinal": 72,
+      "rva": "0x29f60"
+    },
+    {
+      "name": "glDrawArrays",
+      "ordinal": 73,
+      "rva": "0x29f80"
+    },
+    {
+      "name": "glDrawBuffer",
+      "ordinal": 74,
+      "rva": "0x273b0"
+    },
+    {
+      "name": "glDrawElements",
+      "ordinal": 75,
+      "rva": "0x29fa0"
+    },
+    {
+      "name": "glDrawPixels",
+      "ordinal": 76,
+      "rva": "0x287e0"
+    },
+    {
+      "name": "glEdgeFlag",
+      "ordinal": 77,
+      "rva": "0x247a0"
+    },
+    {
+      "name": "glEdgeFlagPointer",
+      "ordinal": 78,
+      "rva": "0x29fd0"
+    },
+    {
+      "name": "glEdgeFlagv",
+      "ordinal": 79,
+      "rva": "0x247c0"
+    },
+    {
+      "name": "glEnable",
+      "ordinal": 80,
+      "rva": "0x27880"
+    },
+    {
+      "name": "glEnableClientState",
+      "ordinal": 81,
+      "rva": "0x29ff0"
+    },
+    {
+      "name": "glEnd",
+      "ordinal": 82,
+      "rva": "0x247e0"
+    },
+    {
+      "name": "glEndList",
+      "ordinal": 83,
+      "rva": "0x240c0"
+    },
+    {
+      "name": "glEvalCoord1d",
+      "ordinal": 84,
+      "rva": "0x27ea0"
+    },
+    {
+      "name": "glEvalCoord1dv",
+      "ordinal": 85,
+      "rva": "0x27ec0"
+    },
+    {
+      "name": "glEvalCoord1f",
+      "ordinal": 86,
+      "rva": "0x27ee0"
+    },
+    {
+      "name": "glEvalCoord1fv",
+      "ordinal": 87,
+      "rva": "0x27f00"
+    },
+    {
+      "name": "glEvalCoord2d",
+      "ordinal": 88,
+      "rva": "0x27f20"
+    },
+    {
+      "name": "glEvalCoord2dv",
+      "ordinal": 89,
+      "rva": "0x27f40"
+    },
+    {
+      "name": "glEvalCoord2f",
+      "ordinal": 90,
+      "rva": "0x27f60"
+    },
+    {
+      "name": "glEvalCoord2fv",
+      "ordinal": 91,
+      "rva": "0x27f80"
+    },
+    {
+      "name": "glEvalMesh1",
+      "ordinal": 92,
+      "rva": "0x27fa0"
+    },
+    {
+      "name": "glEvalMesh2",
+      "ordinal": 93,
+      "rva": "0x28030"
+    },
+    {
+      "name": "glEvalPoint1",
+      "ordinal": 94,
+      "rva": "0x28010"
+    },
+    {
+      "name": "glEvalPoint2",
+      "ordinal": 95,
+      "rva": "0x280c0"
+    },
+    {
+      "name": "glFeedbackBuffer",
+      "ordinal": 96,
+      "rva": "0x270f0"
+    },
+    {
+      "name": "glFinish",
+      "ordinal": 97,
+      "rva": "0x278a0"
+    },
+    {
+      "name": "glFlush",
+      "ordinal": 98,
+      "rva": "0x278f0"
+    },
+    {
+      "name": "glFogf",
+      "ordinal": 99,
+      "rva": "0x260c0"
+    },
+    {
+      "name": "glFogfv",
+      "ordinal": 100,
+      "rva": "0x26120"
+    },
+    {
+      "name": "glFogi",
+      "ordinal": 101,
+      "rva": "0x26180"
+    },
+    {
+      "name": "glFogiv",
+      "ordinal": 102,
+      "rva": "0x261e0"
+    },
+    {
+      "name": "glFrontFace",
+      "ordinal": 103,
+      "rva": "0x26240"
+    },
+    {
+      "name": "glFrustum",
+      "ordinal": 104,
+      "rva": "0x29530"
+    },
+    {
+      "name": "glGenLists",
+      "ordinal": 105,
+      "rva": "0x241b0"
+    },
+    {
+      "name": "glGenTextures",
+      "ordinal": 106,
+      "rva": "0x29c90"
+    },
+    {
+      "name": "glGetBooleanv",
+      "ordinal": 107,
+      "rva": "0x28870"
+    },
+    {
+      "name": "glGetClipPlane",
+      "ordinal": 108,
+      "rva": "0x288d0"
+    },
+    {
+      "name": "glGetDoublev",
+      "ordinal": 109,
+      "rva": "0x28930"
+    },
+    {
+      "name": "glGetError",
+      "ordinal": 110,
+      "rva": "0x28990"
+    },
+    {
+      "name": "glGetFloatv",
+      "ordinal": 111,
+      "rva": "0x289e0"
+    },
+    {
+      "name": "glGetIntegerv",
+      "ordinal": 112,
+      "rva": "0x28a40"
+    },
+    {
+      "name": "glGetLightfv",
+      "ordinal": 113,
+      "rva": "0x28aa0"
+    },
+    {
+      "name": "glGetLightiv",
+      "ordinal": 114,
+      "rva": "0x28b10"
+    },
+    {
+      "name": "glGetMapdv",
+      "ordinal": 115,
+      "rva": "0x28b80"
+    },
+    {
+      "name": "glGetMapfv",
+      "ordinal": 116,
+      "rva": "0x28bf0"
+    },
+    {
+      "name": "glGetMapiv",
+      "ordinal": 117,
+      "rva": "0x28c60"
+    },
+    {
+      "name": "glGetMaterialfv",
+      "ordinal": 118,
+      "rva": "0x28cd0"
+    },
+    {
+      "name": "glGetMaterialiv",
+      "ordinal": 119,
+      "rva": "0x28d40"
+    },
+    {
+      "name": "glGetPixelMapfv",
+      "ordinal": 120,
+      "rva": "0x28db0"
+    },
+    {
+      "name": "glGetPixelMapuiv",
+      "ordinal": 121,
+      "rva": "0x28e10"
+    },
+    {
+      "name": "glGetPixelMapusv",
+      "ordinal": 122,
+      "rva": "0x28e70"
+    },
+    {
+      "name": "glGetPointerv",
+      "ordinal": 123,
+      "rva": "0x2a130"
+    },
+    {
+      "name": "glGetPolygonStipple",
+      "ordinal": 124,
+      "rva": "0x28ed0"
+    },
+    {
+      "name": "glGetString",
+      "ordinal": 125,
+      "rva": "0x28f30"
+    },
+    {
+      "name": "glGetTexEnvfv",
+      "ordinal": 126,
+      "rva": "0x28f80"
+    },
+    {
+      "name": "glGetTexEnviv",
+      "ordinal": 127,
+      "rva": "0x28ff0"
+    },
+    {
+      "name": "glGetTexGendv",
+      "ordinal": 128,
+      "rva": "0x29060"
+    },
+    {
+      "name": "glGetTexGenfv",
+      "ordinal": 129,
+      "rva": "0x290d0"
+    },
+    {
+      "name": "glGetTexGeniv",
+      "ordinal": 130,
+      "rva": "0x29140"
+    },
+    {
+      "name": "glGetTexImage",
+      "ordinal": 131,
+      "rva": "0x291b0"
+    },
+    {
+      "name": "glGetTexLevelParameterfv",
+      "ordinal": 132,
+      "rva": "0x29320"
+    },
+    {
+      "name": "glGetTexLevelParameteriv",
+      "ordinal": 133,
+      "rva": "0x293a0"
+    },
+    {
+      "name": "glGetTexParameterfv",
+      "ordinal": 134,
+      "rva": "0x29240"
+    },
+    {
+      "name": "glGetTexParameteriv",
+      "ordinal": 135,
+      "rva": "0x292b0"
+    },
+    {
+      "name": "glHint",
+      "ordinal": 136,
+      "rva": "0x26290"
+    },
+    {
+      "name": "glIndexMask",
+      "ordinal": 137,
+      "rva": "0x277b0"
+    },
+    {
+      "name": "glIndexPointer",
+      "ordinal": 138,
+      "rva": "0x2a010"
+    },
+    {
+      "name": "glIndexd",
+      "ordinal": 139,
+      "rva": "0x24800"
+    },
+    {
+      "name": "glIndexdv",
+      "ordinal": 140,
+      "rva": "0x24820"
+    },
+    {
+      "name": "glIndexf",
+      "ordinal": 141,
+      "rva": "0x24840"
+    },
+    {
+      "name": "glIndexfv",
+      "ordinal": 142,
+      "rva": "0x24860"
+    },
+    {
+      "name": "glIndexi",
+      "ordinal": 143,
+      "rva": "0x24880"
+    },
+    {
+      "name": "glIndexiv",
+      "ordinal": 144,
+      "rva": "0x248a0"
+    },
+    {
+      "name": "glIndexs",
+      "ordinal": 145,
+      "rva": "0x248c0"
+    },
+    {
+      "name": "glIndexsv",
+      "ordinal": 146,
+      "rva": "0x248e0"
+    },
+    {
+      "name": "glIndexub",
+      "ordinal": 147,
+      "rva": "0x2a030"
+    },
+    {
+      "name": "glIndexubv",
+      "ordinal": 148,
+      "rva": "0x2a050"
+    },
+    {
+      "name": "glInitNames",
+      "ordinal": 149,
+      "rva": "0x27210"
+    },
+    {
+      "name": "glInterleavedArrays",
+      "ordinal": 150,
+      "rva": "0x2a070"
+    },
+    {
+      "name": "glIsEnabled",
+      "ordinal": 151,
+      "rva": "0x29420"
+    },
+    {
+      "name": "glIsList",
+      "ordinal": 152,
+      "rva": "0x29470"
+    },
+    {
+      "name": "glIsTexture",
+      "ordinal": 153,
+      "rva": "0x29cf0"
+    },
+    {
+      "name": "glLightModelf",
+      "ordinal": 154,
+      "rva": "0x264b0"
+    },
+    {
+      "name": "glLightModelfv",
+      "ordinal": 155,
+      "rva": "0x26510"
+    },
+    {
+      "name": "glLightModeli",
+      "ordinal": 156,
+      "rva": "0x26570"
+    },
+    {
+      "name": "glLightModeliv",
+      "ordinal": 157,
+      "rva": "0x265d0"
+    },
+    {
+      "name": "glLightf",
+      "ordinal": 158,
+      "rva": "0x262f0"
+    },
+    {
+      "name": "glLightfv",
+      "ordinal": 159,
+      "rva": "0x26360"
+    },
+    {
+      "name": "glLighti",
+      "ordinal": 160,
+      "rva": "0x263d0"
+    },
+    {
+      "name": "glLightiv",
+      "ordinal": 161,
+      "rva": "0x26440"
+    },
+    {
+      "name": "glLineStipple",
+      "ordinal": 162,
+      "rva": "0x26630"
+    },
+    {
+      "name": "glLineWidth",
+      "ordinal": 163,
+      "rva": "0x26690"
+    },
+    {
+      "name": "glListBase",
+      "ordinal": 164,
+      "rva": "0x24200"
+    },
+    {
+      "name": "glLoadIdentity",
+      "ordinal": 165,
+      "rva": "0x295f0"
+    },
+    {
+      "name": "glLoadMatrixd",
+      "ordinal": 166,
+      "rva": "0x29630"
+    },
+    {
+      "name": "glLoadMatrixf",
+      "ordinal": 167,
+      "rva": "0x29610"
+    },
+    {
+      "name": "glLoadName",
+      "ordinal": 168,
+      "rva": "0x27260"
+    },
+    {
+      "name": "glLogicOp",
+      "ordinal": 169,
+      "rva": "0x281a0"
+    },
+    {
+      "name": "glMap1d",
+      "ordinal": 170,
+      "rva": "0x27980"
+    },
+    {
+      "name": "glMap1f",
+      "ordinal": 171,
+      "rva": "0x27a20"
+    },
+    {
+      "name": "glMap2d",
+      "ordinal": 172,
+      "rva": "0x27ac0"
+    },
+    {
+      "name": "glMap2f",
+      "ordinal": 173,
+      "rva": "0x27ba0"
+    },
+    {
+      "name": "glMapGrid1d",
+      "ordinal": 174,
+      "rva": "0x27c80"
+    },
+    {
+      "name": "glMapGrid1f",
+      "ordinal": 175,
+      "rva": "0x27cf0"
+    },
+    {
+      "name": "glMapGrid2d",
+      "ordinal": 176,
+      "rva": "0x27d60"
+    },
+    {
+      "name": "glMapGrid2f",
+      "ordinal": 177,
+      "rva": "0x27e00"
+    },
+    {
+      "name": "glMaterialf",
+      "ordinal": 178,
+      "rva": "0x266f0"
+    },
+    {
+      "name": "glMaterialfv",
+      "ordinal": 179,
+      "rva": "0x26710"
+    },
+    {
+      "name": "glMateriali",
+      "ordinal": 180,
+      "rva": "0x26730"
+    },
+    {
+      "name": "glMaterialiv",
+      "ordinal": 181,
+      "rva": "0x26750"
+    },
+    {
+      "name": "glMatrixMode",
+      "ordinal": 182,
+      "rva": "0x29650"
+    },
+    {
+      "name": "glMultMatrixd",
+      "ordinal": 183,
+      "rva": "0x29690"
+    },
+    {
+      "name": "glMultMatrixf",
+      "ordinal": 184,
+      "rva": "0x29670"
+    },
+    {
+      "name": "glNewList",
+      "ordinal": 185,
+      "rva": "0x24060"
+    },
+    {
+      "name": "glNormal3b",
+      "ordinal": 186,
+      "rva": "0x24900"
+    },
+    {
+      "name": "glNormal3bv",
+      "ordinal": 187,
+      "rva": "0x24920"
+    },
+    {
+      "name": "glNormal3d",
+      "ordinal": 188,
+      "rva": "0x24940"
+    },
+    {
+      "name": "glNormal3dv",
+      "ordinal": 189,
+      "rva": "0x24960"
+    },
+    {
+      "name": "glNormal3f",
+      "ordinal": 190,
+      "rva": "0x24980"
+    },
+    {
+      "name": "glNormal3fv",
+      "ordinal": 191,
+      "rva": "0x249a0"
+    },
+    {
+      "name": "glNormal3i",
+      "ordinal": 192,
+      "rva": "0x249c0"
+    },
+    {
+      "name": "glNormal3iv",
+      "ordinal": 193,
+      "rva": "0x249e0"
+    },
+    {
+      "name": "glNormal3s",
+      "ordinal": 194,
+      "rva": "0x24a00"
+    },
+    {
+      "name": "glNormal3sv",
+      "ordinal": 195,
+      "rva": "0x24a20"
+    },
+    {
+      "name": "glNormalPointer",
+      "ordinal": 196,
+      "rva": "0x2a090"
+    },
+    {
+      "name": "glOrtho",
+      "ordinal": 197,
+      "rva": "0x296b0"
+    },
+    {
+      "name": "glPassThrough",
+      "ordinal": 198,
+      "rva": "0x272b0"
+    },
+    {
+      "name": "glPixelMapfv",
+      "ordinal": 199,
+      "rva": "0x28510"
+    },
+    {
+      "name": "glPixelMapuiv",
+      "ordinal": 200,
+      "rva": "0x28580"
+    },
+    {
+      "name": "glPixelMapusv",
+      "ordinal": 201,
+      "rva": "0x285f0"
+    },
+    {
+      "name": "glPixelStoref",
+      "ordinal": 202,
+      "rva": "0x28450"
+    },
+    {
+      "name": "glPixelStorei",
+      "ordinal": 203,
+      "rva": "0x284b0"
+    },
+    {
+      "name": "glPixelTransferf",
+      "ordinal": 204,
+      "rva": "0x28390"
+    },
+    {
+      "name": "glPixelTransferi",
+      "ordinal": 205,
+      "rva": "0x283f0"
+    },
+    {
+      "name": "glPixelZoom",
+      "ordinal": 206,
+      "rva": "0x28320"
+    },
+    {
+      "name": "glPointSize",
+      "ordinal": 207,
+      "rva": "0x26770"
+    },
+    {
+      "name": "glPolygonMode",
+      "ordinal": 208,
+      "rva": "0x267d0"
+    },
+    {
+      "name": "glPolygonOffset",
+      "ordinal": 209,
+      "rva": "0x2a0b0"
+    },
+    {
+      "name": "glPolygonStipple",
+      "ordinal": 210,
+      "rva": "0x26830"
+    },
+    {
+      "name": "glPopAttrib",
+      "ordinal": 211,
+      "rva": "0x27940"
+    },
+    {
+      "name": "glPopClientAttrib",
+      "ordinal": 212,
+      "rva": "0x2a150"
+    },
+    {
+      "name": "glPopMatrix",
+      "ordinal": 213,
+      "rva": "0x29770"
+    },
+    {
+      "name": "glPopName",
+      "ordinal": 214,
+      "rva": "0x27310"
+    },
+    {
+      "name": "glPrioritizeTextures",
+      "ordinal": 215,
+      "rva": "0x29d40"
+    },
+    {
+      "name": "glPushAttrib",
+      "ordinal": 216,
+      "rva": "0x27960"
+    },
+    {
+      "name": "glPushClientAttrib",
+      "ordinal": 217,
+      "rva": "0x2a170"
+    },
+    {
+      "name": "glPushMatrix",
+      "ordinal": 218,
+      "rva": "0x29790"
+    },
+    {
+      "name": "glPushName",
+      "ordinal": 219,
+      "rva": "0x27360"
+    },
+    {
+      "name": "glRasterPos2d",
+      "ordinal": 220,
+      "rva": "0x24a40"
+    },
+    {
+      "name": "glRasterPos2dv",
+      "ordinal": 221,
+      "rva": "0x24ab0"
+    },
+    {
+      "name": "glRasterPos2f",
+      "ordinal": 222,
+      "rva": "0x24b10"
+    },
+    {
+      "name": "glRasterPos2fv",
+      "ordinal": 223,
+      "rva": "0x24b80"
+    },
+    {
+      "name": "glRasterPos2i",
+      "ordinal": 224,
+      "rva": "0x24be0"
+    },
+    {
+      "name": "glRasterPos2iv",
+      "ordinal": 225,
+      "rva": "0x24c40"
+    },
+    {
+      "name": "glRasterPos2s",
+      "ordinal": 226,
+      "rva": "0x24ca0"
+    },
+    {
+      "name": "glRasterPos2sv",
+      "ordinal": 227,
+      "rva": "0x24d00"
+    },
+    {
+      "name": "glRasterPos3d",
+      "ordinal": 228,
+      "rva": "0x24d60"
+    },
+    {
+      "name": "glRasterPos3dv",
+      "ordinal": 229,
+      "rva": "0x24de0"
+    },
+    {
+      "name": "glRasterPos3f",
+      "ordinal": 230,
+      "rva": "0x24e40"
+    },
+    {
+      "name": "glRasterPos3fv",
+      "ordinal": 231,
+      "rva": "0x24ec0"
+    },
+    {
+      "name": "glRasterPos3i",
+      "ordinal": 232,
+      "rva": "0x24f20"
+    },
+    {
+      "name": "glRasterPos3iv",
+      "ordinal": 233,
+      "rva": "0x24f90"
+    },
+    {
+      "name": "glRasterPos3s",
+      "ordinal": 234,
+      "rva": "0x24ff0"
+    },
+    {
+      "name": "glRasterPos3sv",
+      "ordinal": 235,
+      "rva": "0x25070"
+    },
+    {
+      "name": "glRasterPos4d",
+      "ordinal": 236,
+      "rva": "0x250d0"
+    },
+    {
+      "name": "glRasterPos4dv",
+      "ordinal": 237,
+      "rva": "0x25160"
+    },
+    {
+      "name": "glRasterPos4f",
+      "ordinal": 238,
+      "rva": "0x251c0"
+    },
+    {
+      "name": "glRasterPos4fv",
+      "ordinal": 239,
+      "rva": "0x25250"
+    },
+    {
+      "name": "glRasterPos4i",
+      "ordinal": 240,
+      "rva": "0x252b0"
+    },
+    {
+      "name": "glRasterPos4iv",
+      "ordinal": 241,
+      "rva": "0x25330"
+    },
+    {
+      "name": "glRasterPos4s",
+      "ordinal": 242,
+      "rva": "0x25390"
+    },
+    {
+      "name": "glRasterPos4sv",
+      "ordinal": 243,
+      "rva": "0x25420"
+    },
+    {
+      "name": "glReadBuffer",
+      "ordinal": 244,
+      "rva": "0x28660"
+    },
+    {
+      "name": "glReadPixels",
+      "ordinal": 245,
+      "rva": "0x28740"
+    },
+    {
+      "name": "glRectd",
+      "ordinal": 246,
+      "rva": "0x25480"
+    },
+    {
+      "name": "glRectdv",
+      "ordinal": 247,
+      "rva": "0x25510"
+    },
+    {
+      "name": "glRectf",
+      "ordinal": 248,
+      "rva": "0x25570"
+    },
+    {
+      "name": "glRectfv",
+      "ordinal": 249,
+      "rva": "0x25600"
+    },
+    {
+      "name": "glRecti",
+      "ordinal": 250,
+      "rva": "0x25660"
+    },
+    {
+      "name": "glRectiv",
+      "ordinal": 251,
+      "rva": "0x256e0"
+    },
+    {
+      "name": "glRects",
+      "ordinal": 252,
+      "rva": "0x25740"
+    },
+    {
+      "name": "glRectsv",
+      "ordinal": 253,
+      "rva": "0x257d0"
+    },
+    {
+      "name": "glRenderMode",
+      "ordinal": 254,
+      "rva": "0x271c0"
+    },
+    {
+      "name": "glRotated",
+      "ordinal": 255,
+      "rva": "0x297b0"
+    },
+    {
+      "name": "glRotatef",
+      "ordinal": 256,
+      "rva": "0x297e0"
+    },
+    {
+      "name": "glScaled",
+      "ordinal": 257,
+      "rva": "0x29810"
+    },
+    {
+      "name": "glScalef",
+      "ordinal": 258,
+      "rva": "0x29830"
+    },
+    {
+      "name": "glScissor",
+      "ordinal": 259,
+      "rva": "0x26890"
+    },
+    {
+      "name": "glSelectBuffer",
+      "ordinal": 260,
+      "rva": "0x27160"
+    },
+    {
+      "name": "glShadeModel",
+      "ordinal": 261,
+      "rva": "0x26910"
+    },
+    {
+      "name": "glStencilFunc",
+      "ordinal": 262,
+      "rva": "0x281f0"
+    },
+    {
+      "name": "glStencilMask",
+      "ordinal": 263,
+      "rva": "0x27680"
+    },
+    {
+      "name": "glStencilOp",
+      "ordinal": 264,
+      "rva": "0x28260"
+    },
+    {
+      "name": "glTexCoord1d",
+      "ordinal": 265,
+      "rva": "0x25830"
+    },
+    {
+      "name": "glTexCoord1dv",
+      "ordinal": 266,
+      "rva": "0x25850"
+    },
+    {
+      "name": "glTexCoord1f",
+      "ordinal": 267,
+      "rva": "0x25870"
+    },
+    {
+      "name": "glTexCoord1fv",
+      "ordinal": 268,
+      "rva": "0x25890"
+    },
+    {
+      "name": "glTexCoord1i",
+      "ordinal": 269,
+      "rva": "0x258b0"
+    },
+    {
+      "name": "glTexCoord1iv",
+      "ordinal": 270,
+      "rva": "0x258d0"
+    },
+    {
+      "name": "glTexCoord1s",
+      "ordinal": 271,
+      "rva": "0x258f0"
+    },
+    {
+      "name": "glTexCoord1sv",
+      "ordinal": 272,
+      "rva": "0x25910"
+    },
+    {
+      "name": "glTexCoord2d",
+      "ordinal": 273,
+      "rva": "0x25930"
+    },
+    {
+      "name": "glTexCoord2dv",
+      "ordinal": 274,
+      "rva": "0x25950"
+    },
+    {
+      "name": "glTexCoord2f",
+      "ordinal": 275,
+      "rva": "0x25970"
+    },
+    {
+      "name": "glTexCoord2fv",
+      "ordinal": 276,
+      "rva": "0x25990"
+    },
+    {
+      "name": "glTexCoord2i",
+      "ordinal": 277,
+      "rva": "0x259b0"
+    },
+    {
+      "name": "glTexCoord2iv",
+      "ordinal": 278,
+      "rva": "0x259d0"
+    },
+    {
+      "name": "glTexCoord2s",
+      "ordinal": 279,
+      "rva": "0x259f0"
+    },
+    {
+      "name": "glTexCoord2sv",
+      "ordinal": 280,
+      "rva": "0x25a10"
+    },
+    {
+      "name": "glTexCoord3d",
+      "ordinal": 281,
+      "rva": "0x25a30"
+    },
+    {
+      "name": "glTexCoord3dv",
+      "ordinal": 282,
+      "rva": "0x25a50"
+    },
+    {
+      "name": "glTexCoord3f",
+      "ordinal": 283,
+      "rva": "0x25a70"
+    },
+    {
+      "name": "glTexCoord3fv",
+      "ordinal": 284,
+      "rva": "0x25a90"
+    },
+    {
+      "name": "glTexCoord3i",
+      "ordinal": 285,
+      "rva": "0x25ab0"
+    },
+    {
+      "name": "glTexCoord3iv",
+      "ordinal": 286,
+      "rva": "0x25ad0"
+    },
+    {
+      "name": "glTexCoord3s",
+      "ordinal": 287,
+      "rva": "0x25af0"
+    },
+    {
+      "name": "glTexCoord3sv",
+      "ordinal": 288,
+      "rva": "0x25b10"
+    },
+    {
+      "name": "glTexCoord4d",
+      "ordinal": 289,
+      "rva": "0x25b30"
+    },
+    {
+      "name": "glTexCoord4dv",
+      "ordinal": 290,
+      "rva": "0x25b60"
+    },
+    {
+      "name": "glTexCoord4f",
+      "ordinal": 291,
+      "rva": "0x25b80"
+    },
+    {
+      "name": "glTexCoord4fv",
+      "ordinal": 292,
+      "rva": "0x25bb0"
+    },
+    {
+      "name": "glTexCoord4i",
+      "ordinal": 293,
+      "rva": "0x25bd0"
+    },
+    {
+      "name": "glTexCoord4iv",
+      "ordinal": 294,
+      "rva": "0x25c00"
+    },
+    {
+      "name": "glTexCoord4s",
+      "ordinal": 295,
+      "rva": "0x25c20"
+    },
+    {
+      "name": "glTexCoord4sv",
+      "ordinal": 296,
+      "rva": "0x25c50"
+    },
+    {
+      "name": "glTexCoordPointer",
+      "ordinal": 297,
+      "rva": "0x2a0d0"
+    },
+    {
+      "name": "glTexEnvf",
+      "ordinal": 298,
+      "rva": "0x26c90"
+    },
+    {
+      "name": "glTexEnvfv",
+      "ordinal": 299,
+      "rva": "0x26d00"
+    },
+    {
+      "name": "glTexEnvi",
+      "ordinal": 300,
+      "rva": "0x26d70"
+    },
+    {
+      "name": "glTexEnviv",
+      "ordinal": 301,
+      "rva": "0x26de0"
+    },
+    {
+      "name": "glTexGend",
+      "ordinal": 302,
+      "rva": "0x26e50"
+    },
+    {
+      "name": "glTexGendv",
+      "ordinal": 303,
+      "rva": "0x26ec0"
+    },
+    {
+      "name": "glTexGenf",
+      "ordinal": 304,
+      "rva": "0x26f30"
+    },
+    {
+      "name": "glTexGenfv",
+      "ordinal": 305,
+      "rva": "0x26fa0"
+    },
+    {
+      "name": "glTexGeni",
+      "ordinal": 306,
+      "rva": "0x27010"
+    },
+    {
+      "name": "glTexGeniv",
+      "ordinal": 307,
+      "rva": "0x27080"
+    },
+    {
+      "name": "glTexImage1D",
+      "ordinal": 308,
+      "rva": "0x26b20"
+    },
+    {
+      "name": "glTexImage2D",
+      "ordinal": 309,
+      "rva": "0x26bd0"
+    },
+    {
+      "name": "glTexParameterf",
+      "ordinal": 310,
+      "rva": "0x26960"
+    },
+    {
+      "name": "glTexParameterfv",
+      "ordinal": 311,
+      "rva": "0x269d0"
+    },
+    {
+      "name": "glTexParameteri",
+      "ordinal": 312,
+      "rva": "0x26a40"
+    },
+    {
+      "name": "glTexParameteriv",
+      "ordinal": 313,
+      "rva": "0x26ab0"
+    },
+    {
+      "name": "glTexSubImage1D",
+      "ordinal": 314,
+      "rva": "0x29db0"
+    },
+    {
+      "name": "glTexSubImage2D",
+      "ordinal": 315,
+      "rva": "0x29e50"
+    },
+    {
+      "name": "glTranslated",
+      "ordinal": 316,
+      "rva": "0x29850"
+    },
+    {
+      "name": "glTranslatef",
+      "ordinal": 317,
+      "rva": "0x29870"
+    },
+    {
+      "name": "glVertex2d",
+      "ordinal": 318,
+      "rva": "0x25c70"
+    },
+    {
+      "name": "glVertex2dv",
+      "ordinal": 319,
+      "rva": "0x25c90"
+    },
+    {
+      "name": "glVertex2f",
+      "ordinal": 320,
+      "rva": "0x25cb0"
+    },
+    {
+      "name": "glVertex2fv",
+      "ordinal": 321,
+      "rva": "0x25cd0"
+    },
+    {
+      "name": "glVertex2i",
+      "ordinal": 322,
+      "rva": "0x25cf0"
+    },
+    {
+      "name": "glVertex2iv",
+      "ordinal": 323,
+      "rva": "0x25d10"
+    },
+    {
+      "name": "glVertex2s",
+      "ordinal": 324,
+      "rva": "0x25d30"
+    },
+    {
+      "name": "glVertex2sv",
+      "ordinal": 325,
+      "rva": "0x25d50"
+    },
+    {
+      "name": "glVertex3d",
+      "ordinal": 326,
+      "rva": "0x25d70"
+    },
+    {
+      "name": "glVertex3dv",
+      "ordinal": 327,
+      "rva": "0x25d90"
+    },
+    {
+      "name": "glVertex3f",
+      "ordinal": 328,
+      "rva": "0x25db0"
+    },
+    {
+      "name": "glVertex3fv",
+      "ordinal": 329,
+      "rva": "0x25dd0"
+    },
+    {
+      "name": "glVertex3i",
+      "ordinal": 330,
+      "rva": "0x25df0"
+    },
+    {
+      "name": "glVertex3iv",
+      "ordinal": 331,
+      "rva": "0x25e10"
+    },
+    {
+      "name": "glVertex3s",
+      "ordinal": 332,
+      "rva": "0x25e30"
+    },
+    {
+      "name": "glVertex3sv",
+      "ordinal": 333,
+      "rva": "0x25e50"
+    },
+    {
+      "name": "glVertex4d",
+      "ordinal": 334,
+      "rva": "0x25e70"
+    },
+    {
+      "name": "glVertex4dv",
+      "ordinal": 335,
+      "rva": "0x25ea0"
+    },
+    {
+      "name": "glVertex4f",
+      "ordinal": 336,
+      "rva": "0x25ec0"
+    },
+    {
+      "name": "glVertex4fv",
+      "ordinal": 337,
+      "rva": "0x25ef0"
+    },
+    {
+      "name": "glVertex4i",
+      "ordinal": 338,
+      "rva": "0x25f10"
+    },
+    {
+      "name": "glVertex4iv",
+      "ordinal": 339,
+      "rva": "0x25f40"
+    },
+    {
+      "name": "glVertex4s",
+      "ordinal": 340,
+      "rva": "0x25f60"
+    },
+    {
+      "name": "glVertex4sv",
+      "ordinal": 341,
+      "rva": "0x25f90"
+    },
+    {
+      "name": "glVertexPointer",
+      "ordinal": 342,
+      "rva": "0x2a100"
+    },
+    {
+      "name": "glViewport",
+      "ordinal": 343,
+      "rva": "0x29890"
+    },
+    {
+      "name": "wglChoosePixelFormat",
+      "ordinal": 344,
+      "rva": "0x3f900"
+    },
+    {
+      "name": "wglCopyContext",
+      "ordinal": 345,
+      "rva": "0x23140"
+    },
+    {
+      "name": "wglCreateContext",
+      "ordinal": 346,
+      "rva": "0x224b0"
+    },
+    {
+      "name": "wglCreateLayerContext",
+      "ordinal": 347,
+      "rva": "0x22280"
+    },
+    {
+      "name": "wglDeleteContext",
+      "ordinal": 348,
+      "rva": "0x22520"
+    },
+    {
+      "name": "wglDescribeLayerPlane",
+      "ordinal": 349,
+      "rva": "0x1c3c0"
+    },
+    {
+      "name": "wglDescribePixelFormat",
+      "ordinal": 350,
+      "rva": "0x40470"
+    },
+    {
+      "name": "wglGetCurrentContext",
+      "ordinal": 351,
+      "rva": "0x225f0"
+    },
+    {
+      "name": "wglGetCurrentDC",
+      "ordinal": 352,
+      "rva": "0x22630"
+    },
+    {
+      "name": "wglGetDefaultProcAddress",
+      "ordinal": 353,
+      "rva": "0x23010"
+    },
+    {
+      "name": "wglGetLayerPaletteEntries",
+      "ordinal": 354,
+      "rva": "0x1c5b0"
+    },
+    {
+      "name": "wglGetPixelFormat",
+      "ordinal": 355,
+      "rva": "0x3f4c0"
+    },
+    {
+      "name": "wglGetProcAddress",
+      "ordinal": 356,
+      "rva": "0x23020"
+    },
+    {
+      "name": "wglMakeCurrent",
+      "ordinal": 357,
+      "rva": "0x1d150"
+    },
+    {
+      "name": "wglRealizeLayerPalette",
+      "ordinal": 358,
+      "rva": "0x1c670"
+    },
+    {
+      "name": "wglSetLayerPaletteEntries",
+      "ordinal": 359,
+      "rva": "0x1c4e0"
+    },
+    {
+      "name": "wglSetPixelFormat",
+      "ordinal": 360,
+      "rva": "0x3f5e0"
+    },
+    {
+      "name": "wglShareLists",
+      "ordinal": 361,
+      "rva": "0x22e10"
+    },
+    {
+      "name": "wglSwapBuffers",
+      "ordinal": 362,
+      "rva": "0x40630"
+    },
+    {
+      "name": "wglSwapLayerBuffers",
+      "ordinal": 363,
+      "rva": "0x1c730"
+    },
+    {
+      "name": "wglSwapMultipleBuffers",
+      "ordinal": 364,
+      "rva": "0x1e750"
+    },
+    {
+      "name": "wglUseFontBitmapsA",
+      "ordinal": 365,
+      "rva": "0x22660"
+    },
+    {
+      "name": "wglUseFontBitmapsW",
+      "ordinal": 366,
+      "rva": "0x22680"
+    },
+    {
+      "name": "wglUseFontOutlinesA",
+      "ordinal": 367,
+      "rva": "0xb4b0"
+    },
+    {
+      "name": "wglUseFontOutlinesW",
+      "ordinal": 368,
+      "rva": "0xb500"
+    }
+  ]
+}

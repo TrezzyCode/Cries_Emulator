@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title desc">
+  <title id="title">Cries application icon</title>
+  <desc id="desc">The selected Cries C letterform in warm white on a charcoal rounded square.</desc>
+  <rect width="256" height="256" rx="52" fill="#0C0D10"/>
+  <path fill="#F3F0E9" transform="translate(-22.72 -20.96) scale(.96)" d="M240 60 258 78 234 102H154C118 102 98 125 98 151S118 200 154 200H247L213 242H154C93 242 56 204 56 151S93 60 154 60Z"/>
+</svg>

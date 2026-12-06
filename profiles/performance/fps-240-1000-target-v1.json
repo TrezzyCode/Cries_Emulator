@@ -1,0 +1,18 @@
+{
+  "id": "fps-240-1000-target-v1",
+  "status": "superseded-not-current",
+  "normalMaxSelectableFps": 240,
+  "highMaxSelectableFps": 1000,
+  "normalDefaultTargetFps": 240,
+  "enableHighMode": "preserve-current-target",
+  "disableHighMode": "clamp-target-to-240",
+  "minimumSelectableFps": "retain-validated-base-behavior",
+  "native240LimitRemoved": false,
+  "nativeActualOver240Verified": false,
+  "gameActual1000Guaranteed": false,
+  "currentLiveConfigFps": 240,
+  "currentGuestPropertyFps": 240,
+  "plan": "docs/FPS-1000-PLAN.md",
+  "supersededBy": "profiles/performance/fps-60-1000-v1.json",
+  "note": "Historical unimplemented proposal; latest instruction selects normal 60. Historical currentLiveConfig fields refer to that proposal date."
+}

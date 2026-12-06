@@ -1,0 +1,20 @@
+{
+  "packageName": "com.axlebolt.standoff2",
+  "defaultCandidate": "user-keymap-v1.cfg",
+  "sourceSha256": "1AA8B5EE6FCB4278C501D36376D3320675EF0EC7D25CE4EECA4FF2AEF82BD41D",
+  "parserVersion": "17",
+  "schemeCount": 1,
+  "controls": {
+    "Dpad": 1,
+    "Pan": 1,
+    "Swipe": 8,
+    "Tap": 11
+  },
+  "preserveOriginalBytes": true,
+  "preserveBindingsAndSensitivity": true,
+  "aspectRatioPolicy": "User says the profile works across ratios; any details can be adjusted in game. Do not block integration on HUD or ratio discovery.",
+  "runtimeImportedByAgent": false,
+  "runtimeImportVerified": true,
+  "notes": "User-imported selected runtime scheme is semantically identical in all fields, including the 21 controls. Training ground and R reload response observed on the original base. Full movement, firing, mouse behavior and latency tests remain incomplete. Original candidate bytes are preserved.",
+  "runtimeSelectedSchemeEqual": true
+}

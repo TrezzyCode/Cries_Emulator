@@ -1,0 +1,9 @@
+{
+  "version": "dark-desktop-v2-highfps",
+  "status": "preview-only-not-implemented",
+  "generationMode": "built-in-image_gen",
+  "prompt": "Edit this Cries performance-settings concept screenshot. Preserve all layout, brand wordmark, desktop wallpaper, Dock, toolbar, CPU 6 核 and memory 4096 MB controls, navigation, typography and colors. Change ONLY the frame-rate controls to reflect this exact user requirement: normal mode has a maximum of 240 FPS; enabling 高帧率模式 increases the maximum selectable configured cap to 1000 FPS. Show high-frame-rate mode ON, the existing 帧率上限 slider at its maximum, and change its displayed value from 240 FPS to 1000 FPS. Add a compact neutral secondary line immediately below the high-frame-rate toggle row: 关闭后上限 240 FPS. Label remains 帧率上限, never live/actual FPS. No FPS performance claims or promises, no extra fake metrics. All controls must look native and readable, align properly, no new panels or illustration. Leave the bottom restart note and 保存 button unchanged. No other changes. This remains an unimplemented UI proposal.",
+  "normalCap": 240,
+  "highFpsCap": 1000,
+  "nativeUnlockVerified": false
+}

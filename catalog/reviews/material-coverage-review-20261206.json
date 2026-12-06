@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "reviewed": true,
+  "sourcePairs": [
+    {
+      "Reviewed": true,
+      "Vertex": "2222d4003a5476c38caa26f52dad19866f139299e955f8897aa32ef5135770b8",
+      "Fragment": "d324c349cba52215ed6baf8ae8e3f9ea3b9f43a923d0e9f761e0f823ae1b07e3",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "2b8f04d500473dfb7719abe09d69cc2cf00fb596875a936a66a2b3abade4692b",
+      "Fragment": "2fa58106f660e1ea78f40b37696884ab8e43512ad9a3ba185764751ce551c0b7",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "2b8f04d500473dfb7719abe09d69cc2cf00fb596875a936a66a2b3abade4692b",
+      "Fragment": "c5f1480713fb8f84654400d81cb01e6ab4ac3112d8db36d446fc5f2dea059161",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "5171912e2b8177b17bd9be590d96f58e1a7f170011266de138eecc3578c8dfc5",
+      "Fragment": "09684cf8c3bcb44d00235feb0558d408fe95acacdab79f5e487e71ba17c5c63a",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "5ac0331312f74ab57bdae2721faf8085e235788e61246c83dc3ead7912209607",
+      "Fragment": "c80e500ab4615b0cc17a80704eea04f07ca97e56cb2186314ea6c1933158eeec",
+      "Role": "weapon",
+      "AllowDepthMasked": true,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "74f559550787a2d05e57feab8243643ce200a458c3a8d61804817e254edbf9d4",
+      "Fragment": "9b879447b85aa7bf6e1512fb3f74d7f6b79e7ec758094b6a97ea710f08a6f1d5",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "996f31aa11f452d44ec41eef7c64b385a022a21395f2345a909add5f063de775",
+      "Fragment": "1d7e3e206fa03fce832b233ff1094ad6ffd79912cd8296ff306aaea12d7f4ed7",
+      "Role": "weapon",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": false
+    },
+    {
+      "Reviewed": true,
+      "Vertex": "f7883c42ad02a5aa278486aaa0179dced409d5ccd1f45bba66a5f2d2081db0a6",
+      "Fragment": "0606b68d6ff51b558998d94f9a040309cdc440aa6f09c5588ae1d78ef027d14f",
+      "Role": "arms",
+      "AllowDepthMasked": false,
+      "AllowDepthLess": true
+    }
+  ],
+  "scope": "Sanitized review summary: exact source pair plus independent foreground camera, genuine depth reset and raw draw state are required. Source alone grants no transform. No game shader or captured memory included."
+}
