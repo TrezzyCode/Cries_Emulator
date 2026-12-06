@@ -1,0 +1,21 @@
+#include "render_trim_raw.h"
+int CvTrimRawAccept(const CvTrimRawGl *r,GLuint program,GLint location,GLuint unit,GLuint texture){
+ DWORD error=GetLastError();int okay=0;if(!r||!r->gl||!r->gl->integer||!r->gl->integer_i||!r->gl->enabled||!r->uniform_i||!r->query_i||location<0||unit>31||!program||!texture)goto done;
+ const CvResetGl *g=r->gl;GLint value=-1,color[4]={0};
+ g->integer(GL_CURRENT_PROGRAM,&value);if(value!=(GLint)program)goto done;
+ r->uniform_i(program,location,&value);if(value!=(GLint)unit)goto done;
+ g->integer_i(GL_TEXTURE_BINDING_2D,unit,&value);if(value!=(GLint)texture)goto done;
+ g->integer(GL_DRAW_FRAMEBUFFER_BINDING,&value);if(value)goto done;
+ if(!g->enabled(GL_BLEND)||!g->enabled(GL_DEPTH_TEST)||g->enabled(GL_RASTERIZER_DISCARD))goto done;
+ if(g->enabled(GL_STENCIL_TEST)){const GLenum ops[]={GL_STENCIL_FAIL,GL_STENCIL_PASS_DEPTH_FAIL,GL_STENCIL_PASS_DEPTH_PASS,GL_STENCIL_BACK_FAIL,GL_STENCIL_BACK_PASS_DEPTH_FAIL,GL_STENCIL_BACK_PASS_DEPTH_PASS};for(unsigned i=0;i<sizeof(ops)/sizeof(ops[0]);i++){g->integer(ops[i],&value);if(value!=GL_KEEP)goto done;}}
+ g->integer(GL_DEPTH_WRITEMASK,&value);if(value)goto done;g->integer(GL_DEPTH_FUNC,&value);if(value!=GL_LESS&&value!=GL_LEQUAL)goto done;
+ g->integer(GL_COLOR_WRITEMASK,color);if(color[0]!=1||color[1]!=1||color[2]!=1)goto done;
+ g->integer(GL_BLEND_SRC_RGB,&value);if(value!=GL_SRC_ALPHA)goto done;g->integer(GL_BLEND_DST_RGB,&value);if(value!=GL_ONE)goto done;
+ g->integer(GL_BLEND_EQUATION_RGB,&value);if(value!=GL_FUNC_ADD)goto done;g->integer(GL_BLEND_EQUATION_ALPHA,&value);if(value!=GL_FUNC_ADD)goto done;
+ g->integer(GL_TRANSFORM_FEEDBACK_ACTIVE,&value);if(value)goto done;
+ const GLenum queries[]={GL_SAMPLES_PASSED,GL_ANY_SAMPLES_PASSED,GL_ANY_SAMPLES_PASSED_CONSERVATIVE,GL_PRIMITIVES_GENERATED,GL_TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN,GL_TIME_ELAPSED};
+ for(unsigned i=0;i<sizeof(queries)/sizeof(queries[0]);i++){value=-1;r->query_i(queries[i],GL_CURRENT_QUERY,&value);if(value)goto done;}
+ if(g->enabled(GL_DEBUG_OUTPUT)||g->enabled(GL_DEBUG_OUTPUT_SYNCHRONOUS)){void *callback=(void*)(uintptr_t)1;if(!r->pointer)goto done;r->pointer(GL_DEBUG_CALLBACK_FUNCTION,&callback);if(callback)goto done;}
+ okay=1;
+done:SetLastError(error);return okay;
+}

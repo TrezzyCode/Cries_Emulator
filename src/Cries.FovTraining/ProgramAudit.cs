@@ -7,10 +7,12 @@ using System.Threading;
 using System.Web.Script.Serialization;
 namespace Cries.FovTraining {
  sealed class ProgramAudit:IDisposable {
-  const int Capacity=256,Stride=65664;readonly MemoryMappedFile mapping;internal readonly MemoryMappedViewAccessor view;readonly JavaScriptSerializer json=new JavaScriptSerializer();long read,lost;int sources,links,binaries,draws;
+  const int Capacity=256,Stride=65664;readonly MemoryMappedFile mapping;internal readonly MemoryMappedViewAccessor view;readonly JavaScriptSerializer json=new JavaScriptSerializer();long read,lost;int sources,links,binaries,draws,textures;object lastTrim;string lastTrimInvalidation;
   internal ProgramAudit(string channel){mapping=MemoryMappedFile.CreateNew(channel+"-programs",64L+Capacity*Stride);view=mapping.CreateViewAccessor();view.Write(0,0x43565041u);view.Write(4,1u);view.Write(8,(uint)System.Diagnostics.Process.GetCurrentProcess().Id);view.Write(12,Capacity);view.Write(16,Stride);}
   static string Hex(byte[] bytes){return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}
   static double? Finite(double n){return double.IsNaN(n)||double.IsInfinity(n)?(double?)null:n;}
+  internal void BeginTextureCapture(ulong deadline){view.Write(40,0UL);Thread.MemoryBarrier();view.Write(40,deadline);}
+  internal void BeginTrimPreview(ulong deadline){view.Write(48,0UL);Thread.MemoryBarrier();view.Write(48,deadline);}
   internal void Drain(string output){
    long written=view.ReadInt64(24);if(written<=read)return;Directory.CreateDirectory(output);if(written-read>Capacity){lost+=written-read-Capacity;read=written-Capacity;}
    using(var log=new StreamWriter(Path.Combine(output,"program-events.jsonl"),true)){
@@ -20,12 +22,23 @@ namespace Cries.FovTraining {
      if(kind==4&&(length==20||length==184)){framebuffer=view.ReadInt32(offset+128);viewport=new int[4];view.ReadArray(offset+132,viewport,0,4);if(length==184){rawKnown=view.ReadUInt32(offset+148);depthTest=view.ReadInt32(offset+152);depthFunction=view.ReadInt32(offset+156);depthWrite=view.ReadInt32(offset+160);color=new int[4];view.ReadArray(offset+164,color,0,4);scissor=view.ReadInt32(offset+180);sceneMatrix=new double?[16];candidateMatrix=new double?[16];for(int i=0;i<16;i++){sceneMatrix[i]=Finite(view.ReadSingle(offset+184+i*4));candidateMatrix[i]=Finite(view.ReadSingle(offset+248+i*4));}}Thread.MemoryBarrier();if(view.ReadInt64(offset)!=before){lost++;read=serial;continue;}}
      if(source!=null){using(var hash=SHA256.Create())if(Hex(hash.ComputeHash(source))!=vertex){lost++;read=serial;continue;}file=vertex+".glsl";string path=Path.Combine(output,file);if(!File.Exists(path))File.WriteAllBytes(path,source);sources++;}
      ulong[] resetIdentities=null;int[] resetState=null;float[] resetMatrices=null;if(kind==7&&length==600){resetIdentities=new ulong[9];resetState=new int[64];resetMatrices=new float[34];view.ReadArray(offset+136,resetIdentities,0,9);view.ReadArray(offset+272,resetState,0,64);view.ReadArray(offset+528,resetMatrices,0,34);Thread.MemoryBarrier();if(view.ReadInt64(offset)!=before){lost++;read=serial;continue;}}
+     object textureInfo=null;
+     if(kind==8){
+      if(length<96||length>57696){lost++;read=serial;continue;}
+      uint[] h=new uint[16];view.ReadArray(offset+128,h,0,16);uint bytes=h[12];
+      if(h[0]!=1||h[13]!=0||h[9]<1||h[9]>120||h[10]<1||h[10]>120||bytes!=h[9]*h[10]*4||length!=96+bytes){lost++;read=serial;continue;}
+      byte[] digest=new byte[32],preview=new byte[bytes];view.ReadArray(offset+192,digest,0,32);view.ReadArray(offset+224,preview,0,preview.Length);Thread.MemoryBarrier();if(view.ReadInt64(offset)!=before){lost++;read=serial;continue;}
+      string sha=Hex(digest),previewFile="texture-"+sha+"-"+h[9]+"x"+h[10]+".rgba",path=Path.Combine(output,previewFile);if(!File.Exists(path))File.WriteAllBytes(path,preview);
+      textureInfo=new{texture=h[1],program=h[2],unit=h[3],baseWidth=h[4],baseHeight=h[5],level=h[6],width=h[7],height=h[8],previewWidth=h[9],previewHeight=h[10],format=h[11],bytes=bytes,blendSource=h[14],blendDestination=h[15],sampledMipSha256=sha,preview=previewFile};textures++;
+     }
+     object trimInfo=null;if(kind==9){if(length!=64){lost++;read=serial;continue;}ulong[] counts=new ulong[7];view.ReadArray(offset+128,counts,0,7);uint valid=view.ReadUInt32(offset+184),unsafePath=view.ReadUInt32(offset+188);Thread.MemoryBarrier();if(view.ReadInt64(offset)!=before){lost++;read=serial;continue;}trimInfo=new{epoch=counts[0],learnedEpoch=counts[1],capturedTick=counts[2],considered=counts[3],matched=counts[4],drawsZeroed=counts[5],invalidations=counts[6],valid=valid,unsafePath=unsafePath};lastTrim=trimInfo;}
+     string trimInvalidation=null;if(kind==10){if(length<1||length>=96){lost++;read=serial;continue;}byte[] name=new byte[length];view.ReadArray(offset+128,name,0,name.Length);Thread.MemoryBarrier();if(view.ReadInt64(offset)!=before){lost++;read=serial;continue;}trimInvalidation=System.Text.Encoding.UTF8.GetString(name);lastTrimInvalidation=trimInvalidation;}
      if(kind==2)links++;if(kind==3)binaries++;if(kind==4)draws++;
-     log.WriteLine(json.Serialize(new{serial=serial,tick=tick,kind=kind,id=id,pid=pid,context=context,length=length,vertex=vertex,fragment=fragment,flags=flags,extra=extra,ratioX=ratioX,ratioY=ratioY,framebuffer=framebuffer,viewport=viewport,rawKnown=rawKnown,depthTest=depthTest,depthFunction=depthFunction,depthWrite=depthWrite,color=color,scissor=scissor,sceneMatrix=sceneMatrix,candidateMatrix=candidateMatrix,source=file,cacheCapacity=kind==6?(uint?)id:null,cacheActive=kind==6?(uint?)flags:null,cacheEvictions=kind==6?(uint?)extra:null,cacheBlocked=kind==6?ratioX:null,cacheThrottled=kind==6?ratioY:null,resetIdentities=resetIdentities,resetState=resetState,resetMatrices=resetMatrices}));read=serial;
+     log.WriteLine(json.Serialize(new{serial=serial,tick=tick,kind=kind,id=id,pid=pid,context=context,length=length,vertex=vertex,fragment=fragment,flags=flags,extra=extra,ratioX=ratioX,ratioY=ratioY,framebuffer=framebuffer,viewport=viewport,rawKnown=rawKnown,depthTest=depthTest,depthFunction=depthFunction,depthWrite=depthWrite,color=color,scissor=scissor,sceneMatrix=sceneMatrix,candidateMatrix=candidateMatrix,source=file,cacheCapacity=kind==6?(uint?)id:null,cacheActive=kind==6?(uint?)flags:null,cacheEvictions=kind==6?(uint?)extra:null,cacheBlocked=kind==6?ratioX:null,cacheThrottled=kind==6?ratioY:null,resetIdentities=resetIdentities,resetState=resetState,resetMatrices=resetMatrices,texture=textureInfo,trim=trimInfo,trimInvalidation=trimInvalidation}));read=serial;
     }
    }
-   string temp=Path.Combine(output,"summary.json.tmp"),target=Path.Combine(output,"summary.json");File.WriteAllText(temp,json.Serialize(new{schema=1,written=written,read=read,lost=lost,nativeError=view.ReadInt64(32),sources=sources,links=links,programBinaries=binaries,programDrawSamples=draws,scope="Read-only renderer source/program/camera diagnostics; no added application permissions"}));if(File.Exists(target))File.Replace(temp,target,null);else File.Move(temp,target);
+   string temp=Path.Combine(output,"summary.json.tmp"),target=Path.Combine(output,"summary.json");File.WriteAllText(temp,json.Serialize(new{schema=1,written=written,read=read,lost=lost,nativeError=view.ReadInt64(32),sources=sources,links=links,programBinaries=binaries,programDrawSamples=draws,texturePreviews=textures,trimPreview=lastTrim,trimInvalidation=lastTrimInvalidation,scope="Renderer source/camera/explicit texture diagnostics; optional short-lived trim counters do not establish FPS benefit"}));if(File.Exists(target))File.Replace(temp,target,null);else File.Move(temp,target);
   }
-  public void Dispose(){view.Dispose();mapping.Dispose();}
+  bool disposed;public void Dispose(){if(disposed)return;disposed=true;view.Write(40,0UL);view.Write(48,0UL);view.Dispose();mapping.Dispose();}
  }
 }

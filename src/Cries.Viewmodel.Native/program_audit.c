@@ -41,6 +41,18 @@ void CvProgramAuditSource(uint32_t shader,uint64_t context,const void *source,si
 }
 void CvProgramAuditLink(uint32_t program,const CvExecutableIdentity *identity,int success){unsigned char *p=begin(2,program,identity?identity->identity.context_generation:0,identity?1u:0u,(uint32_t)success,0);if(!p)return;if(identity){memcpy(p+40,identity->vertex,32);memcpy(p+72,identity->fragment,32);}finish(p);}
 void CvProgramAuditBinary(uint32_t program){finish(begin(3,program,0,0,0,0));}
+uint64_t CvProgramAuditTextureDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+40),0,0):0;}
+uint64_t CvProgramAuditTrimDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+48),0,0):0;}
+void CvProgramAuditTrim(const CvRenderTrim *s){if(!s)return;unsigned char *p=begin(9,s->texture,s->executable.identity.context_generation,s->valid,s->unsafe,64);if(!p)return;memcpy(p+40,s->executable.vertex,32);memcpy(p+72,s->executable.fragment,32);memcpy(p+128,s,64);finish(p);}
+void CvProgramAuditTrimInvalidated(const char *name){size_t n=name?strnlen(name,96):0;if(!n||n>=96)return;unsigned char *p=begin(10,0,0,0,0,n);if(!p)return;memcpy(p+128,name,n);finish(p);}
+int CvProgramAuditTextureRequested(void){
+ uint64_t deadline=CvProgramAuditTextureDeadline();if(!deadline)return 0;uint64_t now=GetTickCount64();return now<deadline&&deadline-now<=15000;
+}
+void CvProgramAuditTexture(const CvExecutableIdentity *e,const CvTexturePreview *t){
+ if(!e||!t||t->schema!=1||t->reason||!t->bytes||t->bytes>CV_TEXTURE_PREVIEW_BYTES||t->bytes!=t->preview_width*t->preview_height*4)return;
+ unsigned char *p=begin(8,t->texture,e->identity.context_generation,0,0,96+t->bytes);if(!p)return;
+ memcpy(p+40,e->vertex,32);memcpy(p+72,e->fragment,32);memcpy(p+128,t,96+t->bytes);finish(p);
+}
 void CvProgramAuditCache(CvResetCache *cache){
  static uint64_t last;uint64_t now=GetTickCount64();if(now-last<1000)return;last=now;
  CvResetCacheStats s;if(!CvResetCacheGetStats(cache,&s,sizeof(s)))return;unsigned char *p=begin(6,s.capacity,0,s.active,(uint32_t)(s.evictions>UINT32_MAX?UINT32_MAX:s.evictions),0);if(!p)return;

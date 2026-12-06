@@ -1,0 +1,43 @@
+/* Owned images/shaders and modeled identities only. Never a game admission
+   policy: validates original-count0 dispatch and independent raw GL checks. */
+#include <stdio.h>
+#include <string.h>
+#include "render_trim.h"
+#include "render_trim_raw.h"
+static unsigned checks,zeroed;static PFNGLUSEPROGRAMPROC use_program;static PFNGLUNIFORM1IPROC uniform1;
+#define CHECK(x) do{if(!(x)){fprintf(stderr,"line %d: %s GL=%x\n",__LINE__,#x,glGetError());return 1;}checks++;}while(0)
+static void *get(const char *n){PROC p=wglGetProcAddress(n);return !p||p==(PROC)1||p==(PROC)2||p==(PROC)3||p==(PROC)-1?NULL:(void*)p;}
+static GLuint program(void){
+ PFNGLCREATESHADERPROC create=(PFNGLCREATESHADERPROC)get("glCreateShader");PFNGLSHADERSOURCEPROC source=(PFNGLSHADERSOURCEPROC)get("glShaderSource");PFNGLCOMPILESHADERPROC compile=(PFNGLCOMPILESHADERPROC)get("glCompileShader");PFNGLGETSHADERIVPROC shader_i=(PFNGLGETSHADERIVPROC)get("glGetShaderiv");PFNGLCREATEPROGRAMPROC make=(PFNGLCREATEPROGRAMPROC)get("glCreateProgram");PFNGLATTACHSHADERPROC attach=(PFNGLATTACHSHADERPROC)get("glAttachShader");PFNGLLINKPROGRAMPROC link=(PFNGLLINKPROGRAMPROC)get("glLinkProgram");PFNGLGETPROGRAMIVPROC program_i=(PFNGLGETPROGRAMIVPROC)get("glGetProgramiv");PFNGLDELETESHADERPROC drop=(PFNGLDELETESHADERPROC)get("glDeleteShader");if(!create||!source||!compile||!shader_i||!make||!attach||!link||!program_i||!drop)return 0;
+ const char *vs="#version 330\nvoid main(){vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(p[gl_VertexID],0,1);}";
+ const char *fs="#version 330\nuniform sampler2D _MainTex;out vec4 color;void main(){color=texture(_MainTex,vec2(.5));}";
+ GLuint shaders[2]={create(GL_VERTEX_SHADER),create(GL_FRAGMENT_SHADER)};const char *strings[2]={vs,fs};for(unsigned i=0;i<2;i++){GLint okay=0;source(shaders[i],1,&strings[i],NULL);compile(shaders[i]);shader_i(shaders[i],GL_COMPILE_STATUS,&okay);if(!okay)return 0;}
+ GLuint p=make();attach(p,shaders[0]);attach(p,shaders[1]);link(p);GLint okay=0;program_i(p,GL_LINK_STATUS,&okay);drop(shaders[0]);drop(shaders[1]);return okay?p:0;
+}
+static void draw(const CvTrimRawGl *raw,CvRenderTrim *state,const CvExecutableIdentity *identity,GLuint texture,GLint location,int filtered){
+ glBindTexture(GL_TEXTURE_2D,texture);GLsizei count=3;if(filtered&&CvTrimMatch(state,identity,texture,1001,2000)&&CvTrimRawAccept(raw,identity->identity.program,location,0,texture)){count=0;zeroed++;}glDrawArrays(GL_TRIANGLES,0,count);
+}
+static void frame(const CvTrimRawGl *raw,CvRenderTrim *state,const CvExecutableIdentity *identity,GLuint glow,GLuint hud,GLint location,int filtered,unsigned char *pixels){
+ glDisable(GL_SCISSOR_TEST);glDepthMask(GL_TRUE);glClearColor(0,0,.25f,1);glClearDepth(1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glDepthMask(GL_FALSE);
+ glEnable(GL_SCISSOR_TEST);glScissor(20,20,24,24);draw(raw,state,identity,glow,location,filtered);glScissor(0,0,8,8);draw(raw,state,identity,hud,location,filtered);glDisable(GL_SCISSOR_TEST);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+}
+int main(void){
+ WNDCLASSW wc={0};wc.lpfnWndProc=DefWindowProcW;wc.lpszClassName=L"CriesOwnedTrimProbe";wc.hInstance=GetModuleHandleW(NULL);CHECK(RegisterClassW(&wc));HWND window=CreateWindowW(wc.lpszClassName,L"Owned draw trim",WS_POPUP,0,0,64,64,NULL,NULL,wc.hInstance,NULL);CHECK(window);HDC dc=GetDC(window);
+ PIXELFORMATDESCRIPTOR p={0};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=32;p.cDepthBits=24;p.cStencilBits=8;int pf=ChoosePixelFormat(dc,&p);CHECK(pf&&SetPixelFormat(dc,pf,&p));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));
+ unsigned major=0,minor=0;CHECK(sscanf((const char*)glGetString(GL_VERSION),"%u.%u",&major,&minor)==2&&(major>4||(major==4&&minor>=5)));
+ use_program=(PFNGLUSEPROGRAMPROC)get("glUseProgram");uniform1=(PFNGLUNIFORM1IPROC)get("glUniform1i");PFNGLGETUNIFORMLOCATIONPROC location_fn=(PFNGLGETUNIFORMLOCATIONPROC)get("glGetUniformLocation");CHECK(use_program&&uniform1&&location_fn);GLuint prog=program();CHECK(prog);use_program(prog);GLint location=location_fn(prog,"_MainTex");CHECK(location>=0);uniform1(location,0);
+ CvResetGl gl={0};gl.integer=glGetIntegerv;gl.enabled=glIsEnabled;gl.integer_i=(PFNGLGETINTEGERI_VPROC)get("glGetIntegeri_v");CvTrimRawGl raw={&gl,(PFNGLGETUNIFORMIVPROC)get("glGetUniformiv"),(PFNGLGETQUERYIVPROC)get("glGetQueryiv"),(void(APIENTRY*)(GLenum,void**))get("glGetPointerv")};CHECK(gl.integer_i&&raw.uniform_i&&raw.query_i);
+ GLuint textures[2];glGenTextures(2,textures);unsigned char bytes[32*32*4];for(unsigned t=0;t<2;t++){for(unsigned i=0;i<32*32;i++){bytes[i*4]=(unsigned char)(t?0:255);bytes[i*4+1]=(unsigned char)(t?255:0);bytes[i*4+2]=0;bytes[i*4+3]=255;}glBindTexture(GL_TEXTURE_2D,textures[t]);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,32,32,0,GL_RGBA,GL_UNSIGNED_BYTE,bytes);}
+ glViewport(0,0,64,64);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDisable(GL_STENCIL_TEST);
+ CvRenderTrim state;CvTrimReset(&state);CvExecutableIdentity identity={0};identity.identity=(CvProgramIdentity){1,2,3,4,prog,0};memset(identity.vertex,0x11,32);memset(identity.fragment,0x22,32);
+ /* Fixture models a previously captured token; real source/hash learning is
+    separately checked by render_trim_tests and never bypassed in product. */
+ state.valid=1;state.learned_epoch=state.epoch;state.captured=1000;state.texture=textures[0];state.executable=identity;
+ glBindTexture(GL_TEXTURE_2D,textures[0]);SetLastError(0x1234);CHECK(CvTrimRawAccept(&raw,prog,location,0,textures[0])&&GetLastError()==0x1234&&glGetError()==GL_NO_ERROR);
+ unsigned char baseline[64*64*4],filtered[64*64*4];frame(&raw,&state,&identity,textures[0],textures[1],location,0,baseline);frame(&raw,&state,&identity,textures[0],textures[1],location,1,filtered);CHECK(zeroed==1&&glGetError()==GL_NO_ERROR);
+ CHECK(memcmp(baseline+(32*64+32)*4,filtered+(32*64+32)*4,4)!=0);for(unsigned y=0;y<64;y++)for(unsigned x=0;x<64;x++)if(x<20||x>=44||y<20||y>=44)CHECK(!memcmp(baseline+(y*64+x)*4,filtered+(y*64+x)*4,4));
+ glBindTexture(GL_TEXTURE_2D,textures[0]);glEnable(GL_STENCIL_TEST);CHECK(CvTrimRawAccept(&raw,prog,location,0,textures[0]));glStencilOp(GL_REPLACE,GL_KEEP,GL_KEEP);CHECK(!CvTrimRawAccept(&raw,prog,location,0,textures[0]));glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP);glDisable(GL_STENCIL_TEST);glDepthMask(GL_TRUE);CHECK(!CvTrimRawAccept(&raw,prog,location,0,textures[0]));glDepthMask(GL_FALSE);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);CHECK(!CvTrimRawAccept(&raw,prog,location,0,textures[0]));glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+ PFNGLGENQUERIESPROC gen=(PFNGLGENQUERIESPROC)get("glGenQueries");PFNGLBEGINQUERYPROC begin=(PFNGLBEGINQUERYPROC)get("glBeginQuery");PFNGLENDQUERYPROC end=(PFNGLENDQUERYPROC)get("glEndQuery");PFNGLDELETEQUERIESPROC drop=(PFNGLDELETEQUERIESPROC)get("glDeleteQueries");CHECK(gen&&begin&&end&&drop);GLuint query;gen(1,&query);begin(GL_SAMPLES_PASSED,query);CHECK(!CvTrimRawAccept(&raw,prog,location,0,textures[0]));end(GL_SAMPLES_PASSED);drop(1,&query);CHECK(glGetError()==GL_NO_ERROR);
+ glDeleteTextures(2,textures);use_program(0);((PFNGLDELETEPROGRAMPROC)get("glDeleteProgram"))(prog);CHECK(wglMakeCurrent(NULL,NULL)&&wglDeleteContext(context));ReleaseDC(window,dc);DestroyWindow(window);
+ printf("{\"passed\":%u,\"zeroedDraws\":%u,\"scope\":\"Owned GPU additive sprite zero-count dispatch; other texture/HUD/world pixels exact; raw stencil/depth/blend/query guards, not game classification or FPS acceptance\"}\n",checks,zeroed);return 0;
+}

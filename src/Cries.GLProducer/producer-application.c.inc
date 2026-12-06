@@ -5,6 +5,9 @@
 #error Application join requires reset evidence and relevant submission scope
 #endif
 #include <stdio.h>
+#ifdef CV_RELEASE_VIEWMODEL
+#include "producer-render-inspect.c.inc"
+#endif
 typedef struct {uint32_t abi,linked,owned_admitted,faulted;uint64_t observed,planned,applied,restored,drawn,state_refused;} ApplicationReport;
 static volatile LONG application_faulted;
 static volatile LONG64 application_observed,application_planned,application_applied,application_restored,application_drawn,application_state_refused;
@@ -28,6 +31,9 @@ int CvProducerApplicationReportGet(void *output,size_t bytes){
  return 1;
 }
 static void application_start(void){
+#ifdef CV_RENDER_TRIM_PREVIEW
+ CvTrimReset(&render_trim);
+#endif
  InterlockedExchange(&application_faulted,0);InterlockedExchange64(&application_observed,0);InterlockedExchange64(&application_planned,0);InterlockedExchange64(&application_applied,0);InterlockedExchange64(&application_restored,0);InterlockedExchange64(&application_drawn,0);InterlockedExchange64(&application_state_refused,0);
 #ifdef CV_OWNED_APPLICATION_FIXTURE
  if(CvOwnedFixtureAdmitted())report.read_only=0;
@@ -117,8 +123,17 @@ static void application_prepare(ResetDraw *d){
  return;
 refuse:d->application_ready=0;InterlockedIncrement64(&application_state_refused);
 }
-static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument){
- DWORD saved=GetLastError();if(!d->application_ready||InterlockedCompareExchange(&application_faulted,0,0)){SetLastError(saved);dispatch(argument);InterlockedIncrement64(&application_drawn);return;}
+static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+ DWORD saved=GetLastError();
+#ifdef CV_RELEASE_VIEWMODEL
+ render_texture_inspect();
+#endif
+#ifdef CV_RENDER_TRIM_PREVIEW
+ if(count&&*count>0&&!InterlockedCompareExchange(&application_faulted,0,0)&&render_trim_try(d)){GLsizei original=*count;*count=0;SetLastError(saved);dispatch(argument);DWORD after=GetLastError();*count=original;InterlockedIncrement64(&application_drawn);SetLastError(after);return;}
+#else
+ (void)count;
+#endif
+ if(!d->application_ready||InterlockedCompareExchange(&application_faulted,0,0)){SetLastError(saved);dispatch(argument);InterlockedIncrement64(&application_drawn);return;}
  CvApplyReport applied;SetLastError(saved);CvApplyDraw(&d->request,&d->draw_gl,dispatch,argument,&applied);DWORD after=GetLastError();
  if(applied.planned){InterlockedIncrement64(&application_planned);AcquireSRWLockExclusive(&gate);report.write_plans++;ReleaseSRWLockExclusive(&gate);}
  if(applied.drawn)InterlockedIncrement64(&application_drawn);if(applied.applied)InterlockedIncrement64(&application_applied);if(applied.restored)InterlockedIncrement64(&application_restored);

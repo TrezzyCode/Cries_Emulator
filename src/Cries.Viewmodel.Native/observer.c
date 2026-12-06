@@ -196,6 +196,7 @@ int CvObserverExecutableIdentity(CvObserver *o,uint64_t thread,uint32_t handle,C
  if(!p||p->link_status!=1||!p->link||!p->linked_sources||!CvObserverProgramIdentity(o,thread,p->handle,&out->identity,sizeof(out->identity)))return 0;
  memcpy(out->vertex,p->linked_vertex,32);memcpy(out->fragment,p->linked_fragment,32);return 1;
 }
+int CvObserverFramebuffer(CvObserver *o,uint64_t thread,uint32_t *framebuffer){Context *c=current(o,thread);if(!framebuffer||!c||!CvObserverHealthy(o)||!(c->known&(1u<<CV_STATE_FRAMEBUFFER)))return 0;*framebuffer=c->framebuffer;return 1;}
 int CvObserverDiagnosticProgram(CvObserver *o,uint64_t thread,CvProgramDiagnostic *out,size_t bytes){
  if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));Context *c=current(o,thread);Program *p=active(o,c);if(!c||!p||!CvObserverHealthy(o))return 0;
  if(!CvObserverProgramIdentity(o,thread,0,&out->executable.identity,sizeof(out->executable.identity)))return 0;

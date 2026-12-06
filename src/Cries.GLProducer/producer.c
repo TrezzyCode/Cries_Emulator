@@ -9,6 +9,11 @@
 #include "overlap_policy.h"
 #ifdef CV_RELEASE_VIEWMODEL
 #include "program_audit.h"
+#ifdef CV_RENDER_TRIM_PREVIEW
+#include "render_trim.h"
+static CvRenderTrim render_trim;
+static unsigned trim_operation_for_tag[512];
+#endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
 extern void CvTrainingNote(const char *name);
@@ -177,6 +182,13 @@ static unsigned call_begin(int check_context,const char *name,unsigned tag){
  submission_enter();
  AcquireSRWLockExclusive(&gate);LONG simultaneous=InterlockedIncrement(&active_calls);
  report.calls++;call_seen(tag);HGLRC context=observer&&actual_current?actual_current():NULL;
+#ifdef CV_RENDER_TRIM_PREVIEW
+ unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
+ int trim_was_valid=render_trim.valid;
+ if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
+ else if(render_trim.valid&&trim_op){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
+#endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
  /* Future typed additions cannot silently make conditional/indirect draw
     histories complete. No wildcard query is treated as program-independent. */
@@ -500,7 +512,7 @@ static void APIENTRY forward35(GLenum mode,GLint first,GLsizei count){
 #endif
 SetLastError(entry_error);
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
- DrawArgs35 arguments={mode,first,count};application_dispatch(&reset_draw,dispatch35,&arguments);
+ DrawArgs35 arguments={mode,first,count};application_dispatch(&reset_draw,dispatch35,&arguments,&arguments.count);
 #else
  ((Fn35)InterlockedCompareExchangePointer(&original35,NULL,NULL))(mode,first,count);
 #endif
@@ -523,7 +535,7 @@ static void APIENTRY forward36(GLenum mode,GLsizei count,GLenum type,const void 
 #endif
 SetLastError(entry_error);
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
- DrawArgs36 arguments={mode,count,type,indices};application_dispatch(&reset_draw,dispatch36,&arguments);
+ DrawArgs36 arguments={mode,count,type,indices};application_dispatch(&reset_draw,dispatch36,&arguments,&arguments.count);
 #else
  ((Fn36)InterlockedCompareExchangePointer(&original36,NULL,NULL))(mode,count,type,indices);
 #endif
@@ -680,6 +692,9 @@ static FARPROC producer_resolve(const char *name,FARPROC original){
  if(!name||!valid_proc(original))return original;
  AcquireSRWLockExclusive(&gate);
  for(unsigned i=0;i<sizeof(slots)/sizeof(slots[0]);i++)if(!strcmp(name,slots[i].name)){
+#ifdef CV_RENDER_TRIM_PREVIEW
+  trim_operation_for_tag[i]=CvTrimClassify(name);
+#endif
   symbol_for_tag[i]=symbol_seen(name,1);
   domain_for_tag[i]=CvOverlapDomain(name);
   if((PVOID)original==slots[i].wrapper){ReleaseSRWLockExclusive(&gate);return original;}
@@ -689,7 +704,11 @@ static FARPROC producer_resolve(const char *name,FARPROC original){
  }
 #ifdef CV_TYPED_EXTRA_CALLS
  int extra_tag=0;FARPROC forwarded=CvExtraResolve(name,original,&extra_tag);
- if(extra_tag>=64&&extra_tag<512){symbol_for_tag[extra_tag]=symbol_seen(name,read_or_irrelevant(name)?2:3);domain_for_tag[extra_tag]=CV_OVERLAP_UNKNOWN;ReleaseSRWLockExclusive(&gate);return forwarded;}
+ if(extra_tag>=64&&extra_tag<512){symbol_for_tag[extra_tag]=symbol_seen(name,read_or_irrelevant(name)?2:3);domain_for_tag[extra_tag]=CV_OVERLAP_UNKNOWN;
+#ifdef CV_RENDER_TRIM_PREVIEW
+ trim_operation_for_tag[extra_tag]=CvTrimClassify(name);
+#endif
+ ReleaseSRWLockExclusive(&gate);return forwarded;}
  if(extra_tag==-1){report.pointer_conflicts++;report.coverage_incomplete=1;lose_history();ReleaseSRWLockExclusive(&gate);return original;}
 #endif
  symbol_seen(name,read_or_irrelevant(name)?2:3);report.unwrapped_symbols++;if(!read_or_irrelevant(name))report.coverage_incomplete=1;

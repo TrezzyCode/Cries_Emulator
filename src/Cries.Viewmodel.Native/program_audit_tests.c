@@ -83,5 +83,15 @@ int main(void){
 #ifndef CV_AUDIT_REFERENCE
  if(bench_calls!=0){fprintf(stderr,"Redundant stable-world camera math was not skipped\n");return 1;}
 #endif
+ if(CvProgramAuditTextureRequested()){fprintf(stderr,"Texture capture enabled by default\n");return 1;}
+ InterlockedExchange64((volatile LONG64*)(mapped+40),(LONG64)(GetTickCount64()+20000));if(CvProgramAuditTextureRequested()){fprintf(stderr,"Unbounded texture lease accepted\n");return 1;}
+ InterlockedExchange64((volatile LONG64*)(mapped+40),(LONG64)(GetTickCount64()+5000));if(!CvProgramAuditTextureRequested()){fprintf(stderr,"Bounded explicit texture lease refused\n");return 1;}
+ _Static_assert(offsetof(CvTexturePreview,pixels)==96,"Texture diagnostic wire layout");
+ CvTexturePreview texture={0};texture.schema=1;texture.texture=23;texture.program=99;texture.preview_width=2;texture.preview_height=1;texture.bytes=8;for(unsigned i=0;i<8;i++)texture.pixels[i]=(unsigned char)(i+1);
+ CvExecutableIdentity executable={0};executable.identity.context_generation=5;uint64_t before;memcpy(&before,mapped+24,8);CvProgramAuditTexture(&executable,&texture);uint64_t after;memcpy(&after,mapped+24,8);unsigned char *record=mapped+64+(size_t)((after-1)%CAP)*STRIDE;uint32_t kind,length;memcpy(&kind,record+16,4);memcpy(&length,record+36,4);
+ if(after!=before+1||kind!=8||length!=104||memcmp(record+224,texture.pixels,8)){fprintf(stderr,"Native texture payload differs from managed layout\n");return 1;}
+ texture.bytes=9;CvProgramAuditTexture(&executable,&texture);uint64_t rejected;memcpy(&rejected,mapped+24,8);if(rejected!=after){fprintf(stderr,"Malformed preview published\n");return 1;}
+ InterlockedExchange64((volatile LONG64*)(mapped+40),0);if(CvProgramAuditTextureRequested()){fprintf(stderr,"Texture capture lease not revoked\n");return 1;}
+ _Static_assert(offsetof(CvRenderTrim,executable)==64,"Trim diagnostic wire prefix");CvRenderTrim trim={0};trim.epoch=2;trim.zeroed=7;CvProgramAuditTrim(&trim);memcpy(&after,mapped+24,8);record=mapped+64+(size_t)((after-1)%CAP)*STRIDE;memcpy(&kind,record+16,4);memcpy(&length,record+36,4);uint64_t zeroed;memcpy(&zeroed,record+168,8);if(kind!=9||length!=64||zeroed!=7){fprintf(stderr,"Trim counter wire differs\n");return 1;}
  return 0;
 }

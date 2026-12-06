@@ -49,6 +49,9 @@ static FARPROC producer_resolve(const char *name,FARPROC original){
  if(!name||!valid_proc(original))return original;
  AcquireSRWLockExclusive(&gate);
  for(unsigned i=0;i<sizeof(slots)/sizeof(slots[0]);i++)if(!strcmp(name,slots[i].name)){
+#ifdef CV_RENDER_TRIM_PREVIEW
+  trim_operation_for_tag[i]=CvTrimClassify(name);
+#endif
   symbol_for_tag[i]=symbol_seen(name,1);
   domain_for_tag[i]=CvOverlapDomain(name);
   if((PVOID)original==slots[i].wrapper){ReleaseSRWLockExclusive(&gate);return original;}
@@ -58,7 +61,11 @@ static FARPROC producer_resolve(const char *name,FARPROC original){
  }
 #ifdef CV_TYPED_EXTRA_CALLS
  int extra_tag=0;FARPROC forwarded=CvExtraResolve(name,original,&extra_tag);
- if(extra_tag>=64&&extra_tag<512){symbol_for_tag[extra_tag]=symbol_seen(name,read_or_irrelevant(name)?2:3);domain_for_tag[extra_tag]=CV_OVERLAP_UNKNOWN;ReleaseSRWLockExclusive(&gate);return forwarded;}
+ if(extra_tag>=64&&extra_tag<512){symbol_for_tag[extra_tag]=symbol_seen(name,read_or_irrelevant(name)?2:3);domain_for_tag[extra_tag]=CV_OVERLAP_UNKNOWN;
+#ifdef CV_RENDER_TRIM_PREVIEW
+ trim_operation_for_tag[extra_tag]=CvTrimClassify(name);
+#endif
+ ReleaseSRWLockExclusive(&gate);return forwarded;}
  if(extra_tag==-1){report.pointer_conflicts++;report.coverage_incomplete=1;lose_history();ReleaseSRWLockExclusive(&gate);return original;}
 #endif
  symbol_seen(name,read_or_irrelevant(name)?2:3);report.unwrapped_symbols++;if(!read_or_irrelevant(name))report.coverage_incomplete=1;

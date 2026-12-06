@@ -1,5 +1,13 @@
 # Release notes
 
+## Material discovery RC17 / temporary draw preview RC18 — 2026-12-06
+
+- Live read-only capture identified ten training-scene textures; seven shared a generic particle source pair, including visibly different flame/cloud/light-point textures. Raw texture captures remain private.
+- Optional short-lived single-glow draw-count-zero preview, qualified by source/content fingerprints, current resource token, strict raw state checks and controller/preview expiry. All uncertain/updated resources retain original dispatch.
+- Coarse global resource invalidation deliberately revokes on unrelated updates; persistent all-map particle optimization is not implemented. Normal builds omit this optional interception path.
+- 20 bounded-readback, 11 managed protocol/lease, 17 readback GPU, 93 selection/revocation and 3,540 draw-preview GPU checks passed, alongside existing source and default OpenGL/GPU transparency checks. Game preview acceptance and FPS benefit remain separate.
+- Existing F1 fix, FOV preferences, keymap, 22 reviewed sources and scoped host polling guard retained. No new UI, game-asset edits, resolution changes or community binary installation.
+
 ## Input recovery RC16 — 2026-12-06
 
 - Fixes an automatic recovery path that repeatedly reloaded the selected game's keymap, resetting native shooting/cursor state.

@@ -23,4 +23,6 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit')){
 & (Join-Path $PSScriptRoot 'Test-CriesInstanceBackend.ps1') -OutputDirectory (Join-Path $out 'instance-guards')
 & (Join-Path $PSScriptRoot 'Test-CriesWindowEdges.ps1') -OutputDirectory (Join-Path $out 'window-edges')
 & (Join-Path $PSScriptRoot 'Test-CriesInputRecovery.ps1')
+& (Join-Path $PSScriptRoot 'Test-CriesRenderTexture.ps1')
+& (Join-Path $PSScriptRoot 'Test-CriesRenderTrim.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))

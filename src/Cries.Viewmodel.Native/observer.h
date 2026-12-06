@@ -69,6 +69,7 @@ CV_API unsigned CvObserverCurrentRole(CvObserver *o,uint64_t thread);
    ticks, changes a phase, assigns a role or grants planner permission. */
 typedef struct {CvExecutableIdentity executable;CvFacts facts;uint32_t flags,raw_known;int depth_test,depth_function,depth_write,color[4],scissor;} CvProgramDiagnostic;
 CV_API int CvObserverDiagnosticProgram(CvObserver *o,uint64_t thread,CvProgramDiagnostic *out,size_t bytes);
+CV_API int CvObserverFramebuffer(CvObserver *o,uint64_t thread,uint32_t *framebuffer);
 /* Replace diagnostic source annotations under the owning producer gate.
    All entries remain unaccepted; recomputes linked-source matches, invalidates
    old frame prefixes, never supplies role/mode/state permission by itself. */

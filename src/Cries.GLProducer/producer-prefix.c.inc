@@ -9,6 +9,11 @@
 #include "overlap_policy.h"
 #ifdef CV_RELEASE_VIEWMODEL
 #include "program_audit.h"
+#ifdef CV_RENDER_TRIM_PREVIEW
+#include "render_trim.h"
+static CvRenderTrim render_trim;
+static unsigned trim_operation_for_tag[512];
+#endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
 extern void CvTrainingNote(const char *name);
@@ -177,6 +182,13 @@ static unsigned call_begin(int check_context,const char *name,unsigned tag){
  submission_enter();
  AcquireSRWLockExclusive(&gate);LONG simultaneous=InterlockedIncrement(&active_calls);
  report.calls++;call_seen(tag);HGLRC context=observer&&actual_current?actual_current():NULL;
+#ifdef CV_RENDER_TRIM_PREVIEW
+ unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
+ int trim_was_valid=render_trim.valid;
+ if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
+ else if(render_trim.valid&&trim_op){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
+#endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
  /* Future typed additions cannot silently make conditional/indirect draw
     histories complete. No wildcard query is treated as program-independent. */

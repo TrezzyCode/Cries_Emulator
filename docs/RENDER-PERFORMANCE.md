@@ -1,5 +1,31 @@
 # Render observer diagnostic overhead
 
+## Temporary single-material draw preview, 2026-12-06
+
+The optional RC18 experiment uses the existing hook to dispatch an eligible decorative draw with count zero. It is enabled only in an explicit `-DecorativeTrimPreview` build, for a fresh local request lasting 12.5 seconds. Ordinary builds omit the interception and mutation-tracking path. This is a visual classification experiment, not a persistent particle-reduction preset or measured FPS optimization.
+
+The first candidate is one exact 32×32 additive glow texture, qualified by compiled vertex/fragment hashes, full level-zero RGBA hash, dimensions/format, observed context/program/link identity and a currently captured texture object. It does not select a whole particle shader. The initial live capture found ten textures, including flame, cloud-like images, light points, a map atlas and HUD icons; seven of them shared one source pair. Shader-only removal would therefore be indiscriminate.
+
+Any texture mutation, framebuffer binding change or offscreen framebuffer write revokes the token; a fresh explicit readback is required to learn again. Unsupported image/compute/feedback/conditional/bindless/external-sharing paths disable this preview state. This deliberately coarse resource epoch can revoke on unrelated updates and therefore cannot yet provide consistent across-scene filtering. It is independent of the FOV observer's acceptance state.
+
+Immediately before zero-count dispatch, the original program/sampler/texture binding, default framebuffer, additive blending, depth test/no depth writes and RGB writes are checked. Active queries/feedback, stencil writes, debug callback/reentry, unhealthy history or expired controller/preview leases retain the original draw. The original dispatch function still runs; native GL bindings, uniforms and depth/stencil state are not rewritten. Request expiry restores normal counts. No game-file replacement or resolution change is involved.
+
+Ninety-three owned policy/reuse/revocation checks and 3,540 real GPU checks passed. In the owned GPU scene, only the selected sprite changed; all other-texture/HUD/world pixels were exact, with active-query/stencil-write/depth/blend rejection verified. Source checks and 368-export/default-GPU transparency checks passed. These results do not establish real-game cosmetic purpose, sustained frame-time benefit or complete resource tracking. The source contains only fingerprints and authored fixtures, never raw game texture captures.
+
+## Selective render trimming: material discovery, 2026-12-06
+
+RC17 adds an explicitly requested, bounded **read-only** texture inspection path. It was installed and captured ten actual training-scene textures during the user's continuous firing/movement. Existing source/camera diagnostics contained 66 distinct source pairs in an earlier inspected session, mixing UI, world, weapon, shadow and transparent materials. Capture itself does not suppress draws or claim a frame-rate improvement; an alpha-texture shader alone is not evidence that a pass is redundant.
+
+Only a fresh local capture request enables inspection for 12.5 seconds. Stale requests are ignored on startup; native expiry must be within 15 seconds. Default expiry zero performs no added texture getter/readback. Inspection selects unknown-role, depth-tested, non-depth-writing main-framebuffer draws with an actual scalar `sampler2D _MainTex`; current reviewed viewmodel materials and ordinary HUD depth modes are excluded from this sampling path.
+
+The existing serialized submission scope and known GL4.5+ context are required. Queries use indexed texture bindings and direct texture access, preserving active texture/bindings. Pixel-pack buffers, nondefault packing, unsupported/integer/depth formats, excessive dimensions and unavailable mip levels refuse. Each read is at most 1 MiB, with at most 48 attempts per capture and a 50 ms interval between reads. GPU readback can stall during this explicit diagnostic window; it is not a performance benchmark. Native debug callbacks or reentry invalidate capture.
+
+The diagnostic stores a sampled mip hash, dimensions, blend factors, source identities and a small RGBA preview in the private inspection directory. A sampled hash or numeric texture ID is **not** persistent resource identity or permission to skip a draw. Reviewed purpose, creation/upload/reuse tracking and evidence that the texture is not shared with gameplay information are still required before a filtering rule can be enabled. Unknown resources continue rendering normally.
+
+Twenty owned readback-boundary checks, eight managed transport/expiry checks and seventeen real GPU checks passed. Existing source tests, native texture-lease/wire checks, original diagnostic stream and 368-export/GPU transparency checks passed. Candidate installation and real-game texture review are separate from these fixture results. `Inspect-CriesRenderTextures.py` creates a private review board; it never generates an enabled filter policy or copies raw game textures into public source.
+
+The read-only query choices follow the [OpenGL specification's indexed binding queries](https://registry.khronos.org/OpenGL/specs/gl/glspec46.core.pdf#page=603) and [texture readback/pixel-pack rules](https://docs.gl/gl4/glGetTexImage).
+
 ## Optional host accelerometer polling, 2026-12-06
 
 The first subsystem optimization is installed in the development runtime. The stock player always starts an accelerometer worker, whose inactive branch sleeps for 200 ms before polling again. Instead of deleting sensor/boot initialization, the Cries-authored patch adds a single guarded return at the worker entry. Its original body remains available.

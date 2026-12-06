@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory,[ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$PlayerSha256='51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD')
+param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory,[ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$PlayerSha256='51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD',[switch]$DecorativeTrimPreview)
 $ErrorActionPreference='Stop'
+if($DecorativeTrimPreview-and-not$ReleaseViewmodel){throw 'Decorative trim preview requires the pinned release host'}
 if($ReleaseViewmodel){if($TrainingPreview-or$OwnedApplicationFixture){throw 'Release runtime excludes manual/owned build policies'};$TrainingPreview=$true}
 if($BuildName-notmatch'^[A-Za-z0-9._-]+$'){throw 'Invalid build name'}
 if($ResetDiagnostic-and-not$SerialPreview){throw 'Reset diagnostic requires serial submission'}
@@ -50,7 +51,7 @@ try{
   $controllerSha=(Get-FileHash -LiteralPath $controller).Hash;$pin=@();for($i=0;$i-lt32;$i++){$pin+=('0x'+$controllerSha.Substring($i*2,2))}
   ('static const unsigned char training_controller_sha256[32]={'+($pin-join',')+'};')|Set-Content -LiteralPath (Join-Path $out 'training_controller_pin.h') -Encoding ascii
   $flags+='-DCV_TRAINING_PREVIEW';$flags+=('-I'+$out);$diagnosticSources+=(Join-Path $native 'training_policy.c');$diagnosticSources+=(Join-Path $native 'training_session.c');$diagnosticLibraries+='-lshell32'
-  if($ReleaseViewmodel){$flags+='-DCV_RELEASE_VIEWMODEL';$diagnosticSources+=Join-Path $native 'program_audit.c'}
+  if($ReleaseViewmodel){$flags+='-DCV_RELEASE_VIEWMODEL';$diagnosticSources+=Join-Path $native 'program_audit.c';$diagnosticSources+=Join-Path $native 'render_texture.c';if($DecorativeTrimPreview){$flags+='-DCV_RENDER_TRIM_PREVIEW';$diagnosticSources+=Join-Path $native 'render_trim.c';$diagnosticSources+=Join-Path $native 'render_trim_raw.c'}}
  }
  if($OwnedApplicationFixture){
   $fixture=Join-Path $out 'proxy-application-probe.exe'

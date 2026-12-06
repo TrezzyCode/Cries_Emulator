@@ -6,7 +6,7 @@
     "transparentPng": "assets/brand/cries-wordmark-c-vector-v1.png",
     "status": "selected-direction-vector-redraw-v1"
   },
-  "stage": "react-electric-v6-input-recovery-rc16",
+  "stage": "react-electric-v6-render-trim-experiment-rc18",
   "uiWorkflow": {
     "mockupFirst": true,
     "explicitInstructionBeforeImplementation": true,
