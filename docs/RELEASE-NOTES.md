@@ -1,5 +1,13 @@
 # Release notes
 
+## Native input evidence / startup handoff RC18-05 — 2026-12-06
+
+- Fixes a late native game-center notification replacing SO2's input configuration while the client's selected configuration still looked healthy. Bounded startup/focus recovery reads only current-process/current-instance log evidence and repairs each distinct native-home conflict once. Active shooting, editor leases and unknown/unrelated app states still block automatic reload.
+- Fixes restart reusing a controller that had not finished exiting. The launcher verifies controller/package identity, native process lifetime and the actual renderer-owned window, waits for shutdown handoff, and never launches a standalone client merely because a controller process exists. Paused renderers remain reusable when their process identity is consistent.
+- Desktop and launcher hotfix deployed without changing the native DLL/controller/player. 31 cold-input, 60 settings, 12 native-log and 24 session/window checks passed, plus the existing source suite.
+- User's corrected follow-up confirms F1 and gun viewmodel both work. The current native process has matching apply/restore counts. This is the tested session, not universal weapon/map or long-duration acceptance.
+- Rendering capture and trim preview are both off. The earlier temporary experiment recorded six selected draw-count-zero dispatches, then revoked on `glInvalidateFramebuffer`. No FPS gain has been measured; stable selective filtering still needs finer resource tracking.
+
 ## Material discovery RC17 / temporary draw preview RC18 — 2026-12-06
 
 - Live read-only capture identified ten training-scene textures; seven shared a generic particle source pair, including visibly different flame/cloud/light-point textures. Raw texture captures remain private.

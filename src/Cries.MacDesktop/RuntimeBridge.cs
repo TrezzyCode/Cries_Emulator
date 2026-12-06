@@ -12,12 +12,13 @@ namespace Cries.Desktop {
   public readonly Window Window;
   public readonly string Vm;
   public readonly Assembly Client,Common;
-  readonly string projectOverride,gadgetOverride,keymapOverride;readonly Func<bool> inputActive;
+  readonly string projectOverride,gadgetOverride,keymapOverride;readonly Func<bool> inputActive;readonly Func<NativeKeymapObservation> nativeKeymap;
   System.Windows.Threading.DispatcherTimer mapperRecovery;
   int mapperRecoveryAttempt;
-  DateTime lastMapperRefresh=DateTime.MinValue;string lastMapperPackage;
+  DateTime lastMapperRefresh=DateTime.MinValue;string lastMapperPackage,lastNativeRepairStamp;
   public RuntimeBridge(Window window):this(window,null,null,null,null,null){}
-  internal RuntimeBridge(Window window,Assembly client,Assembly common,string project,string gadget,string keymaps,Func<bool> active=null){Window=window;Vm=Convert.ToString(R.Get(window,"mVmName"));Client=client??window.GetType().Assembly;Common=common??AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="HD-Common");projectOverride=project;gadgetOverride=gadget;keymapOverride=keymaps;inputActive=active??(()=>Window.IsActive);}
+  internal RuntimeBridge(Window window,Assembly client,Assembly common,string project,string gadget,string keymaps,Func<bool> active=null,Func<NativeKeymapObservation> native=null){Window=window;Vm=Convert.ToString(R.Get(window,"mVmName"));Client=client??window.GetType().Assembly;Common=common??AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="HD-Common");projectOverride=project;gadgetOverride=gadget;keymapOverride=keymaps;inputActive=active??(()=>Window.IsActive);nativeKeymap=native??ReadNativeKeymap;}
+  NativeKeymapObservation ReadNativeKeymap(){object handle=R.Get(R.Get(Window,"mFrontendHandler"),"mFrontendHandle");return handle is IntPtr?NativeKeymapLog.Read(Path.Combine(Root,@"runtime\BlueStacks_bgp64\Logs\Player.log"),(IntPtr)handle,Vm):null;}
   internal bool InputActive {get{return inputActive();}}
   public object Tabs {get{return R.Get(R.Get(Window,"mTopBar"),"mAppTabButtons");}}
   public object SelectedTab {get{return R.Get(Tabs,"SelectedTab");}}
@@ -52,14 +53,16 @@ namespace Cries.Desktop {
    // A recovery callback is an observation, not an instruction to reload.
    // Only a missing/replaced client configuration warrants another native
    // refresh after this bridge has initialized the selected package once.
-   if(lastMapperPackage==SelectedPackage&&ClientKeymapReady(SelectedPackage))return false;
+   bool clientReady=lastMapperPackage==SelectedPackage&&ClientKeymapReady(SelectedPackage);
+   var native=nativeKeymap();bool nativeHome=native!=null&&native.ConflictingHome(SelectedPackage)&&native.Stamp!=lastNativeRepairStamp;
+   if(clientReady&&!nativeHome)return false;
    string package=SelectedPackage;if(package==lastMapperPackage&&now>=lastMapperRefresh&&(now-lastMapperRefresh).TotalMilliseconds<500)return false;
    var frontend=R.Get(Window,"mFrontendHandler");if(frontend==null)return false;
    // Both client shortcut actions (including F1) and native touch mappings are
    // required. Refreshing only the latter leaves a cold launch dependent on
    // opening/closing a settings page to initialize client input actions.
-   InvokeStatic("BlueStacks.BlueStacksUI.KMManager","LoadIMActions",Window,package);
-   R.Call(frontend,"RefreshKeyMap",package);lastMapperPackage=package;lastMapperRefresh=now;Entry.Trace("mapper-refresh","package="+package+" clientActions=loaded");return true;
+   if(!clientReady)InvokeStatic("BlueStacks.BlueStacksUI.KMManager","LoadIMActions",Window,package);
+   R.Call(frontend,"RefreshKeyMap",package);lastMapperPackage=package;lastMapperRefresh=now;if(nativeHome)lastNativeRepairStamp=native.Stamp;Entry.Trace("mapper-refresh","package="+package+" clientActions="+(clientReady?"retained":"loaded")+" nativeHome="+nativeHome);return true;
   }
   internal void ScheduleGameKeymapRecovery(){
    CancelGameKeymapRecovery();if(!InputActive||!HasGameInputTarget||ShootingModeActive)return;var tab=SelectedTab;string package=SelectedPackage;
