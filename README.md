@@ -6,10 +6,11 @@ Windows 模拟器定制项目，基于 BlueStacks **4.220.0.4001 / bgp64**，面
 
 ## 当前版本
 
-**V5 启动与实例管理 / Viewmodel RC12**。开发机上已部署。普通 `Cries.exe` 自动启动现有 **Android N-64（32 bit apps）** 主实例并加载视角组件，无需命令或体验窗口。
+**V6 ElectricLogo 加载 / V5 实例管理**，已部署到开发安装。普通 `Cries.exe` 自动启动现有 **Android N-64（32 bit apps）** 主实例并加载视角组件，无需命令或体验窗口。
 
 - 统一主窗口、设置页、全屏工具条及键位编辑入口。
-- 新加载页采用轻量原生实现；多开管理器以 React + Vite / WebView2 完整替换旧页面，使用已批准的 Liquid Obsidian V5 材质与局部玻璃交互。主游戏窗口和设置仍是现有原生实现，后续逐页迁移。
+- 加载页在原窗口内播放 ElectricLogo 电弧，完成后释放临时 WebView2；保留原生静态回退及 Cries“减少动画”选项。模拟器与实例管理器加入平滑圆角边缘。
+- 多开管理器以 React + Vite / WebView2 完整替换旧页面，使用已批准的 Liquid Obsidian V5 材质与局部玻璃交互。主游戏窗口和设置仍是现有原生实现，后续逐页迁移。
 - 从原多开入口、`Cries.Instances.exe` 或 `Cries.exe --instances` 打开实例管理。支持真实实例列表、资源表单、重命名、复制与受保护的删除流程；创建/复制/删除尚未做真实新实例验收。
 - 普通帧率上限 60，高帧模式可设置到 1000；设置上限不代表实际达到该帧率。
 - 枪械视角：X/Y ±100、Z ±10、垂直 FOV 35–120°。
@@ -21,7 +22,7 @@ Windows 模拟器定制项目，基于 BlueStacks **4.220.0.4001 / bgp64**，面
 
 ## 下载
 
-当前 [Releases](https://github.com/TrezzyCode/Cries_Emulator/releases) 中的 **v0.3.0-rc11-c1 组件包**适用于匹配版本和旧 Cries UI30 基线；它不包含本次 React V5 更新，不应覆盖新的开发安装。React V5 的源码与可复现构建已同步；完整公开安装包仍在开发。
+当前 [Releases](https://github.com/TrezzyCode/Cries_Emulator/releases) 中的 **v0.3.0-rc11-c1 组件包**适用于匹配版本和旧 Cries UI30 基线；它不包含 React V5/V6 更新，不应覆盖新的开发安装。当前源码与可复现构建已同步；完整公开安装包仍在开发。
 
 仓库和更新包不包含 BlueStacks 安装器、原厂引擎、Android 磁盘、Standoff 2 APK/资源、Google 或游戏账号数据。需自行准备匹配的原厂安装；本项目未声明这些第三方文件的再分发权利。
 

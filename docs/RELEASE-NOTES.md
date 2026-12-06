@@ -1,5 +1,15 @@
 # Release notes
 
+## ElectricLogo loading / window edges V6 — 2026-12-06
+
+- Approved stronger ice-white electric arcs around the existing C wordmark, using the supplied React Bits component rather than a simulated still image.
+- Startup-only local WebView2/OGL surface, 30 FPS cap, hidden pause, completion disposal and native fallback. Only the loading logo overrides the OS reduced-motion preference by explicit user request; Cries ReduceMotion still disables it.
+- Smooth native corners on the simulator and instance manager using small passive alpha edge surfaces; opaque game viewport, no continuous corner redraw.
+- Nine owned WebGL startup/lifecycle and 39 corner raster/lifecycle checks passed. Existing FOV parameters, keymap and reviewed catalog are preserved.
+- Installed and checked through ordinary startup and the original manager entry. Real loading-mode readiness confirmed electric rendering; the loading browser exited after reaching home.
+
+This source update does not add a public full emulator installer or claim an in-game FPS increase.
+
 ## React Liquid Obsidian V5 / renderer RC12 — 2026-12-06
 
 - User approved V5 and the supplementary rename/clone/delete/empty/error states.

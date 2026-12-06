@@ -6,6 +6,16 @@ On 2026-12-06 the user selected the React route and accepted the functional star
 
 ![Approved V5 preview](../assets/previews/react-liquid-obsidian-v5/01-startup-instances.png)
 
+## ElectricLogo loading update
+
+The user approved the stronger ElectricLogo preview and explicitly authorized animation **only for the loading logo** despite Windows' reduced-motion preference. Windows settings remain unchanged. Cries' own ReduceMotion setting still selects the static native fallback.
+
+The supplied [React Bits Electric Logo](https://www.reactbits.dev/animations/electric-logo) component runs in a temporary local WebView2 surface inside the existing main window. Its OGL dependency and original shader are retained; rendering is capped at 30 FPS, DPR 1.5 and 600,000 pixels. The electric chunk loads only on the startup route. Hidden animation pauses; the native engine-completion flag disposes the web surface instead of retaining an animated browser during gameplay. A native fallback remains available if startup or WebGL fails. React Bits' MIT + Commons Clause and OGL's Unlicense notices are included with the package.
+
+The main window and instance manager use an opaque native viewport with four small passive, supersampled corner surfaces. The game window itself is not made layered/transparent. Corner assets rebuild on geometry/DPI changes, have no idle redraw timer, do not accept input and disappear in fullscreen/maximized mode. This targets Windows 10's binary-region corner aliasing without copying game frames.
+
+Owned checks passed: nine actual WebGL startup/readiness/motion/disposal checks and 39 corner raster/native lifecycle checks. The animation fixture measured 30 frames in one second and no remaining startup browser processes after disposal. The development installation was upgraded through a 30-target verified transaction. Ordinary startup reported `electric:true`, `diagnostics:false`, reached the existing home and left zero loading-profile browser processes. The original manager entry opened the current real instance list. Composed desktop captures were inspected for both windows; current FOV/keymap/catalog hashes matched their previous values. These checks do not establish performance on every GPU or multi-monitor setup.
+
 ## Architecture
 
 - A lightweight native startup/frame owns window drag, native controls and the game viewport. React is for home, management and settings surfaces, using one shared WebView2 environment and a typed native command bridge.

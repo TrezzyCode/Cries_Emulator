@@ -1,0 +1,12 @@
+{
+ "version":"electric-logo-v2",
+ "approved":true,
+ "date":"2026-12-06",
+ "userInstruction":"合适，通过并接入",
+ "surface":"existing emulator startup page only",
+ "brand":"existing C wordmark silhouette retained",
+ "effect":"strong ice-white electric contour, local ice-blue glow, short branching arcs",
+ "lifecycle":"startup only; hidden pause; reduced motion static; browser/canvas released at boot completion",
+ "motionPolicy":"User explicitly chose animation for the startup logo despite Windows reduced motion; Cries ReduceMotion still disables it; no Windows setting changes",
+ "preserve":["layout","game rendering","FOV settings","keymap","resolution","game data"]
+}

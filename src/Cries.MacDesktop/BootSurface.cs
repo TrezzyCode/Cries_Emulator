@@ -40,12 +40,14 @@ namespace Cries.Desktop {
    var previous=welcome.Content as UIElement;if(previous==null)return;welcome.Content=null;var layer=new Grid();layer.Children.Add(previous);welcome.Content=layer;
    var cover=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};Panel.SetZIndex(cover,100);layer.Children.Add(cover);
    Action logs=()=>{try{string path=Path.Combine(project,@"runtime\BlueStacks_bgp64\Engine\Android_1\Logs");if(!Directory.Exists(path))path=Path.Combine(project,"inspect");Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception error){Entry.Log("boot-logs",error);}};
-   Action reset=()=>cover.Content=Create(project,logs);reset();DateTime deadline=DateTime.UtcNow.AddMinutes(2);bool failed=false;
+   string instanceName=Convert.ToString(R.Get(window,"mVmName"));if(!System.Text.RegularExpressions.Regex.IsMatch(instanceName??"",@"^Android(?:_[0-9]+)?$"))instanceName="Android_1";
+   Action disposeWeb=()=>{var disposable=cover.Content as IDisposable;if(disposable!=null)disposable.Dispose();};
+   Action reset=()=>{disposeWeb();var native=Create(project,logs);try{cover.Content=StartupWebLoader.Create(project,native,instanceName);}catch(Exception error){Entry.Log("loading-web-fallback",error);cover.Content=native;}};reset();DateTime deadline=DateTime.UtcNow.AddMinutes(2);bool failed=false;
    var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(200)};EventHandler closed=null;
-   Action stop=()=>{timer.Stop();layer.Children.Remove(cover);if(closed!=null)window.Closed-=closed;};closed=(s,e)=>stop();window.Closed+=closed;
+   Action stop=()=>{timer.Stop();disposeWeb();layer.Children.Remove(cover);if(closed!=null)window.Closed-=closed;};closed=(s,e)=>stop();window.Closed+=closed;
    timer.Tick+=(s,e)=>{try{
-    if(Convert.ToBoolean(R.Get(window,"mGuestBootCompleted")??false)){stop();return;}
-    if(!failed&&DateTime.UtcNow>deadline){failed=true;cover.Content=Failure(()=>{failed=false;deadline=DateTime.UtcNow.AddMinutes(2);reset();},logs,()=>{try{R.Call(window,"MainWindow_RestartEngineConfirmationAcceptedHandler",null,EventArgs.Empty);}catch(Exception error){Entry.Log("boot-retry",error);}});}
+    if(Convert.ToBoolean(R.Get(window,"mGuestBootCompleted")??false)){stop();Entry.RestoreInputAfterLoading(window);return;}
+    if(!failed&&DateTime.UtcNow>deadline){failed=true;disposeWeb();cover.Content=Failure(()=>{failed=false;deadline=DateTime.UtcNow.AddMinutes(2);reset();},logs,()=>{try{R.Call(window,"MainWindow_RestartEngineConfirmationAcceptedHandler",null,EventArgs.Empty);}catch(Exception error){Entry.Log("boot-retry",error);}});}
    }catch(Exception error){stop();Entry.Log("boot-state",error);}};timer.Start();
   }
  }

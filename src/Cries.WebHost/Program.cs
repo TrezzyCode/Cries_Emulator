@@ -24,24 +24,20 @@ namespace Cries.WebHost {
   bool ready,closed;static int result;CoreWebView2Environment environment;
   [DllImport("user32.dll")]static extern bool ReleaseCapture();
   [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr handle,int message,IntPtr wparam,IntPtr lparam);
-  [DllImport("gdi32.dll")]static extern IntPtr CreateRoundRectRgn(int l,int t,int r,int b,int w,int h);
-  [DllImport("user32.dll")]static extern int SetWindowRgn(IntPtr window,IntPtr region,bool redraw);
-  [DllImport("gdi32.dll")]static extern bool DeleteObject(IntPtr handle);
-  [DllImport("user32.dll")]static extern uint GetDpiForWindow(IntPtr handle);
   Program(string root,string content,string check){
    project=Path.GetFullPath(root);assets=Path.GetFullPath(content);verify=check;
    backend=new InstanceBackend(project,verify!=null);
    window=new Window{Title="Cries · 实例管理",Width=1000,Height=650,MinWidth=800,MinHeight=520,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.CanResize,Background=new SolidColorBrush(Color.FromRgb(11,15,20)),WindowStartupLocation=WindowStartupLocation.CenterScreen,ShowInTaskbar=verify==null,ShowActivated=verify==null};
    string icon=Path.Combine(assets,"app-icon.png");if(File.Exists(icon))window.Icon=new BitmapImage(new Uri(icon));
-   WindowChrome.SetWindowChrome(window,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(7),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(20)});
+   window.UseLayoutRounding=true;window.SnapsToDevicePixels=true;WindowChrome.SetWindowChrome(window,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(7),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false});
+   Cries.Chrome.WindowEdgeSmoothing.Attach(window,20,Color.FromRgb(61,70,80),Color.FromRgb(30,38,48),Color.FromRgb(13,18,24));
    browser=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,11,15,20)};window.Content=browser;
-   window.SourceInitialized+=(s,e)=>Round();window.SizeChanged+=(s,e)=>Round();window.StateChanged+=(s,e)=>{Round();Visibility();};
+   window.StateChanged+=(s,e)=>Visibility();
    window.IsVisibleChanged+=(s,e)=>Visibility();window.Activated+=(s,e)=>Visibility();window.Deactivated+=(s,e)=>Visibility();
    window.Closed+=(s,e)=>{closed=true;browser.Dispose();};
    window.Loaded+=async(s,e)=>{try{await Start();}catch(Exception error){Fail(error);}};
    if(verify!=null){window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-32000;window.Top=-32000;}
   }
-  void Round(){var handle=new WindowInteropHelper(window).Handle;if(handle==IntPtr.Zero)return;double dpi=GetDpiForWindow(handle)/96d;int corner=window.WindowState==WindowState.Maximized?0:(int)(40*dpi);var region=CreateRoundRectRgn(0,0,(int)(window.ActualWidth*dpi)+1,(int)(window.ActualHeight*dpi)+1,corner,corner);if(SetWindowRgn(handle,region,true)==0)DeleteObject(region);}
   void Log(Exception error){try{string path=Path.Combine(project,@"inspect\web-ui\host.log");Directory.CreateDirectory(Path.GetDirectoryName(path));File.AppendAllText(path,DateTime.UtcNow.ToString("s")+" "+error.GetType().Name+": "+error.GetBaseException().Message+Environment.NewLine);}catch{}}
   void Fail(Exception error){Log(error);result=1;if(verify!=null){Directory.CreateDirectory(verify);File.WriteAllText(Path.Combine(verify,"failure.txt"),error.ToString());}window.Close();}
   async void Visibility(){if(!ready||closed)return;bool visible=window.IsVisible&&window.WindowState!=WindowState.Minimized;try{browser.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{kind="visibility",active=visible&&window.IsActive}));if(!visible){browser.Visibility=System.Windows.Visibility.Collapsed;await browser.CoreWebView2.TrySuspendAsync();}else{browser.CoreWebView2.Resume();browser.Visibility=System.Windows.Visibility.Visible;}}catch{}}

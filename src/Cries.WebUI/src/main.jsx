@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{Suspense,lazy,useCallback,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {GlassButton as Button} from './GlassButton';
 import {Icon} from './icons';
@@ -73,5 +73,7 @@ function Manager(){
  </>;
 }
 const route=new URLSearchParams(location.search).get('surface');
-createRoot(document.getElementById('root')).render(route==='startup'?<><Caption title="Cries"/><Startup/></>:<Manager/>);
+const pageQuery=new URLSearchParams(location.search);document.documentElement.dataset.motion=['reduce','full'].includes(pageQuery.get('motion'))?pageQuery.get('motion'):'system';
+const ElectricStartup=lazy(()=>import('./ElectricStartup'));
+createRoot(document.getElementById('root')).render(route==='startup'?<>{pageQuery.get('embedded')!=='1'&&<Caption title="Cries"/>}<Suspense fallback={<Startup/>}><ElectricStartup/></Suspense></>:<Manager/>);
 document.addEventListener('visibilitychange',()=>{document.documentElement.dataset.active=String(!document.hidden);});
