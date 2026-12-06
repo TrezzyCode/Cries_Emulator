@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse, json, re, subprocess
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {'.gitignore', '.gitattributes', 'README.md', 'PRODUCT.md', 'project.json', 'tools.lock.json'}
-DOCS = {'docs/DEVELOPMENT.md', 'docs/PUBLISHING.md', 'docs/RELEASE-NOTES.md', 'docs/REACT-UI.md', 'docs/RENDER-PERFORMANCE.md'}
+DOCS = {'docs/DEVELOPMENT.md', 'docs/PUBLISHING.md', 'docs/RELEASE-NOTES.md', 'docs/REACT-UI.md', 'docs/RENDER-PERFORMANCE.md', 'docs/VIEWMODEL-LIVE-HAND.md', 'docs/CROSSHAIR.md'}
 RULES = {
  'private key': rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
  'GitHub credential': rb'(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{35,})',
