@@ -1,5 +1,72 @@
 # Render observer diagnostic overhead
 
+## BS4 / official MuMu12 low-frame and extension audit — 2026-12-07
+
+**Decision:** retain the working BS4-based release while qualifying official MuMu12 as a second backend candidate. No measured winner exists. This audit did not install MuMu, change resolution, edit game files, change Windows settings or enable an experimental filter. The user selected the official MuMu12 baseline rather than an unspecified community build.
+
+### Evidence and version boundaries
+
+- The installed local release is `viewmodel-runtime-v1-stable-03`, based on BS4 `4.220.0.4001`. Its actual desktop hash matched the current manifest. Serial submission/reset diagnostics are enabled; decorative trim is not enabled in the installed build. The scoped host sensor policy exists, but its FPS benefit remains unmeasured.
+- No MuMu installation was found in the inspected install records, usual directories or running processes. Community movement and individual gameplay videos motivate testing; they do not establish same-hardware 1%/0.1% low results or population migration rates. The searched public material supplied no verified matched BS4 4.220 versus official MuMu12 SO2 frametime dataset.
+- “MuMu12” identifies the Android 12 generation, not the current download button or an exact binary version. The official history documents Android 12, Vulkan and 240-frame support in the 3.x generation. Its 25% performance statement is a vendor claim without a matched SO2 low-frame dataset. The current history also includes later 480-frame and 6.x releases; those must not be substituted for MuMu12 benchmark results. [Official release history](https://www.mumuplayer.com/update/)
+- Official MuMuPlayer 6.0 uses Android 15; its upgrade guidance explicitly lists ARM32 applications as unsupported. Retain an Android 12 instance when evaluating the current 32-bit game path, and record actual game ABI separately. This does not prove that SO2 universally requires a 32-bit app or BS4 N64. [Official Android upgrade guidance](https://www.mumuplayer.com/help/win/how-to-upgrade-mumuplayer.html)
+
+### What the existing low-frame evidence actually measures
+
+Raw historical CSVs were re-read per process/swapchain/runtime. Here, 1% low is **1000 / mean(slowest ceil(N × 0.01) frame intervals)**. P99 uses the nearest-rank frame-time percentile; its reciprocal is not the same metric. No outlier/stall removal was performed.
+
+| Historical Cries workload | Mean host present rate | Host 1% low | P99 interval | Maximum interval |
+|---|---:|---:|---:|---:|
+| 2026-12-02 continuous shooting/movement, V3-28 | 163.44/s | 60.90/s | 12.84 ms | 35.80 ms |
+| 2026-12-03 continuous shooting/movement, V3-29 | 158.21/s | 53.36/s | 14.70 ms | 33.97 ms |
+| Current stable-03 / factory BS4 / official MuMu12 matched trial | Not captured | Not captured | Not captured | Not captured |
+
+These are roughly twenty-second **Other/GDI host presentation** captures, not independently verified unique game frames, game simulation rates or input-to-photon latency. They used different maps and older component builds. They cannot establish a V29 regression, current stable performance, or a MuMu comparison. Each 0.1% tail contains only four intervals, too little for a trustworthy ranking. The earlier non-shooting V28 capture is excluded from the shooting workload table.
+
+The validated eight-second OFF/ON/ON/OFF glow-filter phases had mean host intervals **6.150 / 6.995 / 6.243 / 5.955 ms**, and P99 **11.990 / 16.769 / 12.852 / 12.007 ms**. The ON windows do not demonstrate a gain. This short manual workload does not isolate causality, but it is sufficient to withhold default enablement. Successful interception and thousands of zero-count draws are not proof of faster frames.
+
+Historical guest thread observations repeatedly place `UnityMain` near one guest CPU; reported values slightly over 100% reflect accounting/read skew. `UnityGfxDeviceW` and job workers were lower in those samples. This makes main-thread/translation work a candidate bottleneck, not a synchronized per-frame attribution. Total host CPU below 100% does not imply unused cores can accelerate a sequential game thread. The existing CPU records do not justify maximizing affinity/priority or blindly allocating every logical CPU.
+
+### Architecture and portability
+
+MuMu's developer-authored adaptation guide documents GLES-to-Vulkan and GLES-to-Direct3D translation, and explicitly distinguishes host Vulkan translation from a game using the Vulkan API. It also notes ARM-to-x86 translation costs, partial serialization of graphics work and loading-time shader compilation. These establish plausible optimization mechanisms, not proof that every MuMu12 build or SO2 workload will be faster. The guide describes current platform capabilities; confirm them on the exact Android 12 build before implementation. [MuMu technical guide hosted by TapTap](https://developer.taptap.cn/docs/pc-store/sim-intro/sim-tech-manual/)
+
+| Layer | Existing BS4 route | Official MuMu12 candidate | Extension consequence |
+|---|---|---|---|
+| UI / instances / profiles | Current WPF + React host and guarded native adapters | Different lifecycle, instance controls and window tree | Reuse visual design/profile semantics; replace process/window/config adapters |
+| Crosshair / calibration | Host vector overlay fitted to the game viewport | Conceptually independent of the graphics API | Requalify viewport, DPI, owner/foreground and input lifecycle |
+| FOV / hand / decals | Pinned OpenGL programs and temporary VP/front-face transactions | Vulkan or D3D backend depending on mode | Existing `opengl32.dll` is not a drop-in port; shader/resource/command-buffer identification must be rebuilt |
+| Cosmetic filtering | Default-off exact-resource experiment | New object lifetimes and render-pass model | Old shader/texture identifiers cannot be reused as permission to suppress draws |
+| VM / ARM translator | Proprietary engine components | Proprietary engine components | No source-level guarantee of rewritable scheduling/JIT; changing app ABI requires an official compatible game package |
+
+The official MuMu12 help page also documents Hyper-V/VBS conflicts. A fair comparison must record the same effective virtualization state; this audit changes none of those host settings. MuMu12 should not be assumed to eliminate the user's Android Studio virtualization switching requirement. [Official compatibility note](https://www.mumuplayer.com/help/win/disable-hyper-v-core-isolation.html)
+
+### Concrete hot paths and proposed optimization flags
+
+The names below are **proposed experiment identifiers**, not functioning launch arguments or newly installed controls. Their default is off until each meets its correctness and timing gate.
+
+1. **`hook_minimal_observer` — highest-priority feasibility.** `producer-application.c.inc` invokes catalog/diagnostic observation before role selection, and `producer-prefix.c.inc` has a global submission scope plus metadata locks. Measure cost with a genuinely pass-through comparison build, then move diagnostic-only work behind explicit diagnostics and cache immutable link-generation data. Catalog hot updates, context histories, admission and restoration remain required. Do not simply remove the serialization lock: current transactions depend on it.
+2. **`viewmodel_state_cache` — feasible research, substantial correctness work.** On a successful ordinary FOV draw, `draw_apply.c` reads four VP columns for backup, four after upload and four after restoration: **12 uniform reads plus eight column writes**, in addition to target/state checks. `application_state` also queries viewport, depth, framebuffer, color mask and optional scissor state. These are concrete overhead candidates, not proof of stalls. Any replacement must track every relevant write, relink, context/share-group generation, alias and callback path; unknown history falls back. Validate rifle/pistol/sniper/knife/decal/scope/animation coverage and mixed contexts before enabling. Deleting safety checks without equivalent proof is not an accepted optimization.
+3. **`shader_cache_validated` — conditional.** First correlate cold-entry/new-effect stutters with compile/link or disk activity. Reuse existing vendor/driver caches where available. A new binary cache needs source + compile options + driver/device + binary-format keys, atomic writes, correct link handling and original compilation fallback. An outer OpenGL cache may not remove guest ARM translation or guest shader-translation cost. No generic registry “shader boost” is justified.
+4. **`frame_pacing_profile` — feasible to test.** Compare supported target limits under a fixed workload, without changing resolution or feature settings. Choose sustained low-frame/latency behavior rather than the highest selectable number. The 1000 setting remains a requested ceiling, not a throughput guarantee. Synchronization semantics, queue backpressure and game work cannot be bypassed merely by raising it.
+5. **`guest_cpu_memory_profile` — feasible, workload-dependent.** Compare supported 4/6-vCPU and memory profiles only after recording actual physical resources, paging and guest busy threads. Do not treat host utilization as a benchmark score or remove system initialization. The existing sensor-poller guard is a scoped reduction with no measured FPS claim.
+6. **`cosmetic_trim_allowlist` — functional interception exists; performance gate failed.** Continue only after identifying a materially expensive decorative pass and measuring CPU/GPU costs without readback. Preserve HUD, visibility-bearing effects, decals and all resource-lifetime guards. The same shader was observed across multiple unrelated textures; blanket shader deletion is not selective optimization. Ordinary texture substitution can save little vertex/draw submission work compared with eliminating a genuinely unnecessary pass.
+7. **`mumu_vulkan_backend` — promising comparative candidate, not a BS4 flag.** Qualify official MuMu12 Vulkan and its supported compatibility backend on the same machine. Lower host graphics overhead cannot repair a CPU-limited game thread by itself. A Vulkan adapter needs its own API objects, pipeline/shader and synchronization model; forcing a new DLL name does not convert the BS4 engine.
+
+The existing independent COPY_WRITE binding-cache experiment must not be silently promoted into any of these flags. Its source README records that correctness fixtures passed but the performance gate failed and no fully covered host adapter was installed. Repeating state queries to validate every eliminated binding can consume more than the binding saved. [Existing cache experiment](../src/Cries.RenderCache/README.md)
+
+No achievable flag can promise “all CPUs fully utilized”, perfect all-scene lows or 1000 unique SO2 frames/s. The practical goal is measured reduction in high-percentile frame time with preserved input/render correctness, supported by a backend adapter rather than engine-specific behavior leaking through every UI feature.
+
+### Matched test and migration gates
+
+1. Pin exact official engine/installer version and hashes, guest Android version, game version and actual ABI, GPU/driver, physical CPU/resources, virtualization state, dimensions/DPI/graphics and refresh/cap settings. Test original vendor configurations before attaching Cries experiments. The user-selected resolution is fixed throughout; it is not the optimization variable.
+2. Capture **factory BS4**, **current Cries** and **official MuMu12** separately. For MuMu, use Vulkan and a documented supported compatibility backend as distinct arms. FOV, crosshair, overlays, recording, frame interpolation and diagnostic readback must either be disabled equally or reported as separate feature-parity runs. Do not assume a disabled settings toggle makes the current proxy identical to an absent proxy.
+3. Use repeatable training workloads: idle, continuous firing/reload plus A/D movement, and a private repeatable multi-player/effect encounter. Public random maps are validation, not a matched causal benchmark. Keep weapon/skin/HUD and user camera/input sequence comparable. Warm each engine through the same content before at least five 90–120-second runs per workload, counterbalancing engine order. Record cold-start/first-use stutter separately rather than trimming stalls from a warm trial.
+4. Report mean, defined 1%/0.1% low, P95/P99/max frame time, stutters above fixed thresholds, CPU hot threads, GPU/VRAM/page faults and errors. First identify the actual rendering PID and per-stream PresentMon coverage; a Vulkan and a GDI stream are not automatically comparable measures of unique game frames. Check loss, capture overhead and repeated content, and separate host presents from guest/game cadence. [Pinned PresentMon documentation](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/README-ConsoleApplication.md)
+5. Suggested **decision gate**, not a prediction: consider a new primary backend when its median run-level 1% low is at least 15% better and P99 at least 10% lower across two heavy workloads, with differences exceeding run variation, no material 0.1%/input/visual regression and a stable feature-parity soak. Publish per-run ranges; these five runs do not establish universal hardware coverage. If the backend wins performance but cannot yet support FOV/hand/decals reliably, retain BS4 as the feature-complete backend while offering a separate engine candidate.
+
+Next implementation priority: instrument/measure the current Hook's own cost, then qualify official MuMu12 with matched data. Preserve the working BS4 release; do not spend another cycle enabling a known unproven tiny-glow filter or rebuilding the whole frontend before an engine decision.
+
 ## FixCrushes static review — 2026-12-06
 
 The supplied executable was never run. Offline reconstruction of its NativeAOT data recovered the application main flow: seven modes select version strings, write BlueStacks `ClientVersion` and `Version`, and attempt a `VERSION=` regular-expression replacement in `SOFTWARE\BlueStacks_bgp64\Guests\Android` under the literal name **`BootParameders`**. The current Cries instance is `Android_1`, whose actual field is `BootParameters`; its true engine/client version remains `4.220.0.4001`.
