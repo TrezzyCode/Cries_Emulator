@@ -1,5 +1,33 @@
 # Render observer diagnostic overhead
 
+## Cries-only texture Hook research resumed — 2026-12-07
+
+The user explicitly ended the MuMu route. Preserve its completed comparison as historical evidence, but do not install a MuMu observer, port the viewmodel or spend further development on that backend. The active research target is the existing Cries OpenGL path. The stable-03 renderer, FOV, decal catalog, input and profile values remain unchanged; filtering remains default-off.
+
+### Offline material findings
+
+Revisited an existing private capture with **44 texture observations**, zero reported audit loss and zero native error. These observations reduce to **13 distinct sampled texture digests**, **14 material-state records** and **three vertex/fragment source families**. The extra state record is intentional: the same sampled texture appearing with a different blend state must not be merged into one filtering decision. Repeated captured observations are not draw-frequency samples.
+
+One source family covers **11 material-state records**, visually including small glows/specks, cloud-like sprites, a flame sprite, outline-like imagery and fragment-like imagery. Other records include atlas-like content and HUD-like shapes. Visual resemblance alone does not establish exact gameplay use. None was added to the draw-suppression policy. In particular, flame/cloud/HUD-like entries remain protected or unreviewed; a fragment-like sprite is a candidate for purpose/cost investigation, not permission to remove it.
+
+The shared particle fragment source has one lexical texture-call site and no lexical loops/discard. This is only a source-review hint, not a compiled instruction count or GPU-time estimate. It suggests that fragment-program rewriting may have little work to eliminate; actual cost could instead be draw submission, vertex work or screen-space blending/overdraw. Texture dimensions and sampled alpha occupancy cannot establish screen coverage or that cost.
+
+`Analyze-CriesMaterialInventory.py` now produces a private, bounded inventory by source pair, sampled digest, dimensions, sampler and blend state. It validates diagnostic filenames, actors, sizes and shader hashes, distinguishes full-mip hashes from downsampled previews and always emits `filterPermitted=false`. Ten owned checks exercise deduplication, differing blend states, conservative output, lexical comment handling and invalid path/size/hash/actor boundaries. No captured shaders/images are published; no game or installed renderer is modified.
+
+### Implementation target before another filtering trial
+
+The experimental trim path still does multiple current-state queries immediately before a selected dispatch, plus six active-query checks. Framebuffer/resource proofs also have maintenance cost. Those safeguards are meaningful: replacing them with assumptions can affect decals, FOV or unrelated draws. The prior tiny-glow trial did not demonstrate a net frame-time gain, so simply expanding the fingerprint list is not the next accepted change.
+
+The next component should be an **explicitly armed, bounded draw census**, using existing observed program/context/link identities before introducing texture lookups:
+
+- Aggregate typed observed draw calls and submitted counts by source family/context/program/link generation. Distinguish unknown/unsupported calls and overflow; do not describe vertices/indices as exact triangles or visible pixels.
+- Add no GL getters, texture readback, synchronization calls, per-draw file writes or hot-path allocation. Cache keys and capacity must be bounded; mutable/link-reused identities must not inherit old attribution. Caller serialization is required, with no new global rendering lock.
+- Default disabled; explicit diagnostic expiry must be short, and emitting a summary must never grant filtering/FOV admission. Benchmark the observer's own overhead with authored fixtures before adding it to an installed candidate.
+- Use that distribution to choose a small number of expensive-pass candidates for isolated visual attribution. Any GPU timing must be deferred/nonblocking and separated from official performance windows; draw counts alone are not savings.
+- Only a reviewed purely decorative candidate proceeds to a short reversible filter trial. Preserve visibility-bearing effects, HUD, weapon/hand/decal passes and current input behavior; unknown resources render normally. Compare readback-free frame times before default enablement.
+
+This research step delivered the offline inventory and concrete next diagnostic contract. The draw census is **not yet integrated**, and no new texture/particle filtering or FPS improvement is claimed.
+
 ## Installed MuMu Android12 versus current Cries: first live pilot — 2026-12-07
 
 This supersedes the earlier “MuMu not installed” observation below. The user installed MuMuPlayer **6.8.20.0**; its official manager reports a running **Android 12.0** instance. The active shell/renderer libraries originate under `nx_device/12.0`, even though the installation also contains Android15 components. Only Android12 was tested. The user reports that SO2 rejects their Android15 attempt; that observation is not generalized to every installation/version.
