@@ -10,6 +10,10 @@ This is deliberately narrower than complete texture ownership tracking. Texture 
 
 The candidate passed 120 policy/reuse/revocation checks, 3,558 owned real-GPU checks and 16 typed ABI checks. The GPU cases exercise distinct READ/DRAW bindings, default full/subregion invalidation, selected-texture FBO invalidation, preserved pre-existing errors and unchanged non-target pixels. The source suite retains the existing input and viewmodel checks. These tests do not establish sustained in-game interception or FPS gain; a fresh controlled training capture/preview is required after installation.
 
+RC19 target-03 was subsequently installed and its loaded proxy hash matched the built candidate. The user confirmed F1 and viewmodel operation during two training firing/movement trials. The first window captured three textures and never learned the exact glow token, so it suppressed no draws. A second, delayed window facing the open training area captured the selected hash with the required additive blend and suppressed **12 draws**, then revoked on `glCopyTexSubImage2D`. Audit loss/native errors remained zero. Both capture and trim deadlines returned to zero, and current FOV/keymap values were retained.
+
+This is evidence of a bounded host interception path, not an FPS comparison with RC18's six draws: scene, input timing and capture timing differed. The next resource-lifetime question is whether a copy actually writes the selected texture or an unrelated object. Object-number comparison alone is insufficient without accounting for storage aliases, context/share group and object reuse; unknown copies must continue revoking. No persistent filtering mode was enabled.
+
 ## Temporary single-material draw preview, 2026-12-06
 
 The optional RC18 experiment uses the existing hook to dispatch an eligible decorative draw with count zero. It is enabled only in an explicit `-DecorativeTrimPreview` build, for a fresh local request lasting 12.5 seconds. Ordinary builds omit the interception and mutation-tracking path. This is a visual classification experiment, not a persistent particle-reduction preset or measured FPS optimization.
