@@ -1,11 +1,19 @@
 # Release notes
 
+## Crosshair shared pixel center and outline composition RC29 — 2026-12-06
+
+- Reproduced the user's length 4 / thickness 1 / gap 0 / outline screenshot with a failing RGBA mirror test. Four independently rounded arm origins shifted odd-width axes, and each arm's immediately drawn outline could overwrite previous arm colors at the intersection.
+- Quantizes one center band, mirrors equal arm lengths/gaps from its edges, fills the zero-gap center, and draws all outlines before all colors. The optional crosshair center mark shares the same pixel grid/parity and solid footprint. Standalone dot/large-curve rendering and saved numeric values remain unchanged.
+- Added 182 actual pixel checks over 100/125/150/175/200% raster scales, odd/even widths, gaps, outline states and center-dot states. The screenshot case retains exactly four four-pixel arms plus its center in full selected color. All 426 current owned UI/input/color/symmetry/launcher checks passed.
+- Desktop-only `viewmodel-runtime-v1-rc29-crosshair-symmetry-01` installed after normal shutdown, with backups and launcher validation. CURRENT crosshair and viewmodel preferences, keymap, catalog and native renderer/controller/player preserved.
+- User confirmed: “十字已对称，颜色和操作正常”. The preceding RC28 picker/brightness fix was also confirmed: “选色正常，细准星亮度也正常，操作正常”. These are tested-session acceptances, not universal display/map coverage or an FPS gain claim.
+
 ## Crosshair HSV picker and thin-pixel color RC28 — 2026-12-06
 
 - User confirmed RC27 live adjustment, shortcuts and F1 worked, then reported missing pointer color selection and dim thin geometry. Implements the explicitly approved child picker: saturation/value field, hue strip, marker, synchronized hex/preset colors, immediate preview, child close/Escape and parent save/cancel ownership. Mouse capture is released on disposal; keyboard arrows adjust the field. No screen eyedropper or game-frame capture.
 - Reproduced a failing exact-RGB case in the old renderer: half-pixel thin rectangles and tiny antialiased ellipses over black outlines contained no solid selected-color pixel at full opacity. Aligns rectangles to actual device pixels and uses solid footprints for 1–2 physical-pixel dots; larger dots/rings retain smooth curves. Preserves the chosen opacity rather than increasing global brightness.
 - Final owned fixtures pass 244 checks, including 43 crosshair and 40 HSV/raster-DPI cases. Tests compare exact selected RGB at 100/125/150/200% raster scales, conversion roundtrips, pointer bounds, keyboard containment, hex synchronization without recursive updates, cancel recovery and disposal. Hardware mixed-DPI and game color acceptance remain separate.
-- Desktop-only `viewmodel-runtime-v1-rc28-crosshair-color-01` deployed after normal agent shutdown and launcher validation, with backups. CURRENT crosshair preferences, viewmodel/hand binding, mature keymap, catalog and native renderer/controller/player preserved. Color improvements await user game verification.
+- Desktop-only `viewmodel-runtime-v1-rc28-crosshair-color-01` deployed after normal agent shutdown and launcher validation, with backups. CURRENT crosshair preferences, viewmodel/hand binding, mature keymap, catalog and native renderer/controller/player preserved. User confirmed pointer selection, thin-color brightness and controls; the subsequent crosshair-symmetry report is addressed in RC29 above.
 
 ## Built-in live crosshair RC27 — 2026-12-06
 
