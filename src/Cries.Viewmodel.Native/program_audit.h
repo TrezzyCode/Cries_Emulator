@@ -12,6 +12,10 @@ void CvProgramAuditSource(uint32_t shader,uint64_t context,const void *source,si
 void CvProgramAuditLink(uint32_t program,const CvExecutableIdentity *identity,int success);
 void CvProgramAuditBinary(uint32_t program);
 void CvProgramAuditDraw(const CvProgramDiagnostic *diagnostic);
+#ifdef CV_DRAW_CENSUS
+int CvProgramAuditCensusRequested(void);
+void CvProgramAuditCensusDraw(const CvExecutableIdentity *identity,unsigned role,unsigned mode,int count,int indexed);
+#endif
 int CvProgramAuditTextureRequested(void);
 uint64_t CvProgramAuditTextureDeadline(void);
 void CvProgramAuditTexture(const CvExecutableIdentity *identity,const CvTexturePreview *texture);

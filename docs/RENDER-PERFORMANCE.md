@@ -1,5 +1,36 @@
 # Render observer diagnostic overhead
 
+## Bounded regular-draw census candidate — 2026-12-07
+
+Implemented the next Cries-only diagnostic as an optional **`-DrawCensus`** build capability. The installed candidate `viewmodel-runtime-v1-census-01` retains the existing player, renderer base, keymap, viewmodel/crosshair preferences and 23-entry reviewed source catalog. The normal Cries launcher remains unchanged. Component identity and ordinary-user startup were verified, with native flags 7 and a valid profile. Texture capture, trim and census leases were all read back as zero after startup. The user subsequently confirmed normal F1, viewmodel, stickers, controls and picture in training; the foreground-qualified census result follows below.
+
+### Accounting and limits
+
+- Explicit fresh request only, 12.5-second controller window and at most 15 seconds accepted by the native core; old request files are ignored at startup. Census requests do not enable a transform or filtering rule.
+- Counts only the existing regular `glDrawArrays` / `glDrawElements` producer path. It does not claim indirect/instanced/unsupported-call coverage. Uses the already observed executable identity, context/share-group/program/link generations, role, primitive mode and indexed distinction. Source hashes accompany counters, not raw game texture/shader contents.
+- Bounded 128-entry table with at most eight probes per observation. Unattributed calls, capacity/probe overflow, nonpositive counts and saturated counters are explicit. Program relinks, context/share-group generations and differing shader sources cannot inherit the same attribution. Submitted counts mean vertices or indices, never exact triangles, visible pixels, overdraw or GPU time.
+- No added GL getter, readback, synchronization call, file write, allocation or new rendering lock in the census hot path. Existing producer metadata serialization owns the aggregator. Compile-disabled builds omit the join; the enabled candidate first checks an inactive local lease before looking up role metadata.
+- Coarse cumulative summaries are published at most once per second, plus completion/cancellation. Metadata uses an additional bounded kind-11 payload in the existing private audit stream, with separate capability and expiry. The paired reader validates lengths, identities, duplicate keys, times and counter conservation. An incomplete/clock-faulted latest session is not treated as a completed distribution.
+- Controller request handling keeps texture-capture/trim windows separate from census windows. No new UI or automatic shooting/keymap action is involved. Statistics are not official performance measurements and do not choose deletion targets automatically.
+
+### Validation
+
+The new core passed 29 checks; actual native MMF transport passed 11; the managed reader/audit path passed 19, including decoding the native-produced bytes. Existing texture readback/transport checks passed 20 + 26. Observer regression passed 149 checks, mirror transaction regression passed 18, and the diagnostic-stream fixture retained full hash `d8e1245709ca72a7` over 1,934 records / 1,046,208 fixture draws. The final candidate preserved all 368 original OpenGL exports/ordinals and exact default real-GPU pixels; baseline/proxy/reset fixture checks passed 9 + 15 + 9. These are owned-process validations, not SO2 acceptance.
+
+The owned seven-run transport microbenchmark measured median **6.775 ns/call disabled** and **16.881 ns/call active** for the diagnostic entry/aggregator. This excludes the game's GL work and complete producer cost, and is not an FPS gain or universal machine budget. It exists to distinguish this bounded diagnostic from the earlier getter-heavy binding-cache experiment.
+
+`Analyze-CriesDrawCensus.py` selects a completed/cancelled latest session and groups its counters by source family, role, primitive mode and indexed status. It retains overflow/unattributed coverage and emits no filtering permission. Native handles and captured sources/images remain private. High frequency alone will not establish that a pass is expensive or dispensable.
+
+### Live foreground-qualified shooting trial
+
+An initial request counted 173,591 draws in 12.5 seconds, but the expected particle source family was absent. Its first corresponding diagnostic draw occurred approximately 16.5 seconds after that census expired. The initial result is therefore a static/non-overlapping baseline, not accepted shooting-effect evidence, despite the user having performed the requested actions.
+
+The capture trigger was changed to wait for two seconds of game foreground ownership before publishing a fresh census request, and to record foreground coverage throughout. A Windows PowerShell unsigned-literal compatibility failure initially prevented that watcher from starting; it was corrected and a running wait state was verified before the valid capture. No repeated failed capture was represented as data.
+
+The subsequent **12.5-second** window had **100% observed foreground coverage**, **185,894 regular draw calls**, **15 grouped source/mode/role/indexed records**, and zero unattributed, overflow, saturation, audit loss or native error. The shared particle vertex/fragment source family accounted for **51,796 calls (27.86%; approximately 4,144/s)**. The previously reviewed HUD-like source family accounted for 36,357 calls (19.56%); that is a reason to preserve its role, not to delete the largest counter. The user confirmed normal operation, viewmodel, stickers and picture; current preference/keymap/catalog hashes were preserved, and texture/trim/census leases returned to zero.
+
+This establishes real particle-family frequency during the observed shooting window. It does not identify which individual texture generated each draw, measure GPU cost, establish exact unique game frames, or imply 27.86% FPS headroom. The shared shader covers flame/cloud/debris/glow content with different purposes. The next development target is a bounded diagnostic distinction between texture/resource instances within that family, with explicit generation/alias/state uncertainty; unknown state must not become filtering permission. No additional particle was suppressed or made permanently invisible in this trial.
+
 ## Cries-only texture Hook research resumed — 2026-12-07
 
 The user explicitly ended the MuMu route. Preserve its completed comparison as historical evidence, but do not install a MuMu observer, port the viewmodel or spend further development on that backend. The active research target is the existing Cries OpenGL path. The stable-03 renderer, FOV, decal catalog, input and profile values remain unchanged; filtering remains default-off.

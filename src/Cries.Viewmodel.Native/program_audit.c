@@ -9,6 +9,10 @@ enum {CAPACITY=256,PAYLOAD=65536,STRIDE=128+PAYLOAD};
 static HANDLE mapping;static unsigned char *buffer;static uint64_t serial;
 static HANDLE catalog_mapping;static const unsigned char *catalog_buffer;static LONG catalog_revision;static uint64_t last_catalog_check;
 static struct {uint64_t context,generation,link;unsigned seen;} observed[512];
+#ifdef CV_DRAW_CENSUS
+#include "draw_census.h"
+static CvDrawCensus census;static uint64_t census_published;
+#endif
 #ifdef CV_OWNED_AUDIT_BENCH
 static uint64_t audit_relation_calls;
 uint64_t CvAuditOwnedRelationCalls(void){return audit_relation_calls;}
@@ -28,6 +32,30 @@ static unsigned char *begin(unsigned kind,uint32_t id,uint64_t context,uint32_t 
  InterlockedExchange64((volatile LONG64*)p,0);memset(p+8,0,120);uint64_t tick=GetTickCount64();memcpy(p+8,&tick,8);memcpy(p+16,&kind,4);memcpy(p+20,&id,4);memcpy(p+24,&context,8);uint32_t pid=GetCurrentProcessId(),n=(uint32_t)length;memcpy(p+32,&pid,4);memcpy(p+36,&n,4);memcpy(p+120,&flags,4);memcpy(p+124,&extra,4);return p;
 }
 static void finish(unsigned char *p){if(!p)return;serial++;MemoryBarrier();InterlockedExchange64((volatile LONG64*)p,(LONG64)serial);InterlockedExchange64((volatile LONG64*)(buffer+24),(LONG64)serial);}
+#ifdef CV_DRAW_CENSUS
+int CvProgramAuditCensusRequested(void){return buffer&&(census.status==CV_CENSUS_ACTIVE||InterlockedCompareExchange64((volatile LONG64*)(buffer+56),0,0)!=0);}
+static void census_emit(void){
+ unsigned char *p=begin(11,census.entries,0,census.status,1,80+(size_t)census.entries*sizeof(CvCensusEntry));if(!p)return;
+ uint32_t header[4]={1,census.status,CV_CENSUS_CAPACITY,census.entries};memcpy(p+128,header,16);
+ uint64_t values[8]={census.deadline,census.started,census.last,census.ended,census.total,census.unattributed,census.overflow,census.saturated};memcpy(p+144,values,64);
+ size_t offset=208;for(unsigned i=0;i<CV_CENSUS_CAPACITY;i++)if(census.table[i].used){memcpy(p+offset,&census.table[i],sizeof(CvCensusEntry));offset+=sizeof(CvCensusEntry);}finish(p);
+}
+void CvProgramAuditCensusDraw(const CvExecutableIdentity *e,unsigned role,unsigned mode,int count,int indexed){
+ /* Disabled: one local shared-memory read, no clock, GL, file or allocation.
+    The producer's existing metadata gate owns all state in this module. */
+ if(!buffer)return;uint64_t deadline=(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+56),0,0);
+ if(!deadline&&census.status!=CV_CENSUS_ACTIVE)return;
+ uint64_t now=GetTickCount64();
+ if(deadline!=census.deadline){
+  if(census.status==CV_CENSUS_ACTIVE){CvCensusCancel(&census,now);census_emit();}
+  if(!deadline||!CvCensusArm(&census,now,deadline))return;census_published=now;
+ }
+ unsigned previous=census.status;CvCensusKey key={0};
+ if(e&&!e->identity.pending_delete){key=(CvCensusKey){e->identity.share_group,e->identity.context_generation,e->identity.program_generation,e->identity.link_generation,e->identity.program,mode,(uint32_t)indexed,role};}
+ CvCensusRecord(&census,now,e?&key:NULL,e?e->vertex:NULL,e?e->fragment:NULL,count);
+ if(previous!=census.status||now-census_published>=1000){census_emit();census_published=now;}
+}
+#endif
 void CvProgramCatalogRefresh(CvObserver *observer){
  uint64_t now=GetTickCount64();if(!catalog_buffer||now-last_catalog_check<100)return;last_catalog_check=now;LONG before=*(const volatile LONG*)(catalog_buffer+12);if(before<=0||(before&1)||before==catalog_revision)return;
  MemoryBarrier();uint32_t count;memcpy(&count,catalog_buffer+16,4);if(count>62)return;CvObservedCatalog entries[62];memset(entries,0,sizeof(entries));

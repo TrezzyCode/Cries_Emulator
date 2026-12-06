@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory,[ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$PlayerSha256='51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD',[switch]$DecorativeTrimPreview)
+param([string]$ProjectRoot='D:\Cries.prj',[string]$BuildName='native-opengl-proxy-v1',[switch]$SerialPreview,[switch]$ResetDiagnostic,[switch]$ViewmodelApplication,[switch]$OwnedApplicationFixture,[switch]$OwnedPbufferFixture,[switch]$OwnedCoreFixture,[switch]$OwnedLegacyFixture,[switch]$OwnedCameraFixture,[switch]$TrainingPreview,[switch]$ReleaseViewmodel,[string]$OutputDirectory,[string]$CacheDirectory,[ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$PlayerSha256='51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD',[switch]$DecorativeTrimPreview,[switch]$DrawCensus)
 $ErrorActionPreference='Stop'
+if($DrawCensus-and-not$ReleaseViewmodel){throw 'Draw census requires the paired release host'}
 if($DecorativeTrimPreview-and-not$ReleaseViewmodel){throw 'Decorative trim preview requires the pinned release host'}
 if($ReleaseViewmodel){if($TrainingPreview-or$OwnedApplicationFixture){throw 'Release runtime excludes manual/owned build policies'};$TrainingPreview=$true}
 if($BuildName-notmatch'^[A-Za-z0-9._-]+$'){throw 'Invalid build name'}
@@ -40,7 +41,7 @@ try{
  if($TrainingPreview){
   $controller=Join-Path $out $(if($ReleaseViewmodel){'Cries.Viewmodel.Runtime.exe'}else{'Cries.FovTraining.exe'})
   $controllerOptions=@('/target:exe');$controllerSources=@();if($ReleaseViewmodel){
-   $controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs','PlayerSubsystemPolicy.cs','LiveViewmodelServer.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)};$controllerSources+=Join-Path $root 'src\Cries.Viewmodel.Bridge\LiveViewmodelProtocol.cs'
+   $controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs','PlayerSubsystemPolicy.cs','LiveViewmodelServer.cs','DrawCensusWire.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)};$controllerSources+=Join-Path $root 'src\Cries.Viewmodel.Bridge\LiveViewmodelProtocol.cs'
    $tuned=if($PlayerSha256-ne'51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD'){'true'}else{'false'}
    $trust=Join-Path $out 'PlayerRuntimeTrust.cs';('namespace Cries.FovTraining { internal static class PlayerRuntimeTrust { internal const string PlayerSha256="'+$PlayerSha256.ToUpperInvariant()+'"; internal const bool Tuned='+$tuned+'; } }')|Set-Content $trust -Encoding ascii;$controllerSources+=$trust
    if($tuned-eq'true'){$playerPin=@();for($i=0;$i-lt32;$i++){$playerPin+=('0x'+$PlayerSha256.Substring($i*2,2))};('static const unsigned char cries_player_sha256[32]={'+($playerPin-join',')+'};')|Set-Content (Join-Path $out 'player_identity_pin.h') -Encoding ascii;$flags+='-DCV_PINNED_PLAYER'}
@@ -51,6 +52,7 @@ try{
   $controllerSha=(Get-FileHash -LiteralPath $controller).Hash;$pin=@();for($i=0;$i-lt32;$i++){$pin+=('0x'+$controllerSha.Substring($i*2,2))}
   ('static const unsigned char training_controller_sha256[32]={'+($pin-join',')+'};')|Set-Content -LiteralPath (Join-Path $out 'training_controller_pin.h') -Encoding ascii
   $flags+='-DCV_TRAINING_PREVIEW';$flags+=('-I'+$out);$diagnosticSources+=(Join-Path $native 'training_policy.c');$diagnosticSources+=(Join-Path $native 'training_session.c');$diagnosticLibraries+='-lshell32'
+  if($DrawCensus){$flags+='-DCV_DRAW_CENSUS';$diagnosticSources+=Join-Path $native 'draw_census.c'}
   if($ReleaseViewmodel){$flags+='-DCV_RELEASE_VIEWMODEL';$diagnosticSources+=Join-Path $native 'program_audit.c';$diagnosticSources+=Join-Path $native 'render_texture.c';if($DecorativeTrimPreview){$flags+='-DCV_RENDER_TRIM_PREVIEW';$diagnosticSources+=Join-Path $native 'render_trim.c';$diagnosticSources+=Join-Path $native 'render_trim_raw.c'}}
  }
  if($OwnedApplicationFixture){
@@ -72,6 +74,6 @@ try{
  & $zig cc @flags -shared (Join-Path $proxy 'proxy.c') (Join-Path $proxy 'proxy_exports.S') (Join-Path $proxy 'proxy_exports.def') $generated (Join-Path $native 'observer.c') (Join-Path $native 'viewmodel.c') (Join-Path $native 'reset_packet.c') (Join-Path $native 'program_gate.c') @diagnosticSources $object @diagnosticLibraries -lbcrypt -o (Join-Path $out 'opengl32.dll')
  if($LASTEXITCODE-ne0){throw 'OpenGL proxy compilation failed'}
  Copy-Item -LiteralPath (Join-Path $proxy 'original-exports.json') -Destination $out
- [ordered]@{purpose=$(if($TrainingPreview){'manual-training-viewmodel-preview'}elseif($OwnedApplicationFixture){'owned-executable-only-application-fixture-never-deploy'}else{'application-local-opengl-proxy'});dllSha256=(Get-FileHash -LiteralPath (Join-Path $out 'opengl32.dll')).Hash;controllerSha256=$controllerSha;originalExports=$exports.entries.Count;serialPreview=[bool]$SerialPreview;resetDiagnostic=[bool]$ResetDiagnostic;ownedApplicationFixture=[bool]$OwnedApplicationFixture;trainingPreview=[bool]$TrainingPreview;fixtureProbeSha256=$fixtureSha;runtimeInstalled=$false;fovApplied=$false;gdiSwapBuffersRouted=$false;drawApplicationLinked=[bool]$ViewmodelApplication;gameAccepted=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
+ [ordered]@{purpose=$(if($TrainingPreview){'manual-training-viewmodel-preview'}elseif($OwnedApplicationFixture){'owned-executable-only-application-fixture-never-deploy'}else{'application-local-opengl-proxy'});dllSha256=(Get-FileHash -LiteralPath (Join-Path $out 'opengl32.dll')).Hash;controllerSha256=$controllerSha;originalExports=$exports.entries.Count;serialPreview=[bool]$SerialPreview;resetDiagnostic=[bool]$ResetDiagnostic;ownedApplicationFixture=[bool]$OwnedApplicationFixture;trainingPreview=[bool]$TrainingPreview;fixtureProbeSha256=$fixtureSha;runtimeInstalled=$false;fovApplied=$false;gdiSwapBuffersRouted=$false;drawApplicationLinked=[bool]$ViewmodelApplication;drawCensus=[bool]$DrawCensus;gameAccepted=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
  Write-Output $out
 }finally{$env:ZIG_GLOBAL_CACHE_DIR=$priorGlobal;$env:ZIG_LOCAL_CACHE_DIR=$priorLocal}

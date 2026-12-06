@@ -11,7 +11,7 @@ if($LASTEXITCODE-ne0){throw 'Texture fixture compilation failed'}
 & $exe;if($LASTEXITCODE-ne0){throw 'Texture fixture failed'}
 if(-not$Gpu){
  $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe';$managed=Join-Path $OutputDirectory 'texture-audit.exe'
- & $csc /nologo /target:exe /optimize+ "/out:$managed" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\ProgramAudit.cs') (Join-Path $root 'src\Cries.FovTraining\RenderTextureAuditTests.cs')
+ & $csc /nologo /target:exe /optimize+ "/out:$managed" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\ProgramAudit.cs') (Join-Path $root 'src\Cries.FovTraining\DrawCensusWire.cs') (Join-Path $root 'src\Cries.FovTraining\RenderTextureAuditTests.cs')
  if($LASTEXITCODE-ne0){throw 'Texture transport fixture compile failed'}
  & $managed;if($LASTEXITCODE-ne0){throw 'Texture transport fixture failed'}
 }

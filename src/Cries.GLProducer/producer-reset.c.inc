@@ -157,6 +157,9 @@ static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type
  AcquireSRWLockExclusive(&gate);
  int healthy=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&reset_enabled,0,0)&&!InterlockedCompareExchange(&reset_blocked,0,0);
  int known=healthy&&CvObserverExecutableIdentity(observer,thread_id(),0,&d->executable,sizeof(d->executable));
+#if defined(CV_RELEASE_VIEWMODEL) && defined(CV_DRAW_CENSUS)
+ if(CvProgramAuditCensusRequested())CvProgramAuditCensusDraw(known?&d->executable:NULL,known?CvObserverCurrentRole(observer,thread_id()):0,mode,count,type!=0);
+#endif
  d->source=known&&CvResetSourceSupported(&d->executable);
 #ifdef CV_TRAINING_PREVIEW
  ReleaseSRWLockExclusive(&gate);if(known&&!d->source)training_matrix_readback(&d->executable);AcquireSRWLockExclusive(&gate);healthy=healthy&&observer&&CvObserverHealthy(observer);
