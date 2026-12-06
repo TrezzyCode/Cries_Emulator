@@ -1,5 +1,28 @@
 # Render observer diagnostic overhead
 
+## RC25 live acceptance and first readback-free timing comparison
+
+RC25 is installed and its actual controller/native proxy identities matched the release. In the first firing/reload/movement trial, one `glTexSubImage2D` upload to a distinct same-group texture retained the token. The trial recorded 3,120 selected zero-count draws, 2,621 unrelated copies, 10,484 unrelated parameter updates and 167,578 independent framebuffer writes. No copy/parameter/upload/framebuffer write revoked during the active window.
+
+The final `glInvalidateFramebuffer` record occurred exactly 12,500 ms after the first preview record, so it was not treated as evidence of another storage bug. A separate confirmation recorded the **actual published expiry**: capture and trim both ended at tick `39107359`. The token remained valid in every periodic sample after capture, with the last valid sample 500 ms before expiry and **no earlier invalidation**. Its final revocation was exactly at the recorded expiry and carried attachment reason 8 (`EXPIRED`). The user confirmed normal F1, viewmodel, stickers and picture in both rounds; both leases returned to zero. This verifies bounded continuity in these training windows, not a permanent all-scene filtering policy.
+
+The subsequent diagnostic used OFF / ON / ON / OFF windows of eight seconds each, within the same native process. Texture capture was explicitly set to zero before each measured ON window with a one-second washout; OFF windows required both leases zero. Both states ran the same metadata observation loop. Current-process identity, foreground ownership, unchanged configuration/profile/keymap/catalog, native qualification and the active trim expiry were checked. ON windows retained a fresh token throughout and recorded 3,280 and 5,352 additional selected zero-count draws. The user confirmed the same training workload and normal controls/picture.
+
+| Window | Mean host interval (ms) | P95 (ms) | Host present events |
+|---|---:|---:|---:|
+| OFF-1 | 6.150 | 9.366 | 1,303 |
+| ON-1 | 6.995 | 10.637 | 1,147 |
+| ON-2 | 6.243 | 9.282 | 1,296 |
+| OFF-2 | 5.955 | 8.981 | 1,344 |
+
+**This comparison did not establish an improvement.** Mean intervals were 13.73% and 4.83% longer in the corresponding ON windows; P95 was also longer. This is one short manual-workload comparison, not proof of the sole cause, a universal regression, or the equivalent change in unique game FPS. It does not justify enabling the filter by default. The selected glow's potential GPU saving and the host hook's verification cost need separate review; larger draw counts alone are not a performance result. Filtering is now off and the working FOV/input/decal runtime remains unchanged.
+
+The source-available diagnostic entry now starts its hash-pinned phase controller itself after Windows ETW authorization. An earlier collector-only attempt captured frames but its separate phase watcher timed out before the user's click; that file was **not** used as an optimization comparison. The integrated entry completed all four phases. Neither entry installs a renderer, restarts/elevates the emulator, changes Windows policy, edits game files, adjusts resolution/resources or tracks keyboard/mouse input. Its output remains private under `inspect/performance/trim-ab-*`.
+
+`Analyze-CriesTrimAB.py` uses absolute QPC timestamps, separates process/swap-chain/runtime streams, excludes intervals crossing a phase boundary, and retains all in-window stalls and duplicate timestamps. It accepts the pinned tool's actual classic `Runtime` / `QPCTime` schema as well as the reviewed `PresentRuntime` / `TimeInQPC` form; it refuses relative-clock schemas, mismatched actors/clocks, short coverage, readback, lost qualification, expired/overlapping windows and unstable settings. Eight owned tests cover known differences, stalls/duplicates, separate streams and invalid capture boundaries. The CSV names/timestamp choices follow the [PresentMon 2.6.0 CSV implementation](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/PresentMon/CsvOutput.cpp). These GDI/Other host-present intervals are not independently verified unique SO2 frames.
+
+The native audit reported no loss/error, PresentMon logged no dropped-event warning, apply/restore counts stayed balanced, user settings were preserved and both experimental leases were verified zero afterward. The next performance review should reduce avoidable hook queries and qualify more expensive decorative work, while keeping the current conservative storage/context safeguards and default-off experiment.
+
 ## RC25 candidate: destination-qualified 2D subimage uploads
 
 The installed RC24 training trial retained its selected-image token for **4,687 ms** before `glTexSubImage2D` revoked it. It recorded **1,386 selected zero-count dispatches**, 932 unrelated copies, 3,728 unrelated parameter updates and 64,916 independent framebuffer-write checks. Attachment inspection used 2,799 queries and 62,117 cache hits, with no framebuffer-write revocations. This verifies continuing interception across the observed routing/offscreen/copy/parameter sequence, not completion of the 12.5-second window. The user confirmed normal F1, operation, viewmodel, stickers and picture; audit loss/native errors were zero, apply/restore counts remained balanced, both leases expired to zero and current profile/keymap/catalog files were preserved. Capture/readback overhead and this draw count are **not an FPS measurement**.
@@ -10,7 +33,7 @@ The new 264-byte trim payload appends separate upload check/unrelated/revocation
 
 Validation passed **325 policy checks, 19 query-boundary cases, 6,036 owned real-GPU checks, 22 typed ABI checks and 26 managed transport cases**, together with the full source/input/settings/session suite, original 368 exports/ordinals and exact default-GPU pixels. The GPU fixture executes 1,000 unrelated client uploads while selected zero-count draws remain eligible, verifies actual uploaded bytes, unchanged selected-image/scene bytes and retained active/sampled bindings, then checks a real PBO-offset upload and selected-object revocation. Uploads through an existing texture-view alias still change the parent's storage while the alias guard has already revoked. Pending GL errors and Win32 last error are retained. The ABI callback uses a deliberately non-readable pointer to check it is forwarded without dereferencing.
 
-The private commandless RC25 composite passed the 31-target Windows PowerShell preflight. **RC24 remains installed; RC25 is prepared but not deployed or game-validated.** The next live question is whether the observed subimage upload writes another texture or the selected image; the old global invalidation did not record that distinction. No full-window persistence, general particle removal or FPS gain is claimed.
+The private commandless RC25 composite passed the 31-target Windows PowerShell preflight and was subsequently installed; its actual controller/native images were verified. The live confirmation and unsuccessful timing comparison are recorded above. No general particle-removal or FPS gain is claimed, and no permanently enabled filter was introduced.
 
 ## RC24 candidate: retain image identity across routing-only framebuffer binds
 

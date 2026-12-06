@@ -12,8 +12,8 @@ using Microsoft.Win32;
 namespace Cries.Performance {
     internal static class CaptureRender {
         const string ToolHash="B2A706BC6AD475749E3B7E3409263AA1E6906D45BDCF993F6DBC0F660188F1AF";
-        static string Hash(string path){using(var sha=SHA256.Create())using(var stream=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");}
-        static SortedDictionary<string,object> ReadRenderConfig(RegistryKey installed){
+        internal static string Hash(string path){using(var sha=SHA256.Create())using(var stream=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");}
+        internal static SortedDictionary<string,object> ReadRenderConfig(RegistryKey installed){
             using(var guests=installed.OpenSubKey("Guests",false)){
                 var matches=new List<string>();
                 foreach(string name in guests.GetSubKeyNames())using(var guest=guests.OpenSubKey(name,false)){
