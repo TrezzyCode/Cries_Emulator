@@ -1,5 +1,12 @@
 # Release notes
 
+## Integrated local stable runtime and test-binary cleanup — 2026-12-06
+
+- Consolidates the accepted RC29 component bytes into `viewmodel-runtime-v1-stable-01`, retaining ElectricLogo V6 / React instance manager V5 and native UI baseline `0.4.3-host-subsystems-v1-01`. The normal `Cries.exe` entry starts the existing N64 (32 bit apps) instance with persistent viewmodel, hand and crosshair features; no development executable or PowerShell preview is required.
+- Desktop and Start Menu entries point to the canonical project launcher. Instance management retains its formal entry and app payload. Only release metadata/package selection changed; installed native/desktop component bytes, current preferences, mature keymap and reviewed catalog were preserved.
+- Removed **1,654** inactive generated test/probe/benchmark/preview/candidate-package EXEs across the project and development workspace (**320.24 MiB**). Per-file containment, no-reparse and hash checks preceded deletion; all planned targets are absent and no deletion failed. Original vendor/reference files, actual runtime/app files, compiler/dependency directories and recovery backups remain. Source, reports and research data were not deleted.
+- Post-cleanup normal launcher check and actual cold startup passed. The running controller originates from the stable package and reports a valid profile/native connection. No test compilation was rerun after cleanup to recreate the removed artifacts. This is local installation consolidation, not a new full binary redistribution or a new all-map/FPS acceptance claim.
+
 ## Crosshair shared pixel center and outline composition RC29 — 2026-12-06
 
 - Reproduced the user's length 4 / thickness 1 / gap 0 / outline screenshot with a failing RGBA mirror test. Four independently rounded arm origins shifted odd-width axes, and each arm's immediately drawn outline could overwrite previous arm colors at the intersection.

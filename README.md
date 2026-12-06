@@ -8,6 +8,8 @@ Windows 模拟器定制项目，基于 BlueStacks **4.220.0.4001 / bgp64**，面
 
 **V6 ElectricLogo 加载 / V5 实例管理**，已部署到开发安装。普通 `Cries.exe` 自动启动现有 **Android N-64（32 bit apps）** 主实例并加载视角组件，无需命令或体验窗口。
 
+2026-12-06 已将验收通过的 UI、FOV、换手、准星/HSV 及对称性修复归并到 `viewmodel-runtime-v1-stable-01`。正式入口为 `D:\Cries.prj\Cries.exe`，桌面与开始菜单均指向该入口；实例管理使用 `Cries.Instances.exe`。旧体验包、探针与测试 EXE 已清理，源代码、测试报告、原厂文件和恢复备份保留。此处为本地安装整合，当前 GitHub Releases 的旧组件包仍不能覆盖它。
+
 - 统一主窗口、设置页、全屏工具条及键位编辑入口。
 - 加载页在原窗口内播放小幅度雷电 ElectricLogo，空白区域透明，电弧下不叠加普通字体；首帧遮罩避免闪现旧界面。完成后释放临时 WebView2，保留原生静态回退及 Cries“减少动画”选项。模拟器与实例管理器加入平滑圆角边缘。
 - 多开管理器以 React + Vite / WebView2 完整替换旧页面，使用已批准的 Liquid Obsidian V5 材质与局部玻璃交互。主游戏窗口和设置仍是现有原生实现，后续逐页迁移。
