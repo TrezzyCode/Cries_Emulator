@@ -1,5 +1,12 @@
 # Release notes
 
+## Crosshair HSV picker and thin-pixel color RC28 — 2026-12-06
+
+- User confirmed RC27 live adjustment, shortcuts and F1 worked, then reported missing pointer color selection and dim thin geometry. Implements the explicitly approved child picker: saturation/value field, hue strip, marker, synchronized hex/preset colors, immediate preview, child close/Escape and parent save/cancel ownership. Mouse capture is released on disposal; keyboard arrows adjust the field. No screen eyedropper or game-frame capture.
+- Reproduced a failing exact-RGB case in the old renderer: half-pixel thin rectangles and tiny antialiased ellipses over black outlines contained no solid selected-color pixel at full opacity. Aligns rectangles to actual device pixels and uses solid footprints for 1–2 physical-pixel dots; larger dots/rings retain smooth curves. Preserves the chosen opacity rather than increasing global brightness.
+- Final owned fixtures pass 244 checks, including 43 crosshair and 40 HSV/raster-DPI cases. Tests compare exact selected RGB at 100/125/150/200% raster scales, conversion roundtrips, pointer bounds, keyboard containment, hex synchronization without recursive updates, cancel recovery and disposal. Hardware mixed-DPI and game color acceptance remain separate.
+- Desktop-only `viewmodel-runtime-v1-rc28-crosshair-color-01` deployed after normal agent shutdown and launcher validation, with backups. CURRENT crosshair preferences, viewmodel/hand binding, mature keymap, catalog and native renderer/controller/player preserved. Color improvements await user game verification.
+
 ## Built-in live crosshair RC27 — 2026-12-06
 
 - Implements the V1 crosshair mockup after the user's instruction to continue: fullscreen entry, Cross/Dot/Ring/T shapes, color swatches and hex color, length/thickness/gap/opacity, center dot/size, outline, X/Y offsets and center reset. Valid edits preview immediately; save persists atomically, cancel/Escape/external close restores the saved configuration.
@@ -7,7 +14,7 @@
 - Adds a scoped, no-repeat display shortcut using the verified native-focus recorder. Both shortcut editors and registration paths reject conflicts between crosshair and hand switching in addition to existing game keys and reserved F1/F11. Editing suppresses automatic focus restoration until the popup closes.
 - Full source suite passed. Final owned fixtures pass 31 cold-input, 60 settings, 19 native-log, 27 viewmodel/recorder, 39 crosshair and 24 launcher checks (200 total). Crosshair cases include actual raster geometry, passive extended styles, viewport bounds, save conflicts, preview rollback and handled key recording. These are not gameplay acceptance or an FPS measurement.
 - Deployed as `viewmodel-runtime-v1-rc27-crosshair-01` with normal launcher validation and backups. Native renderer/controller/player, CURRENT user viewmodel/hand binding, keymap and 23-entry catalog unchanged. The first native stop timed out but all processes then exited normally; installation began only after confirming exit. No forced termination.
-- User already confirmed the preceding hand-recorder fix. Crosshair's live game interaction, display shortcut and continued F1/hand operation remain pending user verification.
+- User confirmed the preceding hand-recorder fix, then confirmed RC27 crosshair real-time adjustment, shortcuts and F1. The color-selection and thin-color issues reported afterward are addressed in RC28 above; this acceptance covers the tested session, not every map or display configuration.
 
 ## Hand shortcut recorder focus hotfix — 2026-12-06
 
