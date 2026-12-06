@@ -9,3 +9,9 @@ $extra=@();if($Gpu){$extra=@('observer.c','viewmodel.c','reset_packet.c','progra
 & $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD (Join-Path $native 'render_trim.c') (Join-Path $native 'render_trim_raw.c') (Join-Path $native ($probe+'.c')) @extra -lbcrypt -luser32 -lgdi32 -lopengl32 -o $exe
 if($LASTEXITCODE-ne0){throw 'Render trim fixture compilation failed'}
 & $exe;if($LASTEXITCODE-ne0){throw 'Render trim fixture failed'}
+if(-not$Gpu){
+ $attachmentExe=Join-Path $OutputDirectory 'render_trim_attachment_tests.exe'
+ & $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD (Join-Path $native 'render_trim_raw.c') (Join-Path $native 'render_trim_attachment_tests.c') -luser32 -lgdi32 -lopengl32 -o $attachmentExe
+ if($LASTEXITCODE-ne0){throw 'Attachment boundary compilation failed'}
+ & $attachmentExe;if($LASTEXITCODE-ne0){throw 'Attachment boundary fixture failed'}
+}

@@ -8,6 +8,29 @@ static unsigned texture_seen_count;static uint64_t texture_capture_deadline,text
 #ifdef CV_RENDER_TRIM_PREVIEW
 #include "render_trim_raw.h"
 static GLint trim_sampler_location=-1;
+static void trim_write_proof(CvTrimFramebufferProof *p){
+ DWORD saved=GetLastError();memset(p,0,sizeof(*p));p->reason=CV_TRIM_FBO_CONTEXT;
+ uint64_t deadline=CvProgramAuditTrimDeadline(),now=GetTickCount64();
+ if(!CvProgramAuditTextureRequested()&&(!deadline||now>=deadline||deadline-now>15000)){p->reason=CV_TRIM_FBO_EXPIRED;goto done;}
+ CvContextIdentity current={0};CvTrimWriteKey key={0};uint32_t observed=0;
+ AcquireSRWLockExclusive(&gate);
+ int healthy=render_trim.valid&&!render_trim.unsafe&&observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&CvObserverCurrentContext(observer,thread_id(),&current,sizeof(current))&&CvObserverFramebuffer(observer,thread_id(),&observed);
+ if(healthy)key=(CvTrimWriteKey){current.handle,current.generation,current.share_group,render_trim.epoch,render_trim.captured,render_trim.executable.identity.share_group,render_trim.texture,observed};
+ ReleaseSRWLockExclusive(&gate);if(!healthy)goto done;
+ uint64_t recursive=(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0);
+ if(current.handle!=(uint64_t)(uintptr_t)actual_current())goto done;
+ CvExecutableIdentity identity={0};identity.identity.context_generation=current.generation;identity.identity.share_group=current.share_group;ResetContext *c=reset_context(&identity);
+ if(!c||c->group!=current.share_group||c->caps.major<4||(c->caps.major==4&&c->caps.minor<5))goto done;
+ int cached=CvTrimWriteCacheGet(&trim_write_cache,&key,p);
+ if(!cached){CvTrimRawGl raw={0};raw.gl=&c->gl;CvTrimFramebufferGl gl={&raw,c->gl.framebuffer_attachment,(PFNGLCHECKFRAMEBUFFERSTATUSPROC)reset_proc("glCheckFramebufferStatus")};CvTrimRawFramebufferProof(&gl,key.subject_texture,p);p->group=current.share_group;}
+ AcquireSRWLockExclusive(&gate);CvContextIdentity after={0};
+ healthy=render_trim.valid&&!render_trim.unsafe&&render_trim.epoch==key.epoch&&render_trim.captured==key.captured&&render_trim.texture==key.subject_texture&&render_trim.executable.identity.share_group==key.subject_group&&observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&recursive==(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0)&&CvObserverCurrentContext(observer,thread_id(),&after,sizeof(after))&&!memcmp(&current,&after,sizeof(current));
+ if(!healthy){p->result=CV_TRIM_FBO_UNKNOWN;p->reason=CV_TRIM_FBO_REENTRY;}
+ else if(!p->framebuffer_known||p->framebuffer!=observed){p->result=CV_TRIM_FBO_UNKNOWN;p->reason=CV_TRIM_FBO_BINDING;}
+ else if(!cached&&p->result==CV_TRIM_FBO_INDEPENDENT&&!CvTrimWriteCachePut(&trim_write_cache,&key,p)){p->result=CV_TRIM_FBO_UNKNOWN;p->reason=CV_TRIM_FBO_CAPACITY;}
+ ReleaseSRWLockExclusive(&gate);
+done:SetLastError(saved);
+}
 static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t *binding){
  DWORD saved=GetLastError();int okay=0;CvExecutableIdentity current;uint64_t epoch=0;
  uint64_t deadline=CvProgramAuditTrimDeadline(),now=GetTickCount64();

@@ -21,6 +21,35 @@ static void frame(const CvTrimRawGl *raw,CvRenderTrim *state,const CvExecutableI
  glDisable(GL_SCISSOR_TEST);glDepthMask(GL_TRUE);glClearColor(0,0,.25f,1);glClearDepth(1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glDepthMask(GL_FALSE);
  glEnable(GL_SCISSOR_TEST);glScissor(20,20,24,24);draw(raw,state,identity,glow,location,filtered);glScissor(0,0,8,8);draw(raw,state,identity,hud,location,filtered);glDisable(GL_SCISSOR_TEST);glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
 }
+static int attachment_probe(const CvTrimRawGl *raw,HDC dc,HGLRC context,GLuint selected,GLuint sample,GLuint prog,GLint location){
+ PFNGLGENFRAMEBUFFERSPROC gen=(PFNGLGENFRAMEBUFFERSPROC)get("glGenFramebuffers");PFNGLBINDFRAMEBUFFERPROC bind=(PFNGLBINDFRAMEBUFFERPROC)get("glBindFramebuffer");PFNGLFRAMEBUFFERTEXTURE2DPROC attach=(PFNGLFRAMEBUFFERTEXTURE2DPROC)get("glFramebufferTexture2D");PFNGLDELETEFRAMEBUFFERSPROC drop=(PFNGLDELETEFRAMEBUFFERSPROC)get("glDeleteFramebuffers");PFNGLGETFRAMEBUFFERATTACHMENTPARAMETERIVPROC query=(PFNGLGETFRAMEBUFFERATTACHMENTPARAMETERIVPROC)get("glGetFramebufferAttachmentParameteriv");PFNGLCHECKFRAMEBUFFERSTATUSPROC status=(PFNGLCHECKFRAMEBUFFERSTATUSPROC)get("glCheckFramebufferStatus");PFNGLGETTEXTUREIMAGEPROC image=(PFNGLGETTEXTUREIMAGEPROC)get("glGetTextureImage");CHECK(gen&&bind&&attach&&drop&&query&&status&&image);
+ CvTrimFramebufferGl api={raw,query,status};CvTrimFramebufferProof proof;CvTrimWriteCache cache;CvTrimWriteCacheReset(&cache);
+ CvObserver *observer=CvObserverCreate(NULL,0);CHECK(observer);uint64_t thread=GetCurrentThreadId();CvContextCreate(observer,(uint64_t)(uintptr_t)context,0);CvMakeCurrent(observer,thread,(uint64_t)(uintptr_t)context,1);CvContextIdentity current;CHECK(CvObserverCurrentContext(observer,thread,&current,sizeof(current)));
+ GLuint output,depth,fbo;glGenTextures(1,&output);glBindTexture(GL_TEXTURE_2D,output);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,32,32,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glGenTextures(1,&depth);glBindTexture(GL_TEXTURE_2D,depth);glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH24_STENCIL8,32,32,0,GL_DEPTH_STENCIL,GL_UNSIGNED_INT_24_8,NULL);
+ gen(1,&fbo);bind(GL_FRAMEBUFFER,fbo);attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,output,0);attach(GL_FRAMEBUFFER,GL_DEPTH_STENCIL_ATTACHMENT,GL_TEXTURE_2D,depth,0);CHECK(status(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
+ CvRenderTrim state;CvTrimReset(&state);state.valid=1;state.captured=1000;state.texture=selected;state.executable.identity.share_group=current.share_group;
+ CvTrimWriteKey key={current.handle,current.generation,current.share_group,state.epoch,state.captured,current.share_group,selected,fbo};
+ unsigned char before[4096],after[4096];image(selected,0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(before),before);GLint old_program,old_active;glGetIntegerv(GL_CURRENT_PROGRAM,&old_program);glGetIntegerv(GL_ACTIVE_TEXTURE,&old_active);
+ /* A pre-existing application error must survive all proof getters. */
+ glEnable(0xffff);SetLastError(0x7654);CvTrimRawFramebufferProof(&api,selected,&proof);CHECK(GetLastError()==0x7654&&glGetError()==GL_INVALID_ENUM&&glGetError()==GL_NO_ERROR);proof.group=current.share_group;
+ CHECK(proof.result==CV_TRIM_FBO_INDEPENDENT&&proof.attachments==3&&proof.framebuffer==fbo&&CvTrimWriteCachePut(&cache,&key,&proof));CvTrimFramebufferQualified(&state,&proof);CHECK(state.valid);
+ glViewport(0,0,32,32);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glBindTexture(GL_TEXTURE_2D,sample);use_program(prog);uniform1(location,0);
+ for(unsigned i=0;i<1000;i++){CHECK(CvTrimWriteCacheGet(&cache,&key,&proof)&&proof.cache_hit&&!proof.queried);CvTrimFramebufferQualified(&state,&proof);glDrawArrays(GL_TRIANGLES,0,3);}
+ CHECK(state.valid&&state.attachment.queries==1&&state.attachment.cache_hits==1000&&state.attachment.independent==1001);image(selected,0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(after),after);CHECK(!memcmp(before,after,sizeof(before)));
+ unsigned char pixel[4];glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);CHECK(pixel[0]==0&&pixel[1]==255&&pixel[2]==0&&pixel[3]==255); /* Original unrelated draw executed. */
+ GLint value;glGetIntegerv(GL_CURRENT_PROGRAM,&value);CHECK(value==old_program);glGetIntegerv(GL_ACTIVE_TEXTURE,&value);CHECK(value==old_active);glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&value);CHECK(value==(GLint)fbo&&glGetError()==GL_NO_ERROR);
+ /* Selected texture at the last color slot is never declared independent. */
+ GLint max_color=0;glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS,&max_color);CHECK(max_color>=1&&max_color<=32);GLenum last=GL_COLOR_ATTACHMENT0+(GLenum)(max_color-1);CvTrimOperation(&state,CvTrimClassify("glFramebufferTexture2D"),1,fbo);attach(GL_FRAMEBUFFER,last,GL_TEXTURE_2D,selected,0);CHECK(!state.valid);CvTrimRawFramebufferProof(&api,selected,&proof);CHECK(proof.result==CV_TRIM_FBO_SELECTED);attach(GL_FRAMEBUFFER,last,GL_TEXTURE_2D,0,0);if(last==GL_COLOR_ATTACHMENT0)attach(GL_FRAMEBUFFER,last,GL_TEXTURE_2D,output,0);
+ /* The same selected depth/stencil storage is independently protected. */
+ CvTrimRawFramebufferProof(&api,depth,&proof);CHECK(proof.result==CV_TRIM_FBO_SELECTED);attach(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,0,0);CvTrimRawFramebufferProof(&api,depth,&proof);CHECK(proof.result==CV_TRIM_FBO_SELECTED);attach(GL_FRAMEBUFFER,GL_DEPTH_STENCIL_ATTACHMENT,GL_TEXTURE_2D,depth,0);
+ /* Shared textures do not make FBO containers or cached proofs shared. */
+ HGLRC other=wglCreateContext(dc);CHECK(other&&wglShareLists(context,other)&&wglMakeCurrent(dc,other));CvContextCreate(observer,(uint64_t)(uintptr_t)other,(uint64_t)(uintptr_t)context);CvMakeCurrent(observer,thread,(uint64_t)(uintptr_t)other,1);CvContextIdentity second;CHECK(CvObserverCurrentContext(observer,thread,&second,sizeof(second))&&second.share_group==current.share_group&&second.generation!=current.generation);
+ GLuint local;gen(1,&local);bind(GL_FRAMEBUFFER,local);attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,selected,0);CHECK(status(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);CvTrimWriteKey other_key=key;other_key.context_handle=second.handle;other_key.context_generation=second.generation;other_key.framebuffer=local;CHECK(!CvTrimWriteCacheGet(&cache,&other_key,&proof));CvTrimRawFramebufferProof(&api,selected,&proof);CHECK(proof.result==CV_TRIM_FBO_SELECTED&&proof.framebuffer==local);bind(GL_FRAMEBUFFER,0);drop(1,&local);CHECK(glGetError()==GL_NO_ERROR&&wglMakeCurrent(dc,context)&&wglDeleteContext(other));
+ /* Delete/reuse and attachment changes revoke before an old proof can help. */
+ state.valid=1;CvTrimOperation(&state,CvTrimClassify("glDeleteFramebuffers"),1,fbo);CHECK(!state.valid&&state.epoch!=key.epoch);CvTrimWriteKey changed=key;changed.epoch=state.epoch;CHECK(!CvTrimWriteCacheGet(&cache,&changed,&proof));
+ bind(GL_FRAMEBUFFER,0);drop(1,&fbo);glDeleteTextures(1,&output);glDeleteTextures(1,&depth);CvObserverDestroy(observer);CHECK(glGetError()==GL_NO_ERROR);return 0;
+}
 int main(void){
  WNDCLASSW wc={0};wc.lpfnWndProc=DefWindowProcW;wc.lpszClassName=L"CriesOwnedTrimProbe";wc.hInstance=GetModuleHandleW(NULL);CHECK(RegisterClassW(&wc));HWND window=CreateWindowW(wc.lpszClassName,L"Owned draw trim",WS_POPUP,0,0,64,64,NULL,NULL,wc.hInstance,NULL);CHECK(window);HDC dc=GetDC(window);
  PIXELFORMATDESCRIPTOR p={0};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=32;p.cDepthBits=24;p.cStencilBits=8;int pf=ChoosePixelFormat(dc,&p);CHECK(pf&&SetPixelFormat(dc,pf,&p));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));
@@ -87,6 +116,7 @@ int main(void){
  glEnable(0xffff);CHECK(CvTrimRawFramebuffer(&raw,GL_READ_FRAMEBUFFER,&actual)&&actual==fbo&&glGetError()==GL_INVALID_ENUM);CHECK(glGetError()==GL_NO_ERROR);
  glEnable(GL_DEBUG_OUTPUT);CHECK(!CvTrimRawFramebuffer(&raw,GL_FRAMEBUFFER,&actual));glDisable(GL_DEBUG_OUTPUT);CHECK(glGetError()==GL_NO_ERROR);
  bind_fbo(GL_FRAMEBUFFER,0);delete_fbo(1,&fbo);
+ CHECK(attachment_probe(&raw,dc,context,textures[0],textures[1],prog,location)==0);
  glDeleteTextures(2,textures);use_program(0);((PFNGLDELETEPROGRAMPROC)get("glDeleteProgram"))(prog);CHECK(wglMakeCurrent(NULL,NULL)&&wglDeleteContext(context));ReleaseDC(window,dc);DestroyWindow(window);
  printf("{\"passed\":%u,\"zeroedDraws\":%u,\"continuedDraws\":%u,\"unrelatedParameterUpdates\":4000,\"scope\":\"Owned GPU selected zero-count dispatch continues across unrelated parameter changes; scene/selected pixels exact; selected state/view aliases revoke; not sustained game or FPS acceptance\"}\n",checks,zeroed,continued);return 0;
 }

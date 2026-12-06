@@ -1,4 +1,22 @@
 #include "render_trim_raw.h"
+#include <string.h>
+void CvTrimRawFramebufferProof(const CvTrimFramebufferGl *g,GLuint selected,CvTrimFramebufferProof *p){
+ DWORD error=GetLastError();if(!p)return;memset(p,0,sizeof(*p));p->queried=1;p->reason=CV_TRIM_FBO_UNAVAILABLE;
+ if(!selected||!g||!g->raw||!g->attachment||!g->status)goto done;
+ if(!CvTrimRawFramebuffer(g->raw,GL_DRAW_FRAMEBUFFER,&p->framebuffer))goto done;p->framebuffer_known=1;
+ if(!p->framebuffer){p->result=CV_TRIM_FBO_INDEPENDENT;p->reason=CV_TRIM_FBO_DEFAULT;goto done;}
+ GLint count=-1;g->raw->gl->integer(GL_MAX_COLOR_ATTACHMENTS,&count);if(count<1||count>32)goto done;
+ if(g->status(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){p->reason=CV_TRIM_FBO_INCOMPLETE;goto done;}
+ for(GLint i=0;i<count+2;i++){
+  GLenum attachment=i<count?GL_COLOR_ATTACHMENT0+(GLenum)i:(i==count?GL_DEPTH_ATTACHMENT:GL_STENCIL_ATTACHMENT);GLint type=-1,name=-1;
+  g->attachment(GL_DRAW_FRAMEBUFFER,attachment,GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE,&type);if(type==GL_NONE)continue;
+  if(type!=GL_TEXTURE&&type!=GL_RENDERBUFFER){p->reason=CV_TRIM_FBO_BAD_ATTACHMENT;goto done;}
+  g->attachment(GL_DRAW_FRAMEBUFFER,attachment,GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME,&name);if(name<1){p->reason=CV_TRIM_FBO_BAD_ATTACHMENT;goto done;}p->attachments++;
+  if(type==GL_TEXTURE&&(GLuint)name==selected){p->result=CV_TRIM_FBO_SELECTED;p->reason=CV_TRIM_FBO_SELECTED_ATTACHMENT;goto done;}
+ }
+ p->result=CV_TRIM_FBO_INDEPENDENT;p->reason=CV_TRIM_FBO_OTHER_ATTACHMENTS;
+done:SetLastError(error);
+}
 int CvTrimRawCopy2D(const CvTrimRawGl *r,GLenum target,uint32_t *texture){
  DWORD error=GetLastError();int okay=0;GLint value=-1;
  if(target!=GL_TEXTURE_2D||!r||!r->gl||!r->gl->integer||!r->gl->enabled||!texture)goto done;

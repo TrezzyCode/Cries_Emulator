@@ -12,8 +12,10 @@
 #ifdef CV_RENDER_TRIM_PREVIEW
 #include "render_trim.h"
 static CvRenderTrim render_trim;
+static CvTrimWriteCache trim_write_cache;
 static unsigned trim_operation_for_tag[512];
 static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t *binding);
+static void trim_write_proof(CvTrimFramebufferProof *proof);
 #endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
@@ -187,7 +189,7 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
- else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))){uint32_t framebuffer=0;int known=CvObserverFramebuffer(observer,thread_id(),&framebuffer);if(trim_op==CV_TRIM_FRAMEBUFFER_WRITE)CvTrimFramebufferWrite(&render_trim,known,CvObserverContextGroup(observer,(uint64_t)(uintptr_t)context),framebuffer);else CvTrimOperation(&render_trim,trim_op,known,framebuffer);}
+ else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_FRAMEBUFFER_WRITE)))CvTrimOperation(&render_trim,trim_op,0,0);
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);
 #endif
 #ifdef CV_HOST_RESET_DIAGNOSTIC
@@ -218,6 +220,9 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  if(observer){if(simultaneous>1)report.overlapping_calls++;if(check_context)verify_current(context);}
  ReleaseSRWLockExclusive(&gate);
 #ifdef CV_RENDER_TRIM_PREVIEW
+ if(trim_was_valid&&trim_op==CV_TRIM_FRAMEBUFFER_WRITE){
+  CvTrimFramebufferProof proof;trim_write_proof(&proof);AcquireSRWLockExclusive(&gate);int valid=render_trim.valid;CvTrimFramebufferQualified(&render_trim,&proof);if(valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);ReleaseSRWLockExclusive(&gate);
+ }
  if(trim_was_valid&&(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D))){
   /* Raw getter OUTSIDE metadata lock, inside this call's serial submission.
      No typed target (including future wrappers) means conservative revocation. */

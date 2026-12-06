@@ -50,6 +50,9 @@ CV_API int CvObserverEffectDiagnostic(CvObserver *o,uint64_t thread,CvFacts *fac
 CV_API const char *CvObserverLossName(const CvObserver *o);
 /* Diagnostic observed group only; may be stale after history loss. */
 CV_API uint64_t CvObserverContextGroup(const CvObserver *o,uint64_t context);
+typedef struct {uint64_t handle,generation,share_group;} CvContextIdentity;
+/* Current owned context only, including program0; no tick, state or admission. */
+CV_API int CvObserverCurrentContext(CvObserver *o,uint64_t thread,CvContextIdentity *output,size_t bytes);
 typedef struct {
  uint64_t share_group,context_generation,program_generation,link_generation;
  uint32_t program,pending_delete;

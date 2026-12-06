@@ -30,7 +30,8 @@ if($release.playerSha256){
  if($release.playerSubsystems){$playerProof=ReadJson (Join-Path $package 'runtime\player-subsystems.json');if($playerProof.ownedApplicationFixture-or$playerProof.purpose-ne'guarded-host-sensor-polling-v1'-or$playerProof.sourceSha256-ne$stockPlayer-or$playerProof.playerSha256-ne$release.playerSha256-or$playerProof.changedMethods-ne1-or-not$playerProof.originalWorkerBodyPreserved){throw 'Unsupported player gate'}}elseif($release.playerSha256-ne$stockPlayer){throw 'Unrecognized player package'}
 }
 $policy=Join-Path $project 'profiles\viewmodel\reviewed-source-variants.json';if((Get-CriesRuntimeHash $policy)-ne$release.sourcePolicySha256-or(Get-CriesRuntimeHash (Join-Path $package 'runtime\reviewed-source-variants.json'))-ne$release.sourcePolicySha256){throw 'Current reviewed catalog was not preserved'}
-if(@((ReadJson $policy).Entries).Count-ne22){throw 'Expected current reviewed 22-source policy'}
+$policyDocument=ReadJson $policy;$policyCount=@($policyDocument.Entries).Count
+if($policyDocument.Schema-ne1-or$policyDocument.Instance-ne'Android_1'-or$policyDocument.Package-ne'com.axlebolt.standoff2'-or$policyCount-lt1-or$policyCount-gt62){throw 'Current reviewed catalog scope or capacity differs'}
 $allow=@('Bluestacks.exe','HD-Common.dll','Cries.Desktop.dll','Cries\wordmark.png','Cries\icon.png','Cries\wallpaper.png')
 if(@($base.files).Count-ne$allow.Count-or@($base.files|Select-Object -ExpandProperty relativePath -Unique).Count-ne$allow.Count){throw 'Baseline file set differs'}
 $plan=@();foreach($file in $base.files){if($file.relativePath-notin$allow){throw 'Unexpected client target'};$source=if($file.relativePath-eq'Cries.Desktop.dll'){Join-Path $package 'runtime\Cries.Desktop.dll'}else{Child (Join-Path $package 'baseline\payload') $file.relativePath};$plan+=@{target=(Child $client $file.relativePath);source=$source}}

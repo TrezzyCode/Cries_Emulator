@@ -33,6 +33,7 @@ int CvProducerApplicationReportGet(void *output,size_t bytes){
 static void application_start(void){
 #ifdef CV_RENDER_TRIM_PREVIEW
  CvTrimReset(&render_trim);
+ CvTrimWriteCacheReset(&trim_write_cache);
 #endif
  InterlockedExchange(&application_faulted,0);InterlockedExchange64(&application_observed,0);InterlockedExchange64(&application_planned,0);InterlockedExchange64(&application_applied,0);InterlockedExchange64(&application_restored,0);InterlockedExchange64(&application_drawn,0);InterlockedExchange64(&application_state_refused,0);
 #ifdef CV_OWNED_APPLICATION_FIXTURE

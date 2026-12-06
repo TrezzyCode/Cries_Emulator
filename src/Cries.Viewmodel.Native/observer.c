@@ -202,6 +202,10 @@ int CvObserverFramebuffer(CvObserver *o,uint64_t thread,uint32_t *framebuffer){C
     treats its default-target draws as unknown writes. Do NOT set the general
     known-state bit here: FOV/reset admission remains independently strict. */
  *framebuffer=c->framebuffer;return 1;}
+int CvObserverCurrentContext(CvObserver *o,uint64_t thread,CvContextIdentity *out,size_t bytes){
+ if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));Context *c=current(o,thread);if(!c||!CvObserverHealthy(o))return 0;
+ *out=(CvContextIdentity){c->handle,c->generation,c->group};return 1;
+}
 int CvObserverDiagnosticProgram(CvObserver *o,uint64_t thread,CvProgramDiagnostic *out,size_t bytes){
  if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));Context *c=current(o,thread);Program *p=active(o,c);if(!c||!p||!CvObserverHealthy(o))return 0;
  if(!CvObserverProgramIdentity(o,thread,0,&out->executable.identity,sizeof(out->executable.identity)))return 0;
