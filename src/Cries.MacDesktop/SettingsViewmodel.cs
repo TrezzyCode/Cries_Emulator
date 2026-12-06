@@ -12,7 +12,7 @@ namespace Cries.Desktop {
    if(viewmodelControls==null){
     const string package="com.axlebolt.standoff2";
     viewmodelDocument=new ViewmodelDocument(ViewmodelDocument.Location(shell.Bridge.Root,shell.Bridge.Vm,package),shell.Bridge.Vm,package);
-    viewmodelControls=new ViewmodelControls(viewmodelDocument.Values);viewmodelControls.Edited+=(s,e)=>ViewmodelChanged();
+    viewmodelControls=new ViewmodelControls(viewmodelDocument.Values);viewmodelControls.ShortcutValidator=s=>HandShortcut.Check(s,shell.Bridge.KeymapPath(package));viewmodelControls.Edited+=(s,e)=>ViewmodelChanged();
    }
    var page=Head("枪械视角","位置与视角参数");UI.Detach(viewmodelControls);page.Children.Add(viewmodelControls);return page;
   }
@@ -26,7 +26,7 @@ namespace Cries.Desktop {
    bool active=section==SectionId.Viewmodel;restoreViewmodel.Visibility=active?Visibility.Visible:Visibility.Collapsed;
    footerRow.Height=new GridLength(active?112:76);
    string label=active?"保存并返回游戏":"保存更改";save.Content=UI.Text(label,14);save.Width=active?156:112;save.ToolTip=label;AutomationProperties.SetName(save,label);
-   if(active)message.Text=invalid.Count>0?"请修正输入：偏移 -10 至 10，FOV 35° 至 45°":ViewmodelRuntime.Status+(Dirty?" · 有未保存更改":"");
+   if(active)message.Text=invalid.Count>0?"请修正输入：X/Y -100 至 100，Z -10 至 10，FOV 35° 至 120°":ViewmodelRuntime.Status+(Dirty?" · 有未保存更改":"");
   }
   void DiscardViewmodel(){viewmodelControls=null;viewmodelDocument=null;}
   void CommitPreferences(){

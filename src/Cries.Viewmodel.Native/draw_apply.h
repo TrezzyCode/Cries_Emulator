@@ -29,6 +29,7 @@ typedef struct {
  void(APIENTRY *get_integer)(GLenum,GLint*);
  void(APIENTRY *get_uniform)(GLuint,GLint,GLfloat*);
  void(APIENTRY *uniform4)(GLint,GLsizei,const GLfloat*);
+ void(APIENTRY *front_face)(GLenum);
 } CvDrawGl;
 typedef struct {
  CvProgramGate *gate;

@@ -101,7 +101,7 @@ static void application_prepare(ResetDraw *d){
  ResetContext *c=reset_context(&d->executable);CvProgramGate *resource=c?reset_program(&d->executable):NULL;ResetProgram *program=NULL;
  if(resource)for(unsigned i=0;i<64;i++)if(reset_programs[i].gate==resource){program=&reset_programs[i];break;}
  if(!c||!program||!application_interface(c,program,d->executable.identity.program)||!application_state(c,&d->request.facts))goto refuse;
- d->draw_gl=(CvDrawGl){c->gl.current,c->gl.integer,c->gl.uniform_f,(void(APIENTRY*)(GLint,GLsizei,const GLfloat*))reset_proc("glUniform4fv")};if(!d->draw_gl.uniform4)goto refuse;
+ d->draw_gl=(CvDrawGl){c->gl.current,c->gl.integer,c->gl.uniform_f,(void(APIENTRY*)(GLint,GLsizei,const GLfloat*))reset_proc("glUniform4fv"),(void(APIENTRY*)(GLenum))reset_proc("glFrontFace")};if(!d->draw_gl.uniform4)goto refuse;
  d->request.gate=resource;d->request.context=c->handle;d->request.share_group=d->executable.identity.share_group;d->request.program=d->executable.identity.program;memcpy(d->request.locations,program->locations,sizeof(program->locations));
  AcquireSRWLockExclusive(&gate);int healthy=observer&&CvObserverHealthy(observer)&&submission_depth==1; 
 #ifdef CV_TRAINING_PREVIEW

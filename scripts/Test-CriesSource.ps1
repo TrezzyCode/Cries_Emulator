@@ -11,9 +11,10 @@ $out=Join-Path $root 'build\source-check';New-Item -ItemType Directory -Path $ou
 $env:ZIG_GLOBAL_CACHE_DIR=Join-Path $out 'zig-cache';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $out 'zig-local'
 $native=Join-Path $root 'src\Cries.Viewmodel.Native'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
-foreach($name in @('observer','catalog','session_snapshot','program_audit')){
+foreach($name in @('observer','catalog','session_snapshot','program_audit','mirror_transaction')){
  $files=@((Join-Path $native ($name+'_tests.c')));if($name-ne'session_snapshot'){$files+=$common};if($name-eq'catalog'){$files+=Join-Path $native 'training_policy.c'}
  $defines=@();if($name-eq'program_audit'){$files+=Join-Path $native 'training_policy.c';$files+=Join-Path $native 'program_audit.c';$defines+='-DCV_OWNED_AUDIT_BENCH'}
+ if($name-eq'mirror_transaction'){$files+=Join-Path $native 'draw_apply.c'}
  $exe=Join-Path $out ($name+'.exe')
  & $ZigPath cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_TRAINING_PREVIEW -DCV_RELEASE_VIEWMODEL @defines @files -lbcrypt -o $exe
  if($LASTEXITCODE-ne0){throw ('Compile failed: '+$name)}
@@ -23,6 +24,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit')){
 & (Join-Path $PSScriptRoot 'Test-CriesInstanceBackend.ps1') -OutputDirectory (Join-Path $out 'instance-guards')
 & (Join-Path $PSScriptRoot 'Test-CriesWindowEdges.ps1') -OutputDirectory (Join-Path $out 'window-edges')
 & (Join-Path $PSScriptRoot 'Test-CriesInputRecovery.ps1')
+& (Join-Path $PSScriptRoot 'Test-CriesLiveViewmodel.ps1') -OutputDirectory (Join-Path $out ('live-viewmodel-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTexture.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTrim.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))

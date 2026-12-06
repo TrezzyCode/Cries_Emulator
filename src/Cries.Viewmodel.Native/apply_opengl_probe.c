@@ -74,7 +74,7 @@ static int draw_scope(CvFacts *f,CvSettings s,const float vertices[9]) {
  if(!application_router){observed_program_generation=identity.program_generation;observed_link_generation=identity.link_generation;application_router=CvProgramRouterCreate();CHECK(application_router);}
  CHECK(CvProgramRouterRegister(application_router,&identity));
  CvDrawRequest request={0};request.share_group=identity.share_group;request.context=(uint64_t)(uintptr_t)wglGetCurrentContext();request.program=program;memcpy(request.locations,vp_locations,sizeof(vp_locations));request.facts=selected;request.settings=s;
- CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,get_uniform,set_matrix};CvApplyReport report;unsigned prior=dispatches;
+ CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,get_uniform,set_matrix,glFrontFace};CvApplyReport report;unsigned prior=dispatches;
  int applied=CvApplyRoutedDraw(application_router,&identity,&request,&gl,dispatch_triangle,(void*)vertices,&report);
  CHECK(applied==allowed&&report.drawn&&dispatches==prior+1);
  if(applied){CHECK(report.planned&&report.applied&&report.restored&&!report.poisoned);applied_transactions++;}
@@ -211,7 +211,7 @@ static void verify_matrix(const float expected[16]){float actual[16];for(unsigne
 static void routed_failures(void){
  CvDrawRequest r=request();CHECK(CvProgramGateDestroy(r.gate));r.gate=NULL;
  CvProgramIdentity id={1,r.facts.context_generation,r.facts.program_generation,r.facts.link_generation,program,0};
- CvProgramRouter *router=CvProgramRouterCreate();CHECK(router);CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set};CvApplyReport report;
+ CvProgramRouter *router=CvProgramRouterCreate();CHECK(router);CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set,glFrontFace};CvApplyReport report;
  unsigned before=dispatches;counted_uploads=0;SetLastError(555);
  CHECK(!CvApplyRoutedDraw(router,&id,&r,&gl,inspect_dispatch,NULL,&report)&&!report.drawn&&dispatches==before&&!counted_uploads&&GetLastError()==555);PASS("unregistered program routing returns an explicit fault without unsafe unguarded dispatch");
  CHECK(CvProgramRouterRegister(router,&id));CvProgramIdentity unknown_context=id;unknown_context.context_generation=0;CHECK(!CvApplyRoutedDraw(router,&unknown_context,&r,&gl,inspect_dispatch,NULL,&report)&&!report.drawn&&dispatches==before);PASS("registered program alone cannot route a draw with unknown current context generation");
@@ -222,7 +222,7 @@ static void routed_failures(void){
  CHECK(CvProgramRouterDestroy(router));expected_during=NULL;
 }
 static void transaction_failures(void){
- CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set};CvApplyReport report;
+ CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set,glFrontFace};CvApplyReport report;
  {CvDrawRequest r=request();r.settings.enabled=0;expected_during=r.facts.candidate_vp;counted_queries=counted_uploads=0;CHECK(!execute(&r,&gl,&report)&&!report.planned&&!report.applied&&!counted_queries&&!counted_uploads);CHECK(CvProgramGateDestroy(r.gate));PASS("disabled transaction dispatches once with zero uniform queries or uploads");}
  {CvDrawRequest r=request();r.settings=(CvSettings){1,0,0,0,0};expected_during=r.facts.candidate_vp;counted_queries=counted_uploads=0;CHECK(!execute(&r,&gl,&report)&&!report.planned&&!counted_queries&&!counted_uploads);CHECK(CvProgramGateDestroy(r.gate));PASS("neutral transaction retains the no-query no-upload path");}
  {CvDrawRequest r=request();r.facts.verified_flags&=~CV_GAMEPLAY;expected_during=r.facts.candidate_vp;counted_uploads=0;CHECK(!execute(&r,&gl,&report)&&report.reason==CV_APPLY_PLAN_REJECTED&&!counted_uploads);CHECK(CvProgramGateDestroy(r.gate));PASS("unknown or ADS eligibility cannot reach actual uniform writes");}
@@ -279,7 +279,7 @@ static void concurrent_shared_read(HDC dc,HGLRC parent){
   }else memcpy(job.locations,vp_locations,sizeof(vp_locations));
   job.start=CreateEventW(NULL,TRUE,FALSE,NULL);job.attempted=CreateEventW(NULL,TRUE,FALSE,NULL);job.complete=CreateEventW(NULL,TRUE,FALSE,NULL);CHECK(job.start&&job.attempted&&job.complete);
   HANDLE worker=CreateThread(NULL,0,shared_reader,&job,0,NULL);CHECK(worker);inside_read=&job;reader_should_wait=!independent;
-  CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,get_uniform,set_matrix};CvApplyReport report;unsigned before=dispatches;SetLastError(555);
+  CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,get_uniform,set_matrix,glFrontFace};CvApplyReport report;unsigned before=dispatches;SetLastError(555);
   CHECK(CvApplyRoutedDraw(router,&identity,&r,&gl,concurrent_dispatch,NULL,&report)&&report.applied&&report.restored&&dispatches==before+1&&GetLastError()==777);
   CHECK(WaitForSingleObject(job.complete,5000)==WAIT_OBJECT_0&&WaitForSingleObject(worker,5000)==WAIT_OBJECT_0&&job.okay);CHECK(!memcmp(job.values,r.facts.candidate_vp,sizeof(job.values)));verify_matrix(r.facts.candidate_vp);
   CloseHandle(worker);CloseHandle(job.start);CloseHandle(job.attempted);CloseHandle(job.complete);CHECK(wglDeleteContext(job.context));CHECK(CvProgramRouterDestroy(router));
@@ -296,7 +296,7 @@ static void reject_actual_mat4(void){
  CvDrawRequest r=request();r.program=matrix_program;UseProgram(matrix_program);GLint slot=GetUniformLocation(matrix_program,"matrix");CHECK(slot>=0);
  typedef void(APIENTRY *SetMat4)(GLint,GLsizei,GLboolean,const GLfloat*);SetMat4 set=(SetMat4)proc("glUniformMatrix4fv");set(slot,1,GL_FALSE,r.facts.candidate_vp);
  for(unsigned i=0;i<4;i++)r.locations[i]=slot+(int)i;
- CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set};CvApplyReport report;expected_during=NULL;counted_uploads=0;
+ CvDrawGl gl={wglGetCurrentContext,glGetIntegerv,counted_get,counted_set,glFrontFace};CvApplyReport report;expected_during=NULL;counted_uploads=0;
  CHECK(!execute(&r,&gl,&report)&&report.reason==CV_APPLY_SNAPSHOT&&report.poisoned&&!counted_uploads);
  float unchanged[16];get_uniform(matrix_program,slot,unchanged);CHECK(!memcmp(unchanged,r.facts.candidate_vp,sizeof(unchanged))&&glGetError()==GL_NO_ERROR);
  UseProgram(program);CHECK(CvProgramGateDestroy(r.gate));typedef void(APIENTRY *DeleteProgramFn)(GLuint);DeleteProgramFn remove=(DeleteProgramFn)proc("glDeleteProgram");remove(matrix_program);
@@ -343,7 +343,7 @@ int main(int argc,char **argv) {
  s=(CvSettings){1,0,0,0,0};render(s,CV_REQUIRED_FLAGS);CHECK(!memcmp(baseline,pixels,sizeof(pixels)));PASS("neutral exact restoration");
  const char *names[4]={"left","right","up","down"};
  for(unsigned i=0;i<4;i++){s=(CvSettings){1,0,0,0,0};if(i<2)s.offset_x=i==0?-.1f:.1f;else s.offset_y=i==2?.1f:-.1f;render(s,CV_REQUIRED_FLAGS);protected_pixels();Bounds b=bounds(pixels);CHECK(b.count==base.count);CHECK(fabs((b.x-base.x)-s.offset_x*W/2)<.01);CHECK(fabs((b.y-base.y)-s.offset_y*H/2)<.01);save(argv[1],names[i]);PASS(names[i]);}
- s=(CvSettings){1,0,0,44,0};render(s,CV_REQUIRED_FLAGS);protected_pixels();Bounds wide=bounds(pixels);CHECK(wide.count<base.count);save(argv[1],"fov44");PASS("wider vertical projection");
+ s=(CvSettings){3,0,0,0,0};render(s,CV_REQUIRED_FLAGS);for(unsigned pi=0;pi<W*H;pi++)if(!foreground(baseline+pi*3)&&!foreground(pixels+pi*3))CHECK(!memcmp(baseline+pi*3,pixels+pi*3,3));Bounds mirrored=bounds(pixels);CHECK(mirrored.count==base.count&&fabs(mirrored.x-(W-1-base.x))<.01&&fabs(mirrored.y-base.y)<.01);GLint front_state=0;glGetIntegerv(GL_FRONT_FACE,&front_state);CHECK(front_state==GL_CCW);PASS("mirrored gun and arms preserve world HUD and restore front-face state");glEnable(GL_CULL_FACE);glCullFace(GL_BACK);render(s,CV_REQUIRED_FLAGS);Bounds culled_mirror=bounds(pixels);CHECK(culled_mirror.count>100);glGetIntegerv(GL_FRONT_FACE,&front_state);CHECK(front_state==GL_CCW);glDisable(GL_CULL_FACE);PASS("mirrored foreground survives backface culling without leaking winding");s=(CvSettings){1,0,0,44,0};render(s,CV_REQUIRED_FLAGS);protected_pixels();Bounds wide=bounds(pixels);CHECK(wide.count<base.count);save(argv[1],"fov44");PASS("wider vertical projection");
  s=(CvSettings){1,-.1f,.1f,44,0};render(s,CV_REQUIRED_FLAGS);protected_pixels();Bounds combined=bounds(pixels);
  CHECK(combined.count==wide.count);CHECK(fabs(combined.x-wide.x+16)<.01&&fabs(combined.y-wide.y-12)<.01);
  save(argv[1],"combined");PASS("both position axes combine independently with FOV");

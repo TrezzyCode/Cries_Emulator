@@ -74,10 +74,10 @@ namespace Cries.Viewmodel {
    if(top==null||!top.ContainsKey("Schema")||!(top["Schema"] is int)||((int)top["Schema"]!=1&&(int)top["Schema"]!=2)||!top.ContainsKey("Instance")||!Equals(top["Instance"],instance)||!top.ContainsKey("Package")||!Equals(top["Package"],package)||!top.ContainsKey("Values"))throw new InvalidDataException("Profile schema or target mismatch");
    var v=top["Values"] as Dictionary<string,object>;
    if(v==null||!v.ContainsKey("OffsetX")||!v.ContainsKey("OffsetY")||!v.ContainsKey("VerticalDegrees"))throw new InvalidDataException("Profile fields are missing");
-   bool enabled=Flag(v,"Enabled"),original=Flag(v,"OriginalProjection");
+   bool enabled=Flag(v,"Enabled"),original=Flag(v,"OriginalProjection"),left=v.ContainsKey("LeftHand")&&Flag(v,"LeftHand");
    double x=Number(v["OffsetX"]),y=Number(v["OffsetY"]),z=v.ContainsKey("OffsetZ")?Number(v["OffsetZ"]):0;if((int)top["Schema"]==2&&!v.ContainsKey("OffsetZ"))throw new InvalidDataException("Missing Z field");double? degrees=v["VerticalDegrees"]==null?(double?)null:Number(v["VerticalDegrees"]);
    if(Math.Abs(x)>1||Math.Abs(y)>1||Math.Abs(z)>1||(degrees.HasValue&&(degrees<35||degrees>120))||(!original&&!degrees.HasValue))throw new InvalidDataException("Profile values outside supported bounds");
-   return new NativeSettings{enabled=enabled?1u:0u,offset_x=(float)x,offset_y=(float)y,offset_z=(float)z,target_vertical_degrees=original?0:(float)degrees.Value};
+   return new NativeSettings{enabled=enabled?(left?3u:1u):0u,offset_x=(float)x,offset_y=(float)y,offset_z=(float)z,target_vertical_degrees=original?0:(float)degrees.Value};
   }
   public bool Refresh(){lock(gate){
    if(disposed)throw new ObjectDisposedException("ProfileBridge");

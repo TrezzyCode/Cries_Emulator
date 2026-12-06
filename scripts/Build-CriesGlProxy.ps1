@@ -40,7 +40,7 @@ try{
  if($TrainingPreview){
   $controller=Join-Path $out $(if($ReleaseViewmodel){'Cries.Viewmodel.Runtime.exe'}else{'Cries.FovTraining.exe'})
   $controllerOptions=@('/target:exe');$controllerSources=@();if($ReleaseViewmodel){
-   $controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs','PlayerSubsystemPolicy.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)}
+   $controllerOptions=@('/target:winexe','/main:Cries.FovTraining.RuntimeProgram');foreach($name in @('RuntimeController.cs','ProgramAudit.cs','LiveCatalog.cs','PlayerSubsystemPolicy.cs','LiveViewmodelServer.cs')){$controllerSources+=Join-Path $root ('src\Cries.FovTraining\'+$name)};$controllerSources+=Join-Path $root 'src\Cries.Viewmodel.Bridge\LiveViewmodelProtocol.cs'
    $tuned=if($PlayerSha256-ne'51B16E747CB3ED6CF09278D261809C30BD88B1F295D611FAC8C2D9CC47E6DBAD'){'true'}else{'false'}
    $trust=Join-Path $out 'PlayerRuntimeTrust.cs';('namespace Cries.FovTraining { internal static class PlayerRuntimeTrust { internal const string PlayerSha256="'+$PlayerSha256.ToUpperInvariant()+'"; internal const bool Tuned='+$tuned+'; } }')|Set-Content $trust -Encoding ascii;$controllerSources+=$trust
    if($tuned-eq'true'){$playerPin=@();for($i=0;$i-lt32;$i++){$playerPin+=('0x'+$PlayerSha256.Substring($i*2,2))};('static const unsigned char cries_player_sha256[32]={'+($playerPin-join',')+'};')|Set-Content (Join-Path $out 'player_identity_pin.h') -Encoding ascii;$flags+='-DCV_PINNED_PLAYER'}

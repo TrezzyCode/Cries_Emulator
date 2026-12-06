@@ -56,7 +56,7 @@ int CriesViewmodelPlan(const CvFacts *f,const CvSettings *s,float output[16],CvR
  if(!f||!s||!output||!r){if(r)r->reason=CV_BAD_ARGUMENT;return 0;}
  float original[16];memcpy(original,f->candidate_vp,sizeof(original));memmove(output,original,sizeof(original));
  if(s->enabled==0){r->reason=CV_DISABLED;return 0;}
- if(s->enabled!=1||!isfinite(s->offset_x)||!isfinite(s->offset_y)||!isfinite(s->offset_z)||!isfinite(s->target_vertical_degrees)||
+ if((s->enabled!=1&&s->enabled!=3)||!isfinite(s->offset_x)||!isfinite(s->offset_y)||!isfinite(s->offset_z)||!isfinite(s->target_vertical_degrees)||
     fabsf(s->offset_x)>1||fabsf(s->offset_y)>1||fabsf(s->offset_z)>1||
     (s->target_vertical_degrees!=0&&(s->target_vertical_degrees<35||s->target_vertical_degrees>120))) {
   r->reason=CV_BAD_SETTINGS;return 0;
@@ -86,7 +86,7 @@ int CriesViewmodelPlan(const CvFacts *f,const CvSettings *s,float output[16],CvR
  if(fabs(scale-1)<1e-6)scale=1;
  if(!isfinite(scale)||scale<=0){r->reason=CV_BAD_CAMERA;return 0;}
  r->focal_scale=scale;
- if(scale==1&&s->offset_x==0&&s->offset_y==0&&s->offset_z==0){r->reason=CV_NEUTRAL;return 0;}
+ if(scale==1&&s->offset_x==0&&s->offset_y==0&&s->offset_z==0&&!(s->enabled&2)){r->reason=CV_NEUTRAL;return 0;}
  float changed[16];memcpy(changed,original,sizeof(changed));
  if(s->offset_z!=0){
   double w2=0,dot=0;for(unsigned c=0;c<3;c++){double w=original[c*4+3];w2+=w*w;dot+=original[c*4+2]*w;}
@@ -100,6 +100,7 @@ int CriesViewmodelPlan(const CvFacts *f,const CvSettings *s,float output[16],CvR
  }
  for(unsigned col=0;col<4;col++) {
   double x=scale*original[col*4]+s->offset_x*changed[col*4+3];
+  if(s->enabled&2)x=-x;
   double y=scale*original[col*4+1]+s->offset_y*changed[col*4+3];
   if(!isfinite(x)||!isfinite(y)||fabs(x)>FLT_MAX||fabs(y)>FLT_MAX){r->reason=CV_BAD_CAMERA;return 0;}
   changed[col*4]=(float)x;changed[col*4+1]=(float)y;

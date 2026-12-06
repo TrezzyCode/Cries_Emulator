@@ -7,19 +7,21 @@ using System.Web.Script.Serialization;
 
 namespace Cries.Desktop {
  internal sealed class ViewmodelValues {
-  public bool Enabled=false,OriginalProjection=true;
+  public bool Enabled=false,OriginalProjection=true,LeftHand=false;
+  public string HandShortcut="";
   // Normalized clip offsets. UI relative units are this value multiplied by 100.
   public double OffsetX=0,OffsetY=0,OffsetZ=0;
   public double? VerticalDegrees=null;
-  public ViewmodelValues Copy(){return new ViewmodelValues{Enabled=Enabled,OriginalProjection=OriginalProjection,OffsetX=OffsetX,OffsetY=OffsetY,OffsetZ=OffsetZ,VerticalDegrees=VerticalDegrees};}
+  public ViewmodelValues Copy(){return new ViewmodelValues{Enabled=Enabled,OriginalProjection=OriginalProjection,LeftHand=LeftHand,HandShortcut=HandShortcut,OffsetX=OffsetX,OffsetY=OffsetY,OffsetZ=OffsetZ,VerticalDegrees=VerticalDegrees};}
   public static bool Finite(double n){return !double.IsNaN(n)&&!double.IsInfinity(n);}
   public void Validate(){
+   if(HandShortcut==null||HandShortcut.Length>64)throw new ArgumentException("换手快捷键无效");
    if(!Finite(OffsetX)||!Finite(OffsetY)||Math.Abs(OffsetX)>1||Math.Abs(OffsetY)>1)throw new ArgumentException("X/Y 偏移量应在 -100 至 100 之间");
    if(!Finite(OffsetZ)||Math.Abs(OffsetZ)>1)throw new ArgumentException("Z 偏移量应在 -10 至 10 之间");
    if(VerticalDegrees.HasValue&&(!Finite(VerticalDegrees.Value)||VerticalDegrees.Value<35||VerticalDegrees.Value>120))throw new ArgumentException("枪械 FOV 应在 35° 至 120° 之间");
    if(!OriginalProjection&&!VerticalDegrees.HasValue)throw new ArgumentException("请输入枪械 FOV，或选择保留原始投影");
   }
-  public bool Same(ViewmodelValues other){return other!=null&&Enabled==other.Enabled&&OriginalProjection==other.OriginalProjection&&OffsetX==other.OffsetX&&OffsetY==other.OffsetY&&OffsetZ==other.OffsetZ&&VerticalDegrees==other.VerticalDegrees;}
+  public bool Same(ViewmodelValues other){return other!=null&&Enabled==other.Enabled&&OriginalProjection==other.OriginalProjection&&LeftHand==other.LeftHand&&HandShortcut==other.HandShortcut&&OffsetX==other.OffsetX&&OffsetY==other.OffsetY&&OffsetZ==other.OffsetZ&&VerticalDegrees==other.VerticalDegrees;}
   public double NativeVerticalDegrees {get{return OriginalProjection?0:VerticalDegrees.Value;}}
  }
  internal sealed class ViewmodelEnvelope {

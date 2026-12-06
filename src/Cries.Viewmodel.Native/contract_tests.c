@@ -63,5 +63,6 @@ int main(void) {
  }
  {float alias[16];CvFacts a=f;memcpy(alias,a.candidate_vp,sizeof(alias));CHECK(CriesViewmodelPlan(&a,&s,a.candidate_vp,&r));CHECK(memcmp(alias,a.candidate_vp,sizeof(alias))!=0);passed++;}
  {CvFacts a=f;a.role=CV_ARMS;float arms[16];CHECK(CriesViewmodelPlan(&a,&s,arms,&r));CHECK(CriesViewmodelPlan(&f,&s,out,&r));CHECK(!memcmp(arms,out,sizeof(arms)));passed++;}
+ {CvSettings right={1,.2f,-.1f,90,.1f},left=right;float a[16],b[16];left.enabled=3;CHECK(CriesViewmodelPlan(&f,&right,a,&r)&&CriesViewmodelPlan(&f,&left,b,&r));for(unsigned col=0;col<4;col++){CHECK(b[col*4]==-a[col*4]);CHECK(!memcmp(b+col*4+1,a+col*4+1,12));}passed++;left=(CvSettings){3,0,0,0,0};CHECK(CriesViewmodelPlan(&f,&left,b,&r)&&b[0]==-f.candidate_vp[0]);left.enabled=2;retained(f,left,CV_BAD_SETTINGS);}
  printf("{\"passed\":%u,\"scope\":\"Standalone native planning contract; no emulator integration\"}\n",passed);return 0;
 }

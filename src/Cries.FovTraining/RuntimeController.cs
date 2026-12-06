@@ -35,20 +35,21 @@ namespace Cries.FovTraining {
       // create a second Android instance. The normal launcher starts us first.
       if(Exists("Bluestacks")||Exists("HD-Player"))throw new InvalidOperationException("Close the existing emulator normally before first persistent launch");
       string inspect=Path.Combine(root,@"inspect\viewmodel-runtime");Directory.CreateDirectory(inspect);status=Path.Combine(inspect,"latest-status.json");
-      using(var channel=new Channel(true))using(var audit=new ProgramAudit(channel.Name))using(var catalog=new LiveCatalog(channel.Name,root))using(var bridge=new ProfileBridge(root,"Android_1","com.axlebolt.standoff2",channel)){
-       if(!bridge.Refresh())throw new IOException("Initial profile read failed");channel.Armed=true;channel.Write();
+      var committed=new CommittedProfileSink();using(var channel=new Channel(true))using(var live=new LiveViewmodelServer(channel.Name))using(var audit=new ProgramAudit(channel.Name))using(var catalog=new LiveCatalog(channel.Name,root))using(var bridge=new ProfileBridge(root,"Android_1","com.axlebolt.standoff2",committed)){
+       if(!bridge.Refresh())throw new IOException("Initial profile read failed");channel.Publish(committed.Value);channel.Armed=true;channel.Write();
        string locator=Path.Combine(inspect,"active-session.json");Save(locator,new{schema=3,channel=channel.Name,controllerPid=Process.GetCurrentProcess().Id,controllerSha256=(string)manifest["controllerSha256"],package=package});
        try{
         string subsystemReason="stock-player";bool disableHostPolling=PlayerRuntimeTrust.Tuned&&PlayerSubsystemPolicy.Read(root,out subsystemReason);
         string performanceInspect=Path.Combine(root,@"inspect\performance");Directory.CreateDirectory(performanceInspect);Save(Path.Combine(performanceInspect,"host-subsystems-last.json"),new{schema=1,requested=disableHostPolling,reason=subsystemReason,playerSha256=PlayerRuntimeTrust.PlayerSha256,controllerPid=Process.GetCurrentProcess().Id});
         var start=new ProcessStartInfo(Path.Combine(client,"Bluestacks.exe"),"-vmname Android_1"){UseShellExecute=false,WorkingDirectory=client};start.EnvironmentVariables["CRIES_VIEWMODEL_CHANNEL"]=channel.Name;start.EnvironmentVariables.Remove("CRIES_HOST_ACCELEROMETER_POLLING");if(disableHostPolling)start.EnvironmentVariables["CRIES_HOST_ACCELEROMETER_POLLING"]="1";
-        using(var launched=Process.Start(start)){}ulong began=Channel.GetTickCount64(),lastSave=0,closedSince=0,traceUntil=0,textureUntil=0,trimUntil=0;long traceRequest=0,textureRequest=DateTime.UtcNow.Ticks,trimRequest=DateTime.UtcNow.Ticks;bool connected=false,renderUnavailable=false,trimPreviewAllowed=manifest.ContainsKey("decorativeTrimPreview")&&Equals(manifest["decorativeTrimPreview"],true);uint seenNative=0;
+        using(var launched=Process.Start(start)){live.BindClient(launched);}ulong began=Channel.GetTickCount64(),lastSave=0,closedSince=0,traceUntil=0,textureUntil=0,trimUntil=0;long traceRequest=0,textureRequest=DateTime.UtcNow.Ticks,trimRequest=DateTime.UtcNow.Ticks;bool connected=false,renderUnavailable=false,trimPreviewAllowed=manifest.ContainsKey("decorativeTrimPreview")&&Equals(manifest["decorativeTrimPreview"],true);uint seenNative=0;
         while(true){
          if(!bridge.Refresh())throw new IOException("Profile publisher stopped");
+         var desired=live.Select(committed.Value);if(!desired.Equals(channel.Settings))channel.Publish(desired);
          catalog.Refresh();
          // Missing/corrupt preferences publish disabled settings. Keep the
          // service available so the existing settings page can repair them.
-         channel.Armed=bridge.Status=="Valid"&&!renderUnavailable;channel.Write();var state=channel.Read();ulong now=Channel.GetTickCount64();
+         channel.Armed=(bridge.Status=="Valid"||live.Active)&&!renderUnavailable;channel.Write();var state=channel.Read();ulong now=Channel.GetTickCount64();
          string request=Path.Combine(inspect,"capture-actions.request"),actions=Path.Combine(inspect,"actions-"+Process.GetCurrentProcess().Id);if(File.Exists(request)){long modified=File.GetLastWriteTimeUtc(request).Ticks;if(modified>traceRequest){traceRequest=modified;channel.BeginActionTrace();traceUntil=now+12500;Directory.CreateDirectory(actions);}}if(now<=traceUntil)channel.DrainActions(actions);
          string textureRequestPath=Path.Combine(inspect,"capture-render-textures.request");if(File.Exists(textureRequestPath)){long modified=File.GetLastWriteTimeUtc(textureRequestPath).Ticks;if(modified>textureRequest){textureRequest=modified;textureUntil=now+12500;audit.BeginTextureCapture(textureUntil);}}if(textureUntil!=0&&now>textureUntil){audit.BeginTextureCapture(0);textureUntil=0;}
          string trimRequestPath=Path.Combine(inspect,"preview-render-trim.request");if(trimPreviewAllowed&&File.Exists(trimRequestPath)){long modified=File.GetLastWriteTimeUtc(trimRequestPath).Ticks;if(modified>trimRequest){trimRequest=modified;trimUntil=now+12500;audit.BeginTrimPreview(trimUntil);}}if(trimUntil!=0&&now>trimUntil){audit.BeginTrimPreview(0);trimUntil=0;}
@@ -76,7 +77,7 @@ namespace Cries.FovTraining {
          if(!connected&&now-began>90000)throw new TimeoutException("Native runtime did not connect in 90 seconds");
          // A minimized/occluded game can stop presenting for arbitrarily long.
          // Do not end the service solely because the renderer heartbeat is old.
-         Thread.Sleep(200);
+         live.Wait();
         }
         Save(status,new{schema=3,status="stopped",profileStatus=bridge.Status});return 0;
        }finally{if(File.Exists(locator)){var active=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(locator));if(Convert.ToInt32(active["controllerPid"])==Process.GetCurrentProcess().Id)File.Delete(locator);}}

@@ -26,6 +26,7 @@ enum {
  CV_BAD_INTERFACE=1024u, CV_NEUTRAL=2048u, CV_BAD_ARGUMENT=4096u
 };
 typedef struct {
+ /* Bit0 enabled, bit1 mirror first-person X. Valid words:0,1,3. ABI stays20. */
  uint32_t enabled;
  /* Signed NDC translation [-1,1]; UI units /100. Existing values unchanged. */
  float offset_x,offset_y;

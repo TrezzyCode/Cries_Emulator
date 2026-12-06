@@ -1,5 +1,14 @@
 # Release notes
 
+## Live viewmodel and hand switching RC26 candidate — 2026-12-06
+
+- Implements the approved V2 fullscreen viewmodel popover: coalesced temporary X/Y/Z/FOV changes over a separate identity-bound shared-memory channel, with save, cancel, Escape, external-close and expiry recovery. Preview edits do not write the saved profile or render a second game view.
+- Adds first-person horizontal reflection for reviewed weapon/hand/decal draws. The existing 20-byte native settings ABI uses enabled flags 0/1/3; mirror draws transact and verify both VP and front-face state. Ordinary right-hand draws add no front-face queries. World, player and HUD admission remains unchanged; mirrored model lettering also reverses.
+- Adds toolbar hand switching and an initially unbound, user-recorded foreground-only shortcut. F1/F11, reserved combinations and existing game-key conflicts are refused. Editing, deactivation and settings suspend registration; no mapper refresh or simulated F1 implements hand switching.
+- Preserves the current 23-entry reviewed catalog, user viewmodel values, mature keymap and host sensor policy. Decorative texture filtering is omitted from this candidate.
+- Full source suite passed; final UI/input checks include 31 cold-start, 60 settings, 19 native-log, 19 live-panel/shortcut and 24 launcher cases. Temporary-channel checks passed 17 cases; native mirror transaction passed 18 and real OpenGL application checks passed 45. Final proxy preserves 368 exports/ordinals and baseline GPU pixels. Installation preflight passed without changing the installed runtime.
+- This is a prepared update candidate, not installed-game acceptance. Rifle, pistol, sniper, knife, decals, animation transitions and shortcut/F1 coexistence still require the user's real session check.
+
 ## Native input evidence / startup handoff RC18-05 — 2026-12-06
 
 - Fixes a late native game-center notification replacing SO2's input configuration while the client's selected configuration still looked healthy. Bounded startup/focus recovery reads only current-process/current-instance log evidence and repairs each distinct native-home conflict once. Active shooting, editor leases and unknown/unrelated app states still block automatic reload.
