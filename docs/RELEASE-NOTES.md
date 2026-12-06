@@ -1,5 +1,12 @@
 # Release notes
 
+## Visual crosshair calibration and visible brand assets — 2026-12-06
+
+- Adds the approved calibration mode to local stable package `viewmodel-runtime-v1-stable-02`: actual fitted game-center guides, draggable crosshair handle, editable offsets, recenter, cancel and done. The large settings panel is temporarily hidden. Done retains the draft; the parent Save persists. Cancellation restores entry draft offsets, and teardown releases the temporary input surface.
+- Keeps existing crosshair geometry, color, opacity, shortcut, viewmodel preferences, mature keymap and native renderer/controller/player bytes. All 445 isolated UI/input/raster/launcher checks pass, including 19 new calibration checks. Normal launcher validation and cold startup passed; actual in-game calibration and physical mixed-DPI acceptance are pending.
+- Replaces 26 standalone vendor brand images/ICO files across client assets, three legacy theme folders and native helper directories with exports of the existing approved Cries C mark/wordmark. Keeps original PNG dimensions and transparent margins; ICO includes 16–256 px frames. Public desktop and Start Menu vendor entries now use the canonical Cries launcher. Apps & Features uses the Cries name/icon; APK/XAPK file classes already reference the replaced ProductLogo.ico.
+- Uses guarded per-file hashes, snapshots and rollback for asset/shortcut/registry installation. Does not patch executable resources, engine binaries, game assets or licensing records. Existing native/React loading and instance-management branding remains in place; dormant embedded vendor resources are not an assertion of full binary rebranding. Newly compiled verification EXEs are removed after use.
+
 ## Integrated local stable runtime and test-binary cleanup — 2026-12-06
 
 - Consolidates the accepted RC29 component bytes into `viewmodel-runtime-v1-stable-01`, retaining ElectricLogo V6 / React instance manager V5 and native UI baseline `0.4.3-host-subsystems-v1-01`. The normal `Cries.exe` entry starts the existing N64 (32 bit apps) instance with persistent viewmodel, hand and crosshair features; no development executable or PowerShell preview is required.
