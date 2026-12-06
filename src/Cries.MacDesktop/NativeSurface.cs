@@ -3,12 +3,15 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Input;
 
 namespace Cries.Desktop {
  internal static class NativeSurface {
   [StructLayout(LayoutKind.Sequential)] internal struct ScreenPoint {public int X,Y;}
   [DllImport("user32.dll")] static extern bool GetCursorPos(out ScreenPoint point);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr window);
+  [DllImport("user32.dll")] static extern IntPtr GetFocus();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
   [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
   static readonly uint currentProcessId=GetCurrentProcessId();
@@ -17,6 +20,10 @@ namespace Cries.Desktop {
   [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetWindowLong32(IntPtr window,int index);
   [DllImport("user32.dll",EntryPoint="SetWindowLongW")] static extern int SetWindowLong32(IntPtr window,int index,int value);
   internal static bool IsForeground(){uint process;GetWindowThreadProcessId(GetForegroundWindow(),out process);return process==currentProcessId;}
+  // HwndHost can retain native keyboard focus while WPF reports a logically
+  // focused popup button. Transfer only our foreground UI thread's HWND; do
+  // not activate another app, inject a key or reload the game's mapper.
+  internal static bool FocusControl(UIElement element){if(element==null||!element.IsVisible||!IsForeground()||!element.Dispatcher.CheckAccess())return false;var source=PresentationSource.FromVisual(element) as HwndSource;if(source==null||source.Handle==IntPtr.Zero)return false;uint owner;GetWindowThreadProcessId(source.Handle,out owner);if(owner!=currentProcessId)return false;SetFocus(source.Handle);Keyboard.Focus(element);return GetFocus()==source.Handle&&element.IsKeyboardFocused;}
   internal static bool TryPointer(Window window,out Point point){ScreenPoint screen;point=new Point();if(!GetCursorPos(out screen)||PresentationSource.FromVisual(window)==null)return false;point=window.PointFromScreen(new Point(screen.X,screen.Y));return true;}
   internal static bool PointerOver(FrameworkElement element){if(element==null||!element.IsVisible||PresentationSource.FromVisual(element)==null)return false;ScreenPoint screen;if(!GetCursorPos(out screen))return false;var point=element.PointFromScreen(new Point(screen.X,screen.Y));return point.X>=0&&point.Y>=0&&point.X<=element.ActualWidth&&point.Y<=element.ActualHeight;}
   internal const long PassiveStyles=0x20L|0x08000000L|0x80L;

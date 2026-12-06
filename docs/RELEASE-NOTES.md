@@ -1,5 +1,11 @@
 # Release notes
 
+## Hand shortcut recorder focus hotfix — 2026-12-06
+
+- Fixes the recorder displaying WPF logical focus while the actual Win32 keyboard focus remains in the engine's hosted child window. Recording now explicitly focuses the foreground desktop thread's own HwndSource and verifies native/keyboard focus before listening; failure is visible rather than silently accepting a dead recorder. No background activation, key injection or mapper reload.
+- Receives routed key events even when an ancestor already marked them handled. Adds regression cases for focus refusal, modifier-only input, reserved F1, handled keys, saved binding reload, Escape and Delete. Input/settings fixtures pass 31 + 60 + 19 + 27 + 24 checks.
+- Deployed as `viewmodel-runtime-v1-rc26-recorder-focus-01` after normal agent shutdown, with backup and normal-launch validation. Native renderer/controller/player, current profile, mature keymap and 23 reviewed materials were preserved. Actual recorder/hand shortcut/F1 follow-up remains to be confirmed by the user.
+
 ## Live viewmodel and hand switching RC26 candidate — 2026-12-06
 
 - Implements the approved V2 fullscreen viewmodel popover: coalesced temporary X/Y/Z/FOV changes over a separate identity-bound shared-memory channel, with save, cancel, Escape, external-close and expiry recovery. Preview edits do not write the saved profile or render a second game view.
