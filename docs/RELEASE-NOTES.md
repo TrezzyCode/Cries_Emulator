@@ -6,7 +6,7 @@
 - Recovery now checks the loaded client package and selected configuration. Healthy mappings remain intact; an active shooting session blocks automatic mapping and focus refreshes.
 - Preserves cold-launch client-action initialization, missing/late-home configuration recovery, explicit saved-keymap reload and editor/background/tab boundaries.
 - 22 owned input lifecycle checks and 60 settings/viewmodel checks pass, alongside the existing source suite. These fixtures model native refresh resetting shooting state; they do not establish prolonged gameplay acceptance.
-- Deployed as a desktop-component-only update with backup, paired runtime metadata and unchanged native/controller hashes. Existing FOV parameters, keymap, catalog and host polling optimization retained. Ordinary startup verified; sustained gameplay confirmation remains separate.
+- Deployed as a desktop-component-only update with backup, paired runtime metadata and unchanged native/controller hashes. Existing FOV parameters, keymap, catalog and host polling optimization retained. Ordinary startup verified; the user reports F1 works and the spontaneous exit has not recurred in this follow-up test. Longer sessions and other triggers remain unverified.
 
 ## Host subsystem polling V1 / runtime RC15 — 2026-12-06
 
