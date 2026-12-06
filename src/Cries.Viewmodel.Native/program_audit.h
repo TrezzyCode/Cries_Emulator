@@ -15,6 +15,11 @@ void CvProgramAuditDraw(const CvProgramDiagnostic *diagnostic);
 #ifdef CV_DRAW_CENSUS
 int CvProgramAuditCensusRequested(void);
 void CvProgramAuditCensusDraw(const CvExecutableIdentity *identity,unsigned role,unsigned mode,int count,int indexed);
+uint64_t CvProgramAuditCensusDeadline(void);
+#ifdef CV_MATERIAL_SAMPLES
+#include "material_samples.h"
+void CvProgramAuditMaterialSample(const CvExecutableIdentity *identity,const CvMaterialSample *sample);
+#endif
 #endif
 int CvProgramAuditTextureRequested(void);
 uint64_t CvProgramAuditTextureDeadline(void);

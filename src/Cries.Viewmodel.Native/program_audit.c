@@ -33,6 +33,13 @@ static unsigned char *begin(unsigned kind,uint32_t id,uint64_t context,uint32_t 
 }
 static void finish(unsigned char *p){if(!p)return;serial++;MemoryBarrier();InterlockedExchange64((volatile LONG64*)p,(LONG64)serial);InterlockedExchange64((volatile LONG64*)(buffer+24),(LONG64)serial);}
 #ifdef CV_DRAW_CENSUS
+uint64_t CvProgramAuditCensusDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+56),0,0):0;}
+#ifdef CV_MATERIAL_SAMPLES
+void CvProgramAuditMaterialSample(const CvExecutableIdentity *e,const CvMaterialSample *sample){
+ if(!sample)return;unsigned char *p=begin(12,sample->texture,e?e->identity.context_generation:0,sample->type,1,sizeof(*sample));if(!p)return;
+ if(e){memcpy(p+40,e->vertex,32);memcpy(p+72,e->fragment,32);}memcpy(p+128,sample,sizeof(*sample));finish(p);
+}
+#endif
 int CvProgramAuditCensusRequested(void){return buffer&&(census.status==CV_CENSUS_ACTIVE||InterlockedCompareExchange64((volatile LONG64*)(buffer+56),0,0)!=0);}
 static void census_emit(void){
  unsigned char *p=begin(11,census.entries,0,census.status,1,80+(size_t)census.entries*sizeof(CvCensusEntry));if(!p)return;

@@ -152,6 +152,9 @@ static void reset_release(ResetDraw *d){
 static int reset_drawable_contains(const ResetDraw *d){
  return drawable_contains(d->context->gl.draw_dc(),d->packet.state+CR_VX);
 }
+#ifdef CV_MATERIAL_SAMPLES
+#include "producer-material-samples.c.inc"
+#endif
 static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices){
  memset(d,0,sizeof(*d));
  AcquireSRWLockExclusive(&gate);
@@ -179,7 +182,11 @@ static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type
   if(CvObserveSceneReference(observer,thread_id()))InterlockedIncrement64(&reset_scene_references);
 #endif
  }
- ReleaseSRWLockExclusive(&gate);if(!d->source){
+ ReleaseSRWLockExclusive(&gate);
+#ifdef CV_MATERIAL_SAMPLES
+ material_sample_draw(d,known,mode,count,type);
+#endif
+ if(!d->source){
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
   if(d->application_ready)application_prepare(d);
 #endif

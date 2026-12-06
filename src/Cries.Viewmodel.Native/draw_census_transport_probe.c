@@ -27,6 +27,12 @@ int main(int argc,char **argv){
  CHECK(*(uint32_t*)(row+132)==3&&*(uint64_t*)(row+176)==1001&&*(uint64_t*)(row+184)==1);
  FILE *file=fopen(argv[1],"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,224,file)==224);fclose(file);
  CHECK(*(uint64_t*)(bytes+40)==0&&*(uint64_t*)(bytes+48)==0);
+#ifdef CV_MATERIAL_SAMPLES
+ CvMaterialSample material={1,0,0,5,21,3,4,1,deadline,1,3,4,100,1,1,0};
+ CvProgramAuditMaterialSample(&e,&material);serial=*(uint64_t*)(bytes+24);row=bytes+64+(size_t)((serial-1)%256)*65664;
+ CHECK(*(uint32_t*)(row+16)==12&&*(uint32_t*)(row+36)==96&&!memcmp(row+128,&material,96));
+ char material_path[32768];CHECK(snprintf(material_path,sizeof(material_path),"%s.material",argv[1])>0);file=fopen(material_path,"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,96,file)==96);fclose(file);
+#endif
  double disabled[7],active[7];for(unsigned i=0;i<7;i++)disabled[i]=bench(1000000,&e);
  deadline=GetTickCount64()+12500;InterlockedExchange64((volatile LONG64*)(bytes+56),(LONG64)deadline);
  for(unsigned i=0;i<7;i++)active[i]=bench(1000000,&e);

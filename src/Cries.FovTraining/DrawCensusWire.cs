@@ -1,5 +1,18 @@
 using System;using System.Collections.Generic;using System.IO;
 namespace Cries.FovTraining {
+ internal static class MaterialSampleWire {
+  internal static object Parse(byte[] bytes){
+   if(bytes==null||bytes.Length!=96)throw new InvalidDataException("Material sample size");
+   using(var r=new BinaryReader(new MemoryStream(bytes,false))){
+    uint schema=r.ReadUInt32(),type=r.ReadUInt32(),reason=r.ReadUInt32(),program=r.ReadUInt32(),texture=r.ReadUInt32(),unit=r.ReadUInt32(),mode=r.ReadUInt32(),indexed=r.ReadUInt32();
+    ulong deadline=r.ReadUInt64(),group=r.ReadUInt64(),generation=r.ReadUInt64(),link=r.ReadUInt64(),eligible=r.ReadUInt64(),probes=r.ReadUInt64(),hits=r.ReadUInt64(),limited=r.ReadUInt64();
+    if(schema!=1||type>1||deadline==0||indexed>1||probes>512||probes>hits||hits>eligible||limited!=hits-probes)throw new InvalidDataException("Material sample counters");
+    if(type==0){if(reason>7||program==0||group==0||generation==0||link==0||probes==0||reason==0&&(texture==0||unit>=4096)||reason!=0&&(texture!=0||unit!=uint.MaxValue))throw new InvalidDataException("Material sample identity");}
+    else if(reason<1||reason>4||program!=0||group!=0||generation!=0||link!=0||texture!=0||unit!=uint.MaxValue||mode!=0||indexed!=0)throw new InvalidDataException("Material summary identity");
+    return new{schema=schema,type=type,reason=reason,program=program,texture=texture,unit=unit,mode=mode,indexed=indexed!=0,deadline=deadline,shareGroup=group,programGeneration=generation,linkGeneration=link,eligible=eligible,probes=probes,randomHits=hits,rateLimited=limited,resourceGenerationKnown=false,filterPermitted=false,scope="Rate-limited diagnostic binding observations; texture names can be reused or aliased; no pixels, GPU timing, full frequency or filtering permission"};
+   }
+  }
+ }
  internal static class DrawCensusWire {
   static string Hex(byte[] b){return BitConverter.ToString(b).Replace("-","").ToLowerInvariant();}
   internal static object Parse(byte[] bytes){
