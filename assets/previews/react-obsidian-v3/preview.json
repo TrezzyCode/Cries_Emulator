@@ -1,0 +1,14 @@
+{
+  "version": "react-obsidian-v3",
+  "date": "2026-12-06",
+  "status": "pending-user-review",
+  "kind": "generated-visual-mockup-not-runtime-asset",
+  "layout": "startup, instance manager, create instance, startup failure",
+  "technicalRoute": "React/Vite static assets in native WebView2; native game viewport",
+  "layoutAccepted": true,
+  "v2EffectsAccepted": false,
+  "v3EffectsAccepted": false,
+  "brand": "Retain existing C wordmark; generated lettering illustrates sheen only",
+  "preserve": ["current keymap", "resolution", "game data", "viewmodel settings", "default instance"],
+  "motion": {"wordmarkLoopMs": 5000, "hoverMs": 160, "panelEntranceMs": 180, "pauseWhenHidden": true, "reducedMotion": true}
+}

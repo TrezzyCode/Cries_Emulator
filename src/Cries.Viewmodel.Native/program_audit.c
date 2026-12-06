@@ -9,6 +9,13 @@ enum {CAPACITY=256,PAYLOAD=65536,STRIDE=128+PAYLOAD};
 static HANDLE mapping;static unsigned char *buffer;static uint64_t serial;
 static HANDLE catalog_mapping;static const unsigned char *catalog_buffer;static LONG catalog_revision;static uint64_t last_catalog_check;
 static struct {uint64_t context,generation,link;unsigned seen;} observed[512];
+#ifdef CV_OWNED_AUDIT_BENCH
+static uint64_t audit_relation_calls;
+uint64_t CvAuditOwnedRelationCalls(void){return audit_relation_calls;}
+static unsigned audit_relation(const float *a,const float *b,CvCameraRelation *r){audit_relation_calls++;return CriesViewmodelForegroundRelation(a,b,r);}
+#else
+#define audit_relation CriesViewmodelForegroundRelation
+#endif
 void CvProgramAuditInitialize(const wchar_t *channel,uint32_t owner){
  wchar_t name[160];if(!channel||swprintf(name,160,L"%ls-programs",channel)<=0)return;
  wchar_t policy[160];if(swprintf(policy,160,L"%ls-catalog",channel)>0){catalog_mapping=OpenFileMappingW(FILE_MAP_READ,FALSE,policy);if(catalog_mapping){catalog_buffer=MapViewOfFile(catalog_mapping,FILE_MAP_READ,0,0,8192);if(catalog_buffer){const uint32_t *h=(const uint32_t*)catalog_buffer;if(h[0]!=0x43565043u||h[1]!=2||h[2]!=owner){UnmapViewOfFile((void*)catalog_buffer);catalog_buffer=NULL;}}}}
@@ -44,10 +51,20 @@ void CvProgramAuditResetPacket(const CvResetPacket *packet,int hit,int can_learn
  unsigned char *p=begin(7,(uint32_t)packet->state[CR_PROGRAM],packet->id[CR_CONTEXT_GENERATION],(uint32_t)hit,(uint32_t)can_learn,sizeof(*packet));if(!p)return;memcpy(p+128,packet,sizeof(*packet));finish(p);
 }
 void CvProgramAuditDraw(const CvProgramDiagnostic *d){
- if(!buffer||!d)return;unsigned category=1;CvCameraRelation relation={NAN,NAN,NAN,NAN};unsigned reason=99;
- if((d->flags&(4|64))==(4|64))reason=CriesViewmodelForegroundRelation(d->facts.scene_vp,d->facts.candidate_vp,&relation);
- if(d->flags&8)category|=2;if(!reason&&(d->flags&(4|8|16|32|64))==(4|8|16|32|64))category|=4;if(d->depth_write==0)category|=8;if(d->depth_function!=0x201&&d->depth_function!=0x203)category|=16;
+ if(!buffer||!d)return;unsigned category=1;
+ if(d->flags&8)category|=2;if(d->depth_write==0)category|=8;if(d->depth_function!=0x201&&d->depth_function!=0x203)category|=16;
  unsigned *seen=NULL;for(unsigned i=0;i<512;i++){if(observed[i].context==d->executable.identity.context_generation&&observed[i].generation==d->executable.identity.program_generation){if(observed[i].link!=d->executable.identity.link_generation){observed[i].link=d->executable.identity.link_generation;observed[i].seen=0;}seen=&observed[i].seen;break;}if(!observed[i].generation){observed[i].context=d->executable.identity.context_generation;observed[i].generation=d->executable.identity.program_generation;observed[i].link=d->executable.identity.link_generation;seen=&observed[i].seen;break;}}
- if(!seen||(*seen&category)==category)return;*seen|=category;
+ if(!seen)return;
+ unsigned normal_flags=4|8|16|32|64;int may_qualify=(d->flags&normal_flags)==normal_flags;
+ /* Diagnostic sampling is once per observed category, not once per draw.
+    If no new raw category is possible, only an unseen normal-camera category
+    can add a record. Identical scene/candidate matrices cannot have either
+    required distinct foreground focal ratio (even if both are invalid).
+    This skips ONLY redundant diagnostic math, never draw or camera validation. */
+ if((*seen&category)==category&&((*seen&4)||!may_qualify||!memcmp(d->facts.scene_vp,d->facts.candidate_vp,64)))return;
+ CvCameraRelation relation={NAN,NAN,NAN,NAN};unsigned reason=99;
+ if((d->flags&(4|64))==(4|64))reason=audit_relation(d->facts.scene_vp,d->facts.candidate_vp,&relation);
+ if(!reason&&may_qualify)category|=4;
+ if((*seen&category)==category)return;*seen|=category;
  unsigned char *p=begin(4,d->executable.identity.program,d->executable.identity.context_generation,d->flags,reason,184);if(!p)return;memcpy(p+40,d->executable.vertex,32);memcpy(p+72,d->executable.fragment,32);memcpy(p+104,&relation.ratio_x,8);memcpy(p+112,&relation.ratio_y,8);memcpy(p+128,&d->facts.current_framebuffer,4);memcpy(p+132,d->facts.current_viewport,16);memcpy(p+148,&d->raw_known,4);memcpy(p+152,&d->depth_test,4);memcpy(p+156,&d->depth_function,4);memcpy(p+160,&d->depth_write,4);memcpy(p+164,d->color,16);memcpy(p+180,&d->scissor,4);memcpy(p+184,d->facts.scene_vp,64);memcpy(p+248,d->facts.candidate_vp,64);finish(p);
 }

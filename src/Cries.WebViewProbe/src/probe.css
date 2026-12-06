@@ -1,0 +1,1 @@
+:root{color-scheme:dark;--bg:#101216;--text:#e8ecf0;font-family:'Segoe UI',sans-serif}body{margin:0;background:var(--bg);color:var(--text)}main{display:grid;gap:16px;padding:24px}output{font-size:24px}

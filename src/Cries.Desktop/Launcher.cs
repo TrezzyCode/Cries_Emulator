@@ -39,15 +39,18 @@ class Launcher {
    if(files.Cast<Dictionary<string,object>>().Select(f=>Convert.ToString(f["relativePath"])).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=allow.Length)throw new Exception("Duplicate payload paths.");
    var release=Release(build);
    foreach(Dictionary<string,object> file in files){string relative=Convert.ToString(file["relativePath"]);string expected=release!=null&&relative=="Cries.Desktop.dll"?Convert.ToString(release["desktopSha256"]):Convert.ToString(file["sha256"]);if(!allow.Contains(relative)||Hash(Path.Combine(client,relative))!=expected)throw new Exception("Installed build fingerprint mismatch.");}
+   if(args.Contains("--instances")){string manager=Path.Combine(project,"Cries.Instances.exe");if(!File.Exists(manager))throw new Exception("Cries instance manager is not installed.");Process.Start(new ProcessStartInfo(manager){UseShellExecute=true,WorkingDirectory=project});return 0;}
    var candidates=new List<string>();using(var guests=root.OpenSubKey("Guests")){foreach(string name in guests.GetSubKeyNames()){
     if(!Regex.IsMatch(name,@"^Android(?:_[0-9]+)?$"))continue;using(var guest=guests.OpenSubKey(name)){string boot=Convert.ToString(guest.GetValue("BootParameters"));if(Regex.IsMatch(boot,@"(?:^|\s)abivalue=7(?=\s|$)")&&File.Exists(Path.Combine(user,"Engine",name,name+".bstk")))candidates.Add(name);}
    }}
-   if(candidates.Count>1){var withGame=candidates.Where(n=>{string p=Path.Combine(user,@"Engine\UserData\Gadget","apps_"+n+".json");return File.Exists(p)&&File.ReadAllText(p).Contains("com.axlebolt.standoff2");}).ToList();if(withGame.Count==1)candidates=withGame;}
+   int requested=Array.IndexOf(args,"--instance");if(requested>=0){if(requested+1>=args.Length||!Regex.IsMatch(args[requested+1],@"^Android(?:_[0-9]+)?$")||!candidates.Contains(args[requested+1]))throw new Exception("Requested compatible instance is unavailable.");candidates=new List<string>{args[requested+1]};}
+   else if(candidates.Contains("Android_1")){candidates=new List<string>{"Android_1"};}
+   else if(candidates.Count>1){var withGame=candidates.Where(n=>{string p=Path.Combine(user,@"Engine\UserData\Gadget","apps_"+n+".json");return File.Exists(p)&&File.ReadAllText(p).Contains("com.axlebolt.standoff2");}).ToList();if(withGame.Count==1)candidates=withGame;}
    if(candidates.Count!=1)throw new Exception("Exactly one existing N64 (32 bit apps) instance must be available. No instance was created or changed.");
    var plan=new{build=build,instance=candidates[0],mode="Android N-64 (32 bit apps)",client=Path.Combine(client,"Bluestacks.exe"),createsInstance=false,viewmodelRuntime=release!=null?"persistent":"none"};
    if(args.Contains("--check")){int index=Array.IndexOf(args,"--check");string output=index+1<args.Length?Path.GetFullPath(args[index+1]):Path.Combine(project,@"build\launcher-plan.json");File.WriteAllText(output,new JavaScriptSerializer().Serialize(plan));return 0;}
    if(release!=null){
-    if(candidates[0]!="Android_1")throw new Exception("Viewmodel runtime targets the verified Android_1 instance.");
+    if(candidates[0]!="Android_1"){Process.Start(new ProcessStartInfo(plan.client,"-vmname "+plan.instance){UseShellExecute=true,WorkingDirectory=client});return 0;}
     if(Process.GetProcessesByName("Cries.Viewmodel.Runtime").Length>0){Process.Start(new ProcessStartInfo(plan.client,"-vmname "+plan.instance){UseShellExecute=true,WorkingDirectory=client});return 0;}
     string package=(string)release["package"];Process.Start(new ProcessStartInfo(Path.Combine(package,"Cries.Viewmodel.Runtime.exe"),"\""+project+"\" \""+package+"\""){UseShellExecute=false,WorkingDirectory=package,CreateNoWindow=true});return 0;
    }

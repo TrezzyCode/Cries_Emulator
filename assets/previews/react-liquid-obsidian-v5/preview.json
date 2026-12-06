@@ -1,0 +1,10 @@
+{
+ "version":"react-liquid-obsidian-v5",
+ "date":"2026-12-06",
+ "approved":true,
+ "userInstruction":"通过，按 V5 实现；通过，一并实现",
+ "boards":["01-startup-instances.png","02-operation-states.png"],
+ "surfaces":["native lightweight startup","React instance manager","instance creation","startup failure","inline rename","clone","protected delete confirmation","empty search and connection error"],
+ "reference":"user-provided cries-liquid-glass material and interaction recipe",
+ "preserve":["existing C wordmark","game data","current keymap","resolution","current viewmodel settings","existing instances"]
+}

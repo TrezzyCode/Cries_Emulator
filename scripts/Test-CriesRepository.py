@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse, json, re, subprocess
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {'.gitignore', '.gitattributes', 'README.md', 'PRODUCT.md', 'project.json', 'tools.lock.json'}
-DOCS = {'docs/DEVELOPMENT.md', 'docs/PUBLISHING.md', 'docs/RELEASE-NOTES.md'}
+DOCS = {'docs/DEVELOPMENT.md', 'docs/PUBLISHING.md', 'docs/RELEASE-NOTES.md', 'docs/REACT-UI.md', 'docs/RENDER-PERFORMANCE.md'}
 RULES = {
  'private key': rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
  'GitHub credential': rb'(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{35,})',
@@ -13,7 +13,7 @@ RULES = {
 }
 def allowed(name):
  p=Path(name)
- if any(x.lower() in {'runtime','base','backups','inspect','.tools','__pycache__','node_modules','bin','obj'} for x in p.parts): return False
+ if any(x.lower() in {'runtime','base','backups','inspect','.tools','.npm-cache','__pycache__','node_modules','dist','bin','obj'} or x.lower().startswith('profile-') for x in p.parts): return False
  if p.suffix.lower() in {'.exe','.dll','.pdb','.etl','.dmp','.pyc','.zip','.vdi','.vhd','.vhdx','.qcow2','.apk','.obb','.reg','.log','.pem','.key','.lock'}: return False
  if p.name.lower().startswith('.env'): return False
  return name in ROOT_FILES or name in DOCS or name.startswith(('src/','scripts/','assets/','catalog/','.github/','profiles/so2/','profiles/performance/','profiles/android/')) or name=='profiles/viewmodel/reviewed-source-variants.json'

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$OutputDirectory,[string]$CacheDirectory,[string]$InstallBuild='viewmodel-runtime-v1-rc11',[string]$ReviewedSourceCatalog)
+param([Parameter(Mandatory)][string]$OutputDirectory,[string]$CacheDirectory,[string]$InstallBuild='viewmodel-runtime-v1-rc11',[string]$ReviewedSourceCatalog,[ValidatePattern('^[A-Za-z0-9._-]+$')][string]$Baseline='0.3.0-macos-v3-30')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot 'Build-CriesGlProxy.ps1') -ProjectRoot $root -SerialPreview -ResetDiagnostic -ViewmodelApplication -ReleaseViewmodel -OutputDirectory $OutputDirectory -CacheDirectory $CacheDirectory
@@ -21,7 +21,7 @@ $m|Add-Member -NotePropertyName releaseViewmodel -NotePropertyValue $true
 $m|Add-Member -NotePropertyName installBuild -NotePropertyValue $InstallBuild
 $m|Add-Member -NotePropertyName desktopSha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'Cries.Desktop.dll')).Hash
 $m|Add-Member -NotePropertyName launcherSha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'Cries.exe')).Hash
-$m|Add-Member -NotePropertyName baseline -NotePropertyValue '0.3.0-macos-v3-30'
+$m|Add-Member -NotePropertyName baseline -NotePropertyValue $Baseline
 $m|Add-Member -NotePropertyName sourceCatalogCount -NotePropertyValue 2
 if($ReviewedSourceCatalog){$policy=Get-Content -LiteralPath $ReviewedSourceCatalog -Raw|ConvertFrom-Json;if($policy.Schema-ne1-or$policy.Instance-ne'Android_1'-or$policy.Package-ne'com.axlebolt.standoff2'-or@($policy.Entries).Count-gt62){throw 'Invalid reviewed source policy'};Copy-Item -LiteralPath $ReviewedSourceCatalog -Destination (Join-Path $out 'reviewed-source-variants.json');$m|Add-Member -NotePropertyName sourcePolicySha256 -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $out 'reviewed-source-variants.json')).Hash}
 $m|Add-Member -NotePropertyName coverage -NotePropertyValue 'Reviewed shared gun/arms sources and compatible first-person render pipeline; all-weapon/map acceptance pending'

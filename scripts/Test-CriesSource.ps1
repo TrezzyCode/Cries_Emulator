@@ -11,11 +11,13 @@ $out=Join-Path $root 'build\source-check';New-Item -ItemType Directory -Path $ou
 $env:ZIG_GLOBAL_CACHE_DIR=Join-Path $out 'zig-cache';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $out 'zig-local'
 $native=Join-Path $root 'src\Cries.Viewmodel.Native'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
-foreach($name in @('observer','catalog','session_snapshot')){
+foreach($name in @('observer','catalog','session_snapshot','program_audit')){
  $files=@((Join-Path $native ($name+'_tests.c')));if($name-ne'session_snapshot'){$files+=$common};if($name-eq'catalog'){$files+=Join-Path $native 'training_policy.c'}
+ $defines=@();if($name-eq'program_audit'){$files+=Join-Path $native 'training_policy.c';$files+=Join-Path $native 'program_audit.c';$defines+='-DCV_OWNED_AUDIT_BENCH'}
  $exe=Join-Path $out ($name+'.exe')
- & $ZigPath cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_TRAINING_PREVIEW -DCV_RELEASE_VIEWMODEL @files -lbcrypt -o $exe
+ & $ZigPath cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_TRAINING_PREVIEW -DCV_RELEASE_VIEWMODEL @defines @files -lbcrypt -o $exe
  if($LASTEXITCODE-ne0){throw ('Compile failed: '+$name)}
  & $exe;if($LASTEXITCODE-ne0){throw ('Test failed: '+$name)}
 }
 & (Join-Path $PSScriptRoot 'Install-CriesCatalogEvidence.ps1') -PreflightOnly
+& (Join-Path $PSScriptRoot 'Test-CriesInstanceBackend.ps1') -OutputDirectory (Join-Path $out 'instance-guards')

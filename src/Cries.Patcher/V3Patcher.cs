@@ -46,6 +46,7 @@ class V3Patcher {
     Hook(m,Method(m,"BlueStacks.BlueStacksUI.HomeApp",".ctor"),"AttachHome");
     var title=Method(m,"BlueStacks.BlueStacksUI.MainWindow","SetWindowTitle");var il=title.Body.Instructions;if(il.Count<5||il[0].OpCode!=OpCodes.Ldarg_0)throw new Exception("Unexpected title method");il[1].OpCode=OpCodes.Ldstr;il[1].Operand="Cries";for(int i=2;i<=3;i++){il[i].OpCode=OpCodes.Nop;il[i].Operand=null;}
     var boot=Method(m,"BlueStacks.BlueStacksUI.WelcomeTab","Init");var image=boot.Body.Instructions.Single(i=>i.OpCode==OpCodes.Ldstr&&(string)i.Operand=="Promo\\boot_promo_0.png");image.Operand="Cries\\icon.png";
+    Hook(m,boot,"AttachLoading");
     // Keep native viewport accounting for a collapsed sidebar, but remove the
     // legacy +/-60 window resizing. Cries has no visible vertical sidebar.
     var sidebar=Method(m,"BlueStacks.BlueStacksUI.Sidebar","SidebarVisiblityChanged");sidebar.Body.SimplifyBranches();
