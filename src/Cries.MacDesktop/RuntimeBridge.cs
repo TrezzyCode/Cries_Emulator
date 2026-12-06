@@ -29,16 +29,30 @@ namespace Cries.Desktop {
   public string KeymapPath(string package){if(string.IsNullOrWhiteSpace(package)||package.Any(c=>!char.IsLetterOrDigit(c)&&c!='.'&&c!='_'))throw new ArgumentException("应用包名无效");return keymapOverride==null?Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..","Engine","UserData","InputMapper","UserFiles",package+".cfg")):Path.Combine(keymapOverride,package+".cfg");}
   public void Select(object tab){if(tab==null)return;R.Call(tab,"Select",true,false);if(tab!=HomeTab)Window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(Window.IsActive&&SelectedTab==tab)try{RestoreGameInput();}catch(Exception e){Entry.Log("tab-input-focus",e);}}));}
   internal bool HasGameInputTarget {get{return SelectedTab!=null&&SelectedTab!=HomeTab&&!string.IsNullOrWhiteSpace(SelectedPackage)&&SelectedPackage!="com.bluestacks.appmart";}}
+  internal bool ShootingModeActive {get{return Convert.ToBoolean(R.Get(R.Get(Window,"mFrontendHandler"),"IsShootingModeActivated")??false);}}
+  bool ClientKeymapReady(string package){
+   var manager=Client.GetType("BlueStacks.BlueStacksUI.KMManager",true);
+   var loaded=manager.GetField("sPackageName",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic);
+   return loaded!=null&&Convert.ToString(loaded.GetValue(null))==package&&R.Get(Window,"SelectedConfig")!=null;
+  }
   internal bool RestoreGameInput(){
    bool target=HasGameInputTarget,lease=Convert.ToBoolean(R.Get(Window,"mIsFocusComeFromImap")??false);var focused=System.Windows.Input.Keyboard.FocusedElement;var element=focused as UIElement;
    Entry.Trace("restore-request","target="+target+" active="+Window.IsActive+" lease="+lease+" focusType="+(focused==null?"null":focused.GetType().Name)+" visible="+(element==null?"n/a":element.IsVisible.ToString()));
    if(!target||lease)return false;
    var frontend=R.Get(Window,"mFrontendHandler");if(frontend==null)return false;
+   // RefreshKeyMap resets the native shooting/cursor state. Even refocusing
+   // sends refreshWindow: leave an already active shooting session alone.
+   if(ShootingModeActive){CancelGameKeymapRecovery();Entry.Trace("restore-preserved","package="+SelectedPackage+" shooting=true");return true;}
    SynchronizeGameKeymap(DateTime.UtcNow);
    System.Windows.Input.Keyboard.ClearFocus();R.Call(frontend,"FocusFrontend");Entry.Trace("restore-dispatched","package="+SelectedPackage);ScheduleGameKeymapRecovery();return true;
   }
   internal bool SynchronizeGameKeymap(DateTime now){
    if(!HasGameInputTarget||Convert.ToBoolean(R.Get(Window,"mIsFocusComeFromImap")??false))return false;
+   if(ShootingModeActive){CancelGameKeymapRecovery();return false;}
+   // A recovery callback is an observation, not an instruction to reload.
+   // Only a missing/replaced client configuration warrants another native
+   // refresh after this bridge has initialized the selected package once.
+   if(lastMapperPackage==SelectedPackage&&ClientKeymapReady(SelectedPackage))return false;
    string package=SelectedPackage;if(package==lastMapperPackage&&now>=lastMapperRefresh&&(now-lastMapperRefresh).TotalMilliseconds<500)return false;
    var frontend=R.Get(Window,"mFrontendHandler");if(frontend==null)return false;
    // Both client shortcut actions (including F1) and native touch mappings are
@@ -48,9 +62,10 @@ namespace Cries.Desktop {
    R.Call(frontend,"RefreshKeyMap",package);lastMapperPackage=package;lastMapperRefresh=now;Entry.Trace("mapper-refresh","package="+package+" clientActions=loaded");return true;
   }
   internal void ScheduleGameKeymapRecovery(){
-   CancelGameKeymapRecovery();if(!InputActive||!HasGameInputTarget)return;var tab=SelectedTab;string package=SelectedPackage;
+   CancelGameKeymapRecovery();if(!InputActive||!HasGameInputTarget||ShootingModeActive)return;var tab=SelectedTab;string package=SelectedPackage;
    // The native home app can report appDisplayed just after game selection.
-   // Bounded retries reconcile cold boot notifications; no resident polling,
+   // Bounded observations reconcile cold boot notifications; no healthy reload,
+   // no changes during shooting, no resident polling,
    // synthetic F1, keymap-file changes or focus stealing from a later panel.
    mapperRecoveryAttempt=0;mapperRecovery=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(650)};
    mapperRecovery.Tick+=(s,e)=>{
@@ -58,12 +73,12 @@ namespace Cries.Desktop {
     int[] gaps={850,1500,3000,6000,12000};if(++mapperRecoveryAttempt>gaps.Length)CancelGameKeymapRecovery();else mapperRecovery.Interval=TimeSpan.FromMilliseconds(gaps[mapperRecoveryAttempt-1]);
    };mapperRecovery.Start();
   }
-  internal bool RecoverGameKeymap(object tab,string package,DateTime now){if(!InputActive||SelectedTab!=tab||SelectedPackage!=package||!HasGameInputTarget||Convert.ToBoolean(R.Get(Window,"mIsFocusComeFromImap")??false))return false;SynchronizeGameKeymap(now);return true;}
+  internal bool RecoverGameKeymap(object tab,string package,DateTime now){if(!InputActive||SelectedTab!=tab||SelectedPackage!=package||!HasGameInputTarget||Convert.ToBoolean(R.Get(Window,"mIsFocusComeFromImap")??false)||ShootingModeActive)return false;SynchronizeGameKeymap(now);return true;}
   internal void CancelGameKeymapRecovery(){if(mapperRecovery!=null){mapperRecovery.Stop();mapperRecovery=null;}}
   public void OpenApp(string package){var manager=R.Get(R.Get(Window,"mWelcomeTab"),"mHomeAppManager");R.Call(manager,"OpenApp",package,true);}
   public void Tool(string action){R.Call(Sidebar,action,null,EventArgs.Empty);}
   public object InvokeStatic(string type,string method,params object[] args){var t=Client.GetType(type,true);var matches=t.GetMethods(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic).Where(m=>m.Name==method&&m.GetParameters().Length==args.Length);foreach(var m in matches){var p=m.GetParameters();if(p.Select((a,i)=>args[i]==null||a.ParameterType.IsInstanceOfType(args[i])).All(x=>x))return m.Invoke(null,args);}throw new MissingMethodException(type,method);}
-  public void ReloadKeymap(string package){InvokeStatic("BlueStacks.BlueStacksUI.KMManager","LoadIMActions",Window,package);R.Call(R.Get(Window,"mFrontendHandler"),"RefreshKeyMap",package);}
+  public void ReloadKeymap(string package){CancelGameKeymapRecovery();InvokeStatic("BlueStacks.BlueStacksUI.KMManager","LoadIMActions",Window,package);R.Call(R.Get(Window,"mFrontendHandler"),"RefreshKeyMap",package);lastMapperPackage=package;lastMapperRefresh=DateTime.UtcNow;}
   public object Registry {get{return Common.GetType("BlueStacks.Common.RegistryManager",true).GetProperty("Instance",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic).GetValue(null,null);}}
   public string MediaFolder {get{return Convert.ToString(R.Get(Registry,"ScreenShotsPath"));}}
   public string SharedFolder {get{var instance=R.Get(Window,"EngineInstanceRegistry");for(int i=0;i<6;i++){string name=Convert.ToString(R.Get(instance,"SharedFolder"+i+"Name")),path=Convert.ToString(R.Get(instance,"SharedFolder"+i+"Path"));if((name.IndexOf("BstShared",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("SharedFolder",StringComparison.OrdinalIgnoreCase)>=0)&&!string.IsNullOrWhiteSpace(path))return path;}return null;}}
