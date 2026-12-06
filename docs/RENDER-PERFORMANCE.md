@@ -1,5 +1,66 @@
 # Render observer diagnostic overhead
 
+## Installed MuMu Android12 versus current Cries: first live pilot — 2026-12-07
+
+This supersedes the earlier “MuMu not installed” observation below. The user installed MuMuPlayer **6.8.20.0**; its official manager reports a running **Android 12.0** instance. The active shell/renderer libraries originate under `nx_device/12.0`, even though the installation also contains Android15 components. Only Android12 was tested. The user reports that SO2 rejects their Android15 attempt; that observation is not generalized to every installation/version.
+
+### Actual configuration and collection
+
+| Field | Official installed MuMu Android12 | Current Cries / BS4 |
+|---|---|---|
+| Client / engine | MuMuPlayer 6.8.20.0, Android 12 | BS4 4.220.0.4001, Android 7.1.1; stable-03 |
+| Configured renderer | Vulkan (`renderer_mode=vk`) | Existing OpenGL proxy path |
+| Configured dimensions | 1280 × 1024 | 1280 × 1024 |
+| vCPUs / memory | 7 / 4 GiB | 7 / 4 GiB |
+| Frame-rate ceiling | 480 | 1000 |
+| SO2 version / actual primary ABI | 1.1.0, versionCode 203982, ARM64 | 1.1.0, versionCode 103982, ARM32 |
+| Cries extensions during capture | None installed | Viewmodel enabled, left hand enabled, custom crosshair enabled; trim disabled |
+
+The ABI was read from the installed package's `dumpsys package` metadata, not inferred from the guest OS bitness. Consequently the blanket claim that SO2 can only run as a 32-bit application is contradicted by this actual Android12 ARM64 installation. This is a configured-experience comparison, not an isolated renderer or identical-ABI experiment. In-game graphics/weapon/camera equivalence was requested but not independently verified frame by frame.
+
+Windows refused ordinary-user ETW collection. A separate elevated collector ran the pinned PresentMon 2.6.0; neither emulator was elevated. No keyboard/mouse input tracking, game-file edits, resolution adjustments, feature toggles or MuMu injection were performed. The user confirmed training firing, reload and A/D movement in both runs. MuMu was normally shut down through its manager before launching Cries, so the two VM renderer processes were not active together.
+
+For MuMu, both shell `MuMuNxDevice.exe` and actual renderer `MuMuVMMHeadless.exe` were recorded; analysis selects only the latter. For Cries it selects `HD-Player.exe`, never client/UI streams. Both observed renderer streams are **Other / Composed: Copy with GPU GDI**. A configured Vulkan translation backend does not imply a Vulkan-present stream: internal rendering and final host composition are different stages.
+
+MuMu's 90-second capture had approximately 34 seconds in foreground before the user returned to chat. Cries' 45-second capture had 95.6% foreground coverage. The comparison uses **the first qualifying continuous foreground block**, excludes one second at each block edge and selects a fixed **30-second** window in each. It never selects the fastest segment, combines swapchains or removes a stall. Foreground ownership was sampled every 250 ms, so very short focus changes can escape observation; all interval endpoints must lie within the selected window.
+
+### Results: host presentation, not verified unique game FPS
+
+| Fixed foreground window | MuMu Android12 | Cries / BS4 |
+|---|---:|---:|
+| Mean host presentation rate | 203.60/s | 199.61/s |
+| Host 1% low | 70.96/s | 76.87/s |
+| Host 0.1% low, exploratory | 49.11/s | 32.08/s |
+| P95 interval | 8.48 ms | 7.24 ms |
+| P99 interval | 11.92 ms | 9.06 ms |
+| Maximum interval | 24.99 ms | 43.77 ms |
+| Intervals above 16.667 ms | 5 | 10 |
+| Intervals above 33.333 ms | 0 | 1 |
+
+Low rates are `1000 / mean(slowest ceil(N × fraction) intervals)`, not the reciprocal percentile. P95/P99 use nearest rank. The 0.1% tails contain only **seven MuMu and six Cries intervals**, too few for a robust ranking. The single longer Cries spike and additional >16.667 ms intervals explain why its P99/1% can look better while its extreme tail looks worse; these are different statistics, not an inconsistency. Host presents are not verified independent game frames, and no input-to-photon latency was measured.
+
+In this pilot Cries' host 1% low is 8.33% higher and P99 23.99% lower, while MuMu's mean is slightly higher and its worst observed stutter is shorter. This does **not** establish statistical superiority, engine causality, all-map coverage or a reason to migrate immediately. Differences include actual game ABI, caps, feature load, sequential manual actions and unverified game graphics. Repeated longer matched runs and a minimal-feature baseline are still needed before selecting a new primary engine.
+
+Both CSVs completed normally with stable renderer identities and no reported ETW error/loss; their content hashes and fixed QPC windows are recorded privately. MuMu's first collector failed to retain a .NET process handle, leaving its ExitCode unavailable and conservatively marking wrapper status failed. Its PresentMon start/stop log, final CSV hash, monotonic QPC coverage and foreground samples were independently verified before analysis; the original status was retained. The subsequent collector retained the handle and Cries exited with code zero. No background MuMu portion was used to fill the foreground window.
+
+### Hook and aggressive implementation difficulty: installed-binary evidence
+
+Read-only module observation found MuMu's `libRenderer.dll`, `libGLESv2.dll`, `libEGL.dll` and system Vulkan library in `MuMuVMMHeadless.exe`. Offline PE parsing found **14**, **1,754** and **113** named exports respectively. The three vendor libraries have valid NetEase signatures. GLES exports include draw, shader, program and uniform functions; EGL exposes `eglGetProcAddress` and swap functions. This identifies a plausible **pre-translation GLES/EGL boundary**, so jumping directly into Vulkan command-buffer mutation is not the only possible route. Loaded modules/exports do not prove that all SO2 draw calls traverse these exported entry points; pointer resolution and live call coverage remain unverified. Nothing was injected or replaced in MuMu.
+
+| Work | Existing Cries / BS4 | Installed MuMu Android12 |
+|---|---|---|
+| Non-mutating host frame observation | Established per-PID present capture | Established actual-renderer present capture |
+| First renderer Hook observer | Existing typed routes, catalog, lifetime checks | Medium/high: candidate GLES/EGL surface exists; confirm dispatch and context coverage first |
+| FOV / hand / decals | Medium incremental work on established implementation | High: new shader/matrix conventions, app ABI variants and lifecycle; existing proxy is not drop-in |
+| Selective decorative draw suppression | High; exact-resource experimental path exists, no proven speed gain | High: rebuild resource/share-group/alias/upload/framebuffer tracking and prove cosmetic purpose |
+| State/query/diagnostic overhead reduction | Medium/high, owning source and tests available | High in vendor internals; feasible outer state tracking still requires complete write coverage |
+| CPU/translator/VM scheduler changes | Very high in native engine; limited managed player changes are tractable | Very high: renderer/VM internals are native proprietary binaries; exposed settings are easier than rewriting internals |
+| Lifecycle/settings adapter | Existing reflection/registry bridge | Official manager offers versioned instance/settings/app/ADB queries; promising automation boundary |
+
+These are engineering estimates based on the inspected build, not measured implementation durations. A symbol count is not a compatibility contract. Export wrappers can miss function pointers returned by `eglGetProcAddress`, aliases, cross-context work and decoder-internal calls; guessing a uniform name or skipping unknown draws is not a complete adapter. Vulkan-level changes additionally require pipeline layouts, descriptors, render-pass compatibility, command-buffer ownership and synchronization reconstruction.
+
+Recommended implementation sequence: **(1)** isolate Cries Hook overhead with a minimal-feature/pass-through comparison; **(2)** if pursuing MuMu, create a bounded observation-only GLES/EGL prototype and prove actual draw/state coverage; **(3)** qualify one viewmodel transaction on private training before porting hand/decals; **(4)** only then consider expensive cosmetic-pass simplification backed by net frame-time gains. Keep UI/crosshair/lifecycle abstractions separate from per-backend shader/resource identity. Do not remove safety checks or use shader-wide particle deletion to make a benchmark look faster.
+
 ## BS4 / official MuMu12 low-frame and extension audit — 2026-12-07
 
 **Decision:** retain the working BS4-based release while qualifying official MuMu12 as a second backend candidate. No measured winner exists. This audit did not install MuMu, change resolution, edit game files, change Windows settings or enable an experimental filter. The user selected the official MuMu12 baseline rather than an unspecified community build.
