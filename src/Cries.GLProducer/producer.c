@@ -188,6 +188,11 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
 #ifdef CV_RENDER_TRIM_PREVIEW
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
+ /* A typed core/EXT bind changes routing, not sampled storage. Clear all
+    attachment proofs BEFORE dispatch, including READ/invalid/redundant binds.
+    The next write must compare a fresh actual DRAW binding/attachments with
+    observed state; failed binds therefore cannot reuse or invent a proof. */
+ if(trim_was_valid&&trim_op==CV_TRIM_FRAMEBUFFER_BIND)CvTrimWriteCacheReset(&trim_write_cache);
  if(trim_op&CV_TRIM_UNSAFE)CvTrimOperation(&render_trim,trim_op,0,0);
  else if(render_trim.valid&&trim_op&&!(trim_op&(CV_TRIM_FRAMEBUFFER_INVALIDATE|CV_TRIM_COPY_2D|CV_TRIM_PARAMETER_2D|CV_TRIM_FRAMEBUFFER_WRITE)))CvTrimOperation(&render_trim,trim_op,0,0);
  if(trim_was_valid&&!render_trim.valid)CvProgramAuditTrimInvalidated(name);

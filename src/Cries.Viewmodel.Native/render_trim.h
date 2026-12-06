@@ -2,7 +2,7 @@
 #define CV_RENDER_TRIM_H
 #include "observer.h"
 #include "render_texture.h"
-enum {CV_TRIM_MUTATION=1,CV_TRIM_FRAMEBUFFER_WRITE=2,CV_TRIM_UNSAFE=4,CV_TRIM_FRAMEBUFFER_INVALIDATE=8,CV_TRIM_COPY_2D=16,CV_TRIM_PARAMETER_2D=32};
+enum {CV_TRIM_MUTATION=1,CV_TRIM_FRAMEBUFFER_WRITE=2,CV_TRIM_UNSAFE=4,CV_TRIM_FRAMEBUFFER_INVALIDATE=8,CV_TRIM_COPY_2D=16,CV_TRIM_PARAMETER_2D=32,CV_TRIM_FRAMEBUFFER_BIND=64};
 typedef struct {uint64_t checked,unrelated,revoked,group;uint32_t destination,known;} CvTrimCopyInfo;
 typedef struct {uint64_t checked,revoked,group;uint32_t framebuffer,known;} CvTrimFramebufferInfo;
 enum {CV_TRIM_FBO_UNKNOWN=0,CV_TRIM_FBO_INDEPENDENT=1,CV_TRIM_FBO_SELECTED=2};

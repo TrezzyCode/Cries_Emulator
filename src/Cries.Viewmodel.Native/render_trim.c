@@ -23,6 +23,7 @@ unsigned CvTrimClassify(const char *n){
  if(!strncmp(n,"glGet",5)||!strncmp(n,"glIs",4)||!strncmp(n,"wglGet",6))return 0;
  if(strstr(n,"ImageTexture")||strstr(n,"Handle")||strstr(n,"DispatchCompute")||strstr(n,"BeginTransformFeedback")||strstr(n,"BeginConditionalRender")||strstr(n,"CallList")||!strcmp(n,"glBegin")||!strcmp(n,"glNewList")||strstr(n,"ImportMemory")||strstr(n,"StorageMem")||strstr(n,"EGLImage")||strstr(n,"Semaphore")||strstr(n,"TextureView")||!strcmp(n,"wglBindTexImageARB")||!strcmp(n,"wglReleaseTexImageARB")||!strncmp(n,"wglDX",5)||!strcmp(n,"wglCopyContext"))return CV_TRIM_UNSAFE;
  if(!strncmp(n,"glBindTexture",13)||!strcmp(n,"glActiveTexture"))return 0;
+ if(!strcmp(n,"glBindFramebuffer")||!strcmp(n,"glBindFramebufferEXT"))return CV_TRIM_FRAMEBUFFER_BIND;
  if(!strcmp(n,"glInvalidateFramebuffer")||!strcmp(n,"glInvalidateSubFramebuffer"))return CV_TRIM_FRAMEBUFFER_INVALIDATE;
  if(!strcmp(n,"glCopyTexSubImage2D"))return CV_TRIM_COPY_2D;
  if(!strcmp(n,"glTexParameterf")||!strcmp(n,"glTexParameterfv")||!strcmp(n,"glTexParameteri")||!strcmp(n,"glTexParameteriv"))return CV_TRIM_PARAMETER_2D;
