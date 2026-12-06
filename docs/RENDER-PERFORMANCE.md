@@ -1,5 +1,13 @@
 # Render observer diagnostic overhead
 
+## FixCrushes static review — 2026-12-06
+
+The supplied executable was never run. Offline reconstruction of its NativeAOT data recovered the application main flow: seven modes select version strings, write BlueStacks `ClientVersion` and `Version`, and attempt a `VERSION=` regular-expression replacement in `SOFTWARE\BlueStacks_bgp64\Guests\Android` under the literal name **`BootParameders`**. The current Cries instance is `Android_1`, whose actual field is `BootParameters`; its true engine/client version remains `4.220.0.4001`.
+
+This recovered flow changes version identifiers. It does not provide evidence of engine replacement, graphics tuning, memory repair or crash recovery. Version-dependent compatibility behavior is possible, but no stability or FPS benefit has been demonstrated for Cries. Its version writes would conflict with existing installation/diagnostic guards, so these changes were **not adopted**.
+
+The offline decoder used the fixed .NET Runtime v8.0.12 [data instruction format](https://github.com/dotnet/runtime/blob/v8.0.12/src/coreclr/tools/Common/Internal/Runtime/DehydratedData.cs) and [rehydration semantics](https://github.com/dotnet/runtime/blob/v8.0.12/src/coreclr/nativeaot/Common/src/Internal/Runtime/CompilerHelpers/StartupCodeHelpers.cs). It reconstructed 374,408 bytes, exactly the virtual hydrated-section capacity, and recovered 1,289 complete string objects. Hex-pair/XOR-0x42 decoding and character reversal were verified in the application helpers before tracing the write arguments. Raw binaries, extracted data and disassembly remain private local research artifacts; they are not shipped with Cries.
+
 ## RC25 live acceptance and first readback-free timing comparison
 
 RC25 is installed and its actual controller/native proxy identities matched the release. In the first firing/reload/movement trial, one `glTexSubImage2D` upload to a distinct same-group texture retained the token. The trial recorded 3,120 selected zero-count draws, 2,621 unrelated copies, 10,484 unrelated parameter updates and 167,578 independent framebuffer writes. No copy/parameter/upload/framebuffer write revoked during the active window.

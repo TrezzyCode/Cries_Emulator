@@ -1,5 +1,14 @@
 # Release notes
 
+## Built-in live crosshair RC27 — 2026-12-06
+
+- Implements the V1 crosshair mockup after the user's instruction to continue: fullscreen entry, Cross/Dot/Ring/T shapes, color swatches and hex color, length/thickness/gap/opacity, center dot/size, outline, X/Y offsets and center reset. Valid edits preview immediately; save persists atomically, cancel/Escape/external close restores the saved configuration.
+- Uses a small 128-DIP passive vector window within the fitted game viewport, with no activation or mouse hit testing. No frame readback, extra game rendering, per-frame drawing hook, game asset changes or native particle filter. Redraws on parameter changes; window/visibility observation runs only while active. Default remains disabled and unbound, with no profile created merely by startup.
+- Adds a scoped, no-repeat display shortcut using the verified native-focus recorder. Both shortcut editors and registration paths reject conflicts between crosshair and hand switching in addition to existing game keys and reserved F1/F11. Editing suppresses automatic focus restoration until the popup closes.
+- Full source suite passed. Final owned fixtures pass 31 cold-input, 60 settings, 19 native-log, 27 viewmodel/recorder, 39 crosshair and 24 launcher checks (200 total). Crosshair cases include actual raster geometry, passive extended styles, viewport bounds, save conflicts, preview rollback and handled key recording. These are not gameplay acceptance or an FPS measurement.
+- Deployed as `viewmodel-runtime-v1-rc27-crosshair-01` with normal launcher validation and backups. Native renderer/controller/player, CURRENT user viewmodel/hand binding, keymap and 23-entry catalog unchanged. The first native stop timed out but all processes then exited normally; installation began only after confirming exit. No forced termination.
+- User already confirmed the preceding hand-recorder fix. Crosshair's live game interaction, display shortcut and continued F1/hand operation remain pending user verification.
+
 ## Hand shortcut recorder focus hotfix — 2026-12-06
 
 - Fixes the recorder displaying WPF logical focus while the actual Win32 keyboard focus remains in the engine's hosted child window. Recording now explicitly focuses the foreground desktop thread's own HwndSource and verifies native/keyboard focus before listening; failure is visible rather than silently accepting a dead recorder. No background activation, key injection or mapper reload.

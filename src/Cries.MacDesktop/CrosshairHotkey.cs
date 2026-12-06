@@ -1,0 +1,14 @@
+using System;using System.Runtime.InteropServices;using System.Windows;using System.Windows.Controls;using System.Windows.Controls.Primitives;using System.Windows.Input;using System.Windows.Interop;using System.Windows.Threading;
+namespace Cries.Desktop {
+ internal sealed class CrosshairHotkey:IDisposable {
+  const int Id=0x4357;readonly Shell shell;readonly DispatcherTimer timer;HwndSource source;IntPtr hwnd;string current="",lastError="";bool registered,disposed;
+  [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);[DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
+  internal CrosshairHotkey(Shell owner){shell=owner;timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>Refresh();owner.Window.Activated+=Changed;owner.Window.Deactivated+=Changed;timer.Start();}
+  bool Ready {get{return !disposed&&shell.Window.IsVisible&&shell.Window.WindowState!=WindowState.Minimized&&NativeSurface.IsForeground()&&!shell.HintsSuppressed&&!shell.ViewmodelEditing&&shell.Bridge.Vm=="Android_1"&&shell.Bridge.SelectedPackage=="com.axlebolt.standoff2"&&!(Keyboard.FocusedElement is TextBoxBase)&&!(Keyboard.FocusedElement is PasswordBox);}}
+  void Changed(object s,EventArgs e){if(!shell.Window.IsActive)Suspend();else Refresh();}
+  internal void Suspend(){if(registered){UnregisterHotKey(hwnd,Id);registered=false;}current="";}
+  void Refresh(){try{string chord=shell.Crosshair.Value.Shortcut;timer.Interval=TimeSpan.FromMilliseconds(string.IsNullOrEmpty(chord)?1000:200);if(!Ready){Suspend();return;}if(registered&&current==chord)return;Suspend();if(string.IsNullOrEmpty(chord))return;string problem=shell.CheckShortcut(chord,false);if(problem!=null)throw new InvalidOperationException(problem);var key=HandShortcut.Parse(chord);hwnd=new WindowInteropHelper(shell.Window).Handle;if(hwnd==IntPtr.Zero)return;if(source==null){source=HwndSource.FromHwnd(hwnd);source.AddHook(Message);}uint mods=0x4000;if((key.Modifiers&ModifierKeys.Alt)!=0)mods|=1;if((key.Modifiers&ModifierKeys.Control)!=0)mods|=2;if((key.Modifiers&ModifierKeys.Shift)!=0)mods|=4;if(!RegisterHotKey(hwnd,Id,mods,(uint)KeyInterop.VirtualKeyFromKey(key.Key)))throw new InvalidOperationException("准星快捷键已被其他程序占用");registered=true;current=chord;lastError="";}catch(Exception e){Suspend();if(lastError!=e.Message){lastError=e.Message;Entry.Log("crosshair-shortcut",e);}}}
+  IntPtr Message(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){if(msg==0x0312&&w.ToInt32()==Id){handled=true;if(Ready)shell.Guard("准星显示",()=>shell.Crosshair.Toggle());}return IntPtr.Zero;}
+  public void Dispose(){if(disposed)return;disposed=true;timer.Stop();Suspend();shell.Window.Activated-=Changed;shell.Window.Deactivated-=Changed;if(source!=null)source.RemoveHook(Message);}
+ }
+}

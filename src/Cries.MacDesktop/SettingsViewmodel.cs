@@ -12,7 +12,7 @@ namespace Cries.Desktop {
    if(viewmodelControls==null){
     const string package="com.axlebolt.standoff2";
     viewmodelDocument=new ViewmodelDocument(ViewmodelDocument.Location(shell.Bridge.Root,shell.Bridge.Vm,package),shell.Bridge.Vm,package);
-    viewmodelControls=new ViewmodelControls(viewmodelDocument.Values);viewmodelControls.ShortcutValidator=s=>HandShortcut.Check(s,shell.Bridge.KeymapPath(package));viewmodelControls.Edited+=(s,e)=>ViewmodelChanged();
+    viewmodelControls=new ViewmodelControls(viewmodelDocument.Values);viewmodelControls.ShortcutValidator=s=>shell.CheckShortcut(s,true);viewmodelControls.Edited+=(s,e)=>ViewmodelChanged();
    }
    var page=Head("枪械视角","位置与视角参数");UI.Detach(viewmodelControls);page.Children.Add(viewmodelControls);return page;
   }

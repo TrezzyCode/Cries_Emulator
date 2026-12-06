@@ -66,6 +66,7 @@ namespace Cries.Desktop {
    case "info":d="M22,12A10,10 0 1 1 2,12A10,10 0 1 1 22,12 M12,10V18 M12,6V7";break;
    case "viewmodel":d="M20,12A8,8 0 1 1 4,12A8,8 0 1 1 20,12 M12,1V6 M12,18V23 M1,12H6 M18,12H23";break;
    case "swap":d="M3,7H21 M16,2L21,7 16,12 M21,17H3 M8,12L3,17 8,22";break;
+   case "crosshair":d="M12,2V8 M12,16V22 M2,12H8 M16,12H22";break;
    case "pencil":d="M4,16L15,5 20,10 9,21 3,22Z M13,7L18,12 M16,4L18,2 23,7 21,9";break;
    case "search":d="M17,10A7,7 0 1 1 3,10A7,7 0 1 1 17,10 M15,15L23,23";break;
    case "close":d="M5,5L19,19 M5,19L19,5";break;
