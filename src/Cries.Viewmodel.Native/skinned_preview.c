@@ -24,6 +24,7 @@ int CvSkinPoseValid(const float *matrices,uint32_t bones,const float projection[
  for(uint32_t i=0;i<bones;i++){const float *m=matrices+i*16;if(fabsf(m[3])>1e-5f||fabsf(m[7])>1e-5f||fabsf(m[11])>1e-5f||fabsf(m[15]-1)>1e-5f)return 0;}return 1;
 }
 static GLuint shader(CvSkinPreview *p,GLenum type,const char *text){GLuint s=p->create_shader(type);if(!s)return 0;p->shader_source(s,1,&text,NULL);p->compile_shader(s);GLint okay=0;p->shader_integer(s,GL_COMPILE_STATUS,&okay);if(!okay){p->delete_shader(s);return 0;}return s;}
+uint32_t CvSkinPreviewBones(const CvSkinPreview *p){return p&&p->context==wglGetCurrentContext()?p->bones:0;}
 int CvSkinPreviewDestroy(CvSkinPreview *p){if(!p)return 1;if(p->context!=wglGetCurrentContext())return 0;if(p->program)p->delete_program(p->program);if(p->vao)p->delete_vaos(1,&p->vao);GLuint b[3]={p->vertex,p->index,p->palette};p->delete_buffers(3,b);HeapFree(GetProcessHeap(),0,p);return 1;}
 CvSkinPreview *CvSkinPreviewCreate(CvSkinResolve resolve,const CvSkinVertex *vertices,uint32_t n,const uint32_t *indices,uint32_t count,uint32_t bones){
  DWORD saved=GetLastError();CvSkinPreview *p=NULL;if(!resolve||!wglGetCurrentContext()||!CvSkinMeshValid(vertices,n,indices,count,bones))goto done;

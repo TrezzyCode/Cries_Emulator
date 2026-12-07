@@ -22,5 +22,6 @@ CvSkinPreview *CvSkinPreviewCreate(CvSkinResolve,const CvSkinVertex*,uint32_t,co
    Does NOT hide original geometry, clear depth, change FBO or alter raster state.
    No GPU readback or glGetError in these routines. */
 int CvSkinPreviewDraw(CvSkinPreview*,const float*,const float projection[16],const float color[3]);
+uint32_t CvSkinPreviewBones(const CvSkinPreview*);
 int CvSkinPreviewDestroy(CvSkinPreview*);
 #endif
