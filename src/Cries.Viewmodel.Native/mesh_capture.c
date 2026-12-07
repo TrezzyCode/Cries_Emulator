@@ -1,14 +1,27 @@
 #include "mesh_capture.h"
 #include <math.h>
 #include <string.h>
+static unsigned component_bytes(uint32_t format){switch(format&0xffffu){case GL_FLOAT:case GL_INT:case GL_UNSIGNED_INT:return 4;case GL_HALF_FLOAT:case GL_SHORT:case GL_UNSIGNED_SHORT:return 2;case GL_BYTE:case GL_UNSIGNED_BYTE:return 1;default:return 0;}}
+static float component(const unsigned char *p,uint32_t format){
+ uint32_t type=format&0xffffu;int normalized=(format&0x10000u)!=0;
+ if(type==GL_FLOAT){float f;memcpy(&f,p,4);return f;}
+ if(type==GL_HALF_FLOAT){uint16_t h;memcpy(&h,p,2);unsigned exponent=(h>>10)&31,mantissa=h&1023;float value=exponent==31?(mantissa?NAN:INFINITY):exponent?ldexpf(1.0f+(float)mantissa/1024.0f,(int)exponent-15):ldexpf((float)mantissa,-24);return h&0x8000?-value:value;}
+ if(type==GL_UNSIGNED_BYTE){uint8_t x=*p;return normalized?(float)x/255.0f:(float)x;}
+ if(type==GL_BYTE){int8_t x;memcpy(&x,p,1);return normalized?(x==INT8_MIN?-1.0f:(float)x/127.0f):(float)x;}
+ if(type==GL_UNSIGNED_SHORT){uint16_t x;memcpy(&x,p,2);return normalized?(float)x/65535.0f:(float)x;}
+ if(type==GL_SHORT){int16_t x;memcpy(&x,p,2);return normalized?(x==INT16_MIN?-1.0f:(float)x/32767.0f):(float)x;}
+ if(type==GL_UNSIGNED_INT){uint32_t x;memcpy(&x,p,4);return normalized?(float)((double)x/4294967295.0):(float)x;}
+ if(type==GL_INT){int32_t x;memcpy(&x,p,4);return normalized?(x==INT32_MIN?-1.0f:(float)((double)x/2147483647.0)):(float)x;}return NAN;
+}
 static int attr(const CvMeshGl *g,GLuint index,CvMeshAttribute *a,int uv){
- GLint enabled=-1,integer=-1,wide=-1,size=-1,type=-1,binding=-1,relative=-1,buffer=-1,stride=-1,divisor=-1;GLint64 offset=-1;
+ GLint enabled=-1,integer=-1,wide=-1,size=-1,type=-1,binding=-1,relative=-1,buffer=-1,stride=-1,divisor=-1,normalized=-1;GLint64 offset=-1;
  g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_ENABLED,&enabled);g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_INTEGER,&integer);g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_LONG,&wide);
  g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_SIZE,&size);g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_TYPE,&type);g->attribute(index,GL_VERTEX_ATTRIB_BINDING,&binding);g->attribute(index,GL_VERTEX_ATTRIB_RELATIVE_OFFSET,&relative);
- if(enabled!=1||integer!=0||wide!=0||type!=GL_FLOAT||size<(uv?2:3)||size>4||binding<0||binding>=32||relative<0)return 0;
+ g->attribute(index,GL_VERTEX_ATTRIB_ARRAY_NORMALIZED,&normalized);a->type=(uint32_t)type;a->size=(uint32_t)size;a->binding=(uint32_t)binding;a->relative=(uint32_t)relative;
+ if(enabled!=1||integer!=0||wide!=0||(!uv&&type!=GL_FLOAT)||!component_bytes((uint32_t)type)||normalized<0||normalized>1||size<(uv?2:3)||size>4||binding<0||binding>=32||relative<0)return 0;
  g->indexed(GL_VERTEX_BINDING_BUFFER,(GLuint)binding,&buffer);g->indexed(GL_VERTEX_BINDING_STRIDE,(GLuint)binding,&stride);g->indexed(GL_VERTEX_BINDING_DIVISOR,(GLuint)binding,&divisor);g->indexed64(GL_VERTEX_BINDING_OFFSET,(GLuint)binding,&offset);
  if(buffer<1||stride<1||stride>256||divisor!=0||offset<0)return 0;
- *a=(CvMeshAttribute){(uint32_t)buffer,(uint32_t)type,(uint32_t)size,(uint32_t)stride,(uint32_t)relative,(uint32_t)binding,(uint64_t)offset};return 1;
+ *a=(CvMeshAttribute){(uint32_t)buffer,(uint32_t)type|((uint32_t)normalized<<16),(uint32_t)size,(uint32_t)stride,(uint32_t)relative,(uint32_t)binding,(uint64_t)offset};return 1;
 }
 static int buffer_range(const CvMeshGl *g,GLuint buffer,uint64_t start,uint64_t bytes){
  GLint mapped=-1;GLint64 size=-1;g->buffer_i(buffer,GL_BUFFER_MAPPED,&mapped);g->buffer_i64(buffer,GL_BUFFER_SIZE,&size);
@@ -17,7 +30,12 @@ static int buffer_range(const CvMeshGl *g,GLuint buffer,uint64_t start,uint64_t 
 static int attribute_range(const CvMeshAttribute *a,uint32_t first,uint32_t count,uint64_t *start,uint64_t *bytes){
  uint64_t relative=(uint64_t)a->relative+(uint64_t)first*a->stride;
  if(a->offset>UINT64_MAX-relative)return 0;
- *start=a->offset+relative;*bytes=(uint64_t)(count-1)*a->stride+(uint64_t)a->size*4;return *bytes<=16u*1024u*1024u;
+ *start=a->offset+relative;*bytes=(uint64_t)(count-1)*a->stride+(uint64_t)a->size*component_bytes(a->type);return *bytes<=16u*1024u*1024u;
+}
+static int verified_read(const CvMeshGl *g,GLuint buffer,uint64_t start,uint64_t bytes,unsigned char *out){
+ unsigned char *check=HeapAlloc(GetProcessHeap(),0,(SIZE_T)bytes);if(!check)return 0;
+ memset(out,0xa5,(SIZE_T)bytes);memset(check,0x5a,(SIZE_T)bytes);g->read(buffer,(GLintptr)start,(GLsizeiptr)bytes,out);g->read(buffer,(GLintptr)start,(GLsizeiptr)bytes,check);
+ int okay=!memcmp(out,check,(SIZE_T)bytes);HeapFree(GetProcessHeap(),0,check);return okay;
 }
 void CvMeshFree(CvMeshSnapshot *s){if(s&&s->payload){HeapFree(GetProcessHeap(),0,s->payload);s->payload=NULL;}}
 int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
@@ -39,7 +57,7 @@ int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
   s->reason=CV_MESH_BUFFER;if(!width||ebo<1||r->offset%width)goto done;s->ebo=(uint32_t)ebo;
   uint64_t bytes=(uint64_t)r->count*width;if(!buffer_range(g,s->ebo,r->offset,bytes))goto done;
   indices=HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,(SIZE_T)bytes);if(!indices)goto done;
-  g->read(s->ebo,(GLintptr)r->offset,(GLsizeiptr)bytes,indices);
+  if(!verified_read(g,s->ebo,r->offset,bytes,indices))goto done;
   for(uint32_t i=0;i<r->count;i++){uint32_t n=0;memcpy(&n,indices+(size_t)i*width,width);if(n<lo)lo=n;if(n>hi)hi=n;}
  }else{
   s->reason=CV_MESH_BOUNDS;if(r->first<0||(uint64_t)(uint32_t)r->first+r->count>UINT32_MAX)goto done;lo=(uint32_t)r->first;hi=lo+r->count-1;
@@ -52,10 +70,10 @@ int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
  position=HeapAlloc(GetProcessHeap(),0,(SIZE_T)bytes[0]);uv=HeapAlloc(GetProcessHeap(),0,(SIZE_T)bytes[1]);s->payload=HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,s->vertex_bytes+s->index_bytes);
  if(!position||!uv||!s->payload)goto done;
  memset(position,0xff,(SIZE_T)bytes[0]);memset(uv,0xff,(SIZE_T)bytes[1]);
- g->read(s->position.buffer,(GLintptr)start[0],(GLsizeiptr)bytes[0],position);g->read(s->uv.buffer,(GLintptr)start[1],(GLsizeiptr)bytes[1],uv);
+ s->reason=CV_MESH_BUFFER;if(!verified_read(g,s->position.buffer,start[0],bytes[0],position)||!verified_read(g,s->uv.buffer,start[1],bytes[1],uv))goto done;
  s->reason=CV_MESH_VALUES;
  for(uint32_t i=0;i<s->vertex_count;i++){
-  float vertex[5];memcpy(vertex,position+(size_t)i*s->position.stride,12);memcpy(vertex+3,uv+(size_t)i*s->uv.stride,8);
+  float vertex[5];memcpy(vertex,position+(size_t)i*s->position.stride,12);for(unsigned j=0;j<2;j++)vertex[3+j]=component(uv+(size_t)i*s->uv.stride+j*component_bytes(s->uv.type),s->uv.type);
   for(unsigned j=0;j<5;j++)if(!isfinite(vertex[j])||fabsf(vertex[j])>(j<3?1000000.0f:16.0f))goto done;
   memcpy(s->payload+(size_t)i*20,vertex,20);
  }

@@ -34,8 +34,8 @@ int main(void){
  r.count=196611;CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_REQUEST);r.count=3;
  r.offset=UINT64_MAX;CHECK(!CvMeshRead(&g,&r,&s)&&!s.payload);r.offset=0;
  r.program=prog+100;CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_STATE);r.program=prog;
- format(vao,1,2,GL_SHORT,GL_TRUE,12);CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_LAYOUT);format(vao,1,2,GL_FLOAT,GL_FALSE,12);
- raw_read=g.read;g.read=maybe_read;omit_buffer=buffers[0];CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_VALUES&&!s.payload);g.read=raw_read;omit_buffer=0;
+ format(vao,1,2,GL_DOUBLE,GL_TRUE,12);CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_LAYOUT);format(vao,1,2,GL_FLOAT,GL_FALSE,12);
+ raw_read=g.read;g.read=maybe_read;omit_buffer=buffers[0];CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_BUFFER&&!s.payload);omit_buffer=buffers[1];CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_BUFFER&&!s.payload);g.read=raw_read;omit_buffer=0;
  unsigned char i8[3]={3,1,2};data(buffers[1],sizeof(i8),i8,GL_STATIC_DRAW);r.type=GL_UNSIGNED_BYTE;CHECK(CvMeshRead(&g,&r,&s)&&!memcmp(s.payload+60,expected,12));CvMeshFree(&s);
  uint32_t i32[3]={3,1,2};data(buffers[1],sizeof(i32),i32,GL_STATIC_DRAW);r.type=GL_UNSIGNED_INT;CHECK(CvMeshRead(&g,&r,&s)&&!memcmp(s.payload+60,expected,12));CvMeshFree(&s);data(buffers[1],sizeof(indices),indices,GL_STATIC_DRAW);r.type=GL_UNSIGNED_SHORT;
  calls=0;fail_after=2;CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_OWNER&&!s.payload);fail_after=0;
@@ -44,6 +44,10 @@ int main(void){
  GET(PFNGLBINDBUFFERPROC,bind_buffer,"glBindBuffer");GET(PFNGLVERTEXATTRIBPOINTERPROC,pointer,"glVertexAttribPointer");GET(PFNGLENABLEVERTEXATTRIBARRAYPROC,enable_attribute,"glEnableVertexAttribArray");
  bind_vao(0);bind_buffer(GL_ARRAY_BUFFER,buffers[0]);pointer(0,3,GL_FLOAT,GL_FALSE,20,NULL);pointer(1,2,GL_FLOAT,GL_FALSE,20,(void*)12);enable_attribute(0);enable_attribute(1);bind_buffer(GL_ELEMENT_ARRAY_BUFFER,buffers[1]);
  CHECK(CvMeshRead(&g,&r,&s)&&s.vao==0&&s.state[1]==0&&s.state[5]==1&&!memcmp(s.payload,vertices+5,60)&&!memcmp(s.payload+60,expected,12));CvMeshFree(&s);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&state);CHECK(state==0);if(profile==0){r.legacy_creation=0;CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_STATE);r.legacy_creation=1;}
+ GLuint uv_buffer=0;create_buffer(1,&uv_buffer);uint16_t half_uv[8]={0,0,0,0,0x3c00,0,0x3800,0x3c00};data(uv_buffer,sizeof(half_uv),half_uv,GL_STATIC_DRAW);bind_buffer(GL_ARRAY_BUFFER,uv_buffer);pointer(1,2,GL_HALF_FLOAT,GL_FALSE,4,NULL);
+ CHECK(CvMeshRead(&g,&r,&s)&&(s.uv.type&65535)==GL_HALF_FLOAT&&!memcmp(s.payload,vertices+5,60));CvMeshFree(&s);
+ uint16_t normalized_uv[8]={0,0,0,0,65535,0,32768,65535};data(uv_buffer,sizeof(normalized_uv),normalized_uv,GL_STATIC_DRAW);pointer(1,2,GL_UNSIGNED_SHORT,GL_TRUE,4,NULL);
+ CHECK(CvMeshRead(&g,&r,&s)&&s.uv.type==(GL_UNSIGNED_SHORT|0x10000));float decoded[15];memcpy(decoded,s.payload,60);CHECK(decoded[8]==1&&decoded[14]==1&&decoded[13]>.4999f&&decoded[13]<.5001f);CvMeshFree(&s);
  CHECK(glGetError()==GL_NO_ERROR);CHECK(wglMakeCurrent(NULL,NULL));CHECK(wglDeleteContext(context));ReleaseDC(w,dc);DestroyWindow(w);
  printf("{\"checks\":%u,\"gpuReadOnlyMesh\":true,\"gameCapture\":false}\n",checks);return 0;
 }
