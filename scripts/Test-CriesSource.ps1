@@ -48,6 +48,8 @@ if($LASTEXITCODE-ne0){throw 'Draw census analysis checks failed'}
 if($LASTEXITCODE-ne0){throw 'Material sample analysis checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesPoseSamplesAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Pose sample analysis checks failed'}
+& $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesPoseTrajectory.py')
+if($LASTEXITCODE-ne0){throw 'Offline pose trajectory comparison checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesTrimAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Frame-window analysis checks failed'}
 & (Join-Path $PSScriptRoot 'Build-CriesTrimBenchmark.ps1') -OutputDirectory (Join-Path $out ('trim-benchmark-'+[guid]::NewGuid().ToString('N')))
