@@ -1,5 +1,9 @@
 # Render observer diagnostic overhead
 
+## Hosted CI and explicit GPU checks — 2026-12-07
+
+The `15b0774` hosted Windows run failed at the real GPU fixture's OpenGL 4.5 context requirement after the logical/pixel-channel checks passed. This was a test-environment mismatch, not evidence of game or renderer failure. `Test-CriesSource.ps1`, `Test-CriesLocalSkinPack.ps1` and `Test-CriesMeshCapture.ps1` now execute GPU fixtures only with explicit `-Gpu`; the GPU programs still compile on the default path and emit **not-run**, never a fabricated GPU pass. An explicitly requested GPU failure remains fatal. Hosted CI runs the logic/transport/export suite and installs the pinned Pillow test dependency; the mesh script supports ordinary PATH Python or an explicit interpreter, instead of requiring a Codex-local installation. Local GPU evidence remains separate from hosted checks and emulator acceptance.
+
 ## Read-only submitted-mesh diagnostic candidate — 2026-12-07
 
 Implemented optional, default-off `-WeaponMeshCapture` support in the paired producer/controller build. It reuses the exact stock-rifle source/content seed, normal first-person qualification, current context/program/link identity and the outer serialized submission scope; a role label or numeric texture name is insufficient. No catalog entry was broadened. A separate owner-bound mapping has a 512-byte header, 2 MiB payload ceiling, request/deadline, even/odd publication sequence and payload SHA256. The controller checks bounds, digest, finite values and index ranges before saving private diagnostic files, and revokes the lease on completion/expiry or I/O failure.

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$OutputDirectory)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$Gpu)
 $ErrorActionPreference='Stop';$root=Split-Path -Parent $PSScriptRoot
 $out=[IO.Path]::GetFullPath($OutputDirectory);New-Item -ItemType Directory -Path $out -Force|Out-Null
 $zig=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe';$native=Join-Path $root 'src\Cries.Viewmodel.Native';$probe=Join-Path $out 'local-skin-channel.exe'
@@ -12,10 +12,14 @@ $managedSources=@('LocalSkinPack.cs','LocalSkinChannel.cs','LocalSkinPackTests.c
 if($LASTEXITCODE-ne0){throw 'Local skin pack checks compilation failed'}
 & $managed (Join-Path $root 'assets\local-skins\cries-uv-demo-v1') (Join-Path $out 'fixtures') $probe|Tee-Object -FilePath (Join-Path $out 'report.txt')
 if($LASTEXITCODE-ne0){throw 'Local skin pack checks failed'}
-$gpu=Join-Path $out 'local-skin-gpu.exe';$gpuSources=@('local_material.c','local_material_gl_probe.c','draw_apply.c','viewmodel.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
-& $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD @gpuSources -luser32 -lgdi32 -lopengl32 -o $gpu
+$gpuExe=Join-Path $out 'local-skin-gpu.exe';$gpuSources=@('local_material.c','local_material_gl_probe.c','draw_apply.c','viewmodel.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
+& $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD @gpuSources -luser32 -lgdi32 -lopengl32 -o $gpuExe
 if($LASTEXITCODE-ne0){throw 'Local skin GPU fixture compilation failed'}
-& $gpu (Join-Path $out 'fixtures\native-rgba.bin')|Tee-Object -FilePath (Join-Path $out 'gpu-report.json');if($LASTEXITCODE-ne0){throw 'Local skin GPU fixture failed'}
+if($Gpu){
+ & $gpuExe (Join-Path $out 'fixtures\native-rgba.bin')|Tee-Object -FilePath (Join-Path $out 'gpu-report.json');if($LASTEXITCODE-ne0){throw 'Local skin GPU fixture failed'}
+}else{
+ '{"gpuExecution":"not-run","compiled":true,"reason":"Requires an OpenGL 4.5 driver; opt in with -Gpu"}' | Tee-Object -FilePath (Join-Path $out 'gpu-report.json')
+}
 $transport=Join-Path $out 'skin-audit-transport.exe';$payload=Join-Path $out 'audit-payload.bin'
 & $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_DRAW_CENSUS -DCV_LOCAL_MATERIAL_PREVIEW -DCV_LOCAL_SKIN_PACKS (Join-Path $native 'draw_census.c') (Join-Path $native 'local_skin_channel.c') (Join-Path $native 'program_audit.c') (Join-Path $native 'draw_census_transport_probe.c') -o $transport
 if($LASTEXITCODE-ne0){throw 'Skin audit transport compilation failed'}

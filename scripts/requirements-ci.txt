@@ -1,0 +1,2 @@
+# Offline diagnostic image export; no runtime dependency.
+Pillow==13.0.0

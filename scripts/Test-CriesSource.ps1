@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ZigPath)
+param([string]$ZigPath,[switch]$Gpu)
 $ErrorActionPreference='Stop';$root=Split-Path -Parent $PSScriptRoot
 if(-not$ZigPath){$ZigPath=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'}
 if(-not(Test-Path -LiteralPath $ZigPath)){throw 'Provide Zig0.15.2 via -ZigPath'}
@@ -29,8 +29,8 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesDrawCensus.ps1') -OutputDirectory (Join-Path $out ('draw-census-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesMaterialSamples.ps1') -OutputDirectory (Join-Path $out ('material-samples-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalMaterial.ps1') -OutputDirectory (Join-Path $out ('local-material-'+[guid]::NewGuid().ToString('N')))
-& (Join-Path $PSScriptRoot 'Test-CriesLocalSkinPack.ps1') -OutputDirectory (Join-Path $out ('local-skin-pack-'+[guid]::NewGuid().ToString('N')))
-& (Join-Path $PSScriptRoot 'Test-CriesMeshCapture.ps1') -OutputDirectory (Join-Path $out ('mesh-capture-'+[guid]::NewGuid().ToString('N')))
+& (Join-Path $PSScriptRoot 'Test-CriesLocalSkinPack.ps1') -OutputDirectory (Join-Path $out ('local-skin-pack-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
+& (Join-Path $PSScriptRoot 'Test-CriesMeshCapture.ps1') -OutputDirectory (Join-Path $out ('mesh-capture-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTrim.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))
 $python=Get-Command python -ErrorAction SilentlyContinue;$pythonFallback=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
