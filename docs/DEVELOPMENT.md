@@ -1,5 +1,17 @@
 # Development
 
+## Knife-first local-model trial — 2026-12-08
+
+The user selected knives as the first model to validate. The current private candidate is the karambit with its separate arms/animation exports, described by the resource author as CS2 exports. Candidate clips include idle/draw/shoot/shoot2/heavy/inspect; provenance has not been independently compared against a local original CS2 installation. The existing inferred forearm-twist hypothesis is not a recovered complete native constraint/IK system.
+
+`Build-CriesKnifeTrial.py` prepares private **offline dedicated-context clay scenes**, not installable skin packs or game hooks. It accepts explicit local embedded GLBs, up to four explicitly named views and six knife clip IDs. Model/animation fingerprints and generated scene hashes remain in the private trial manifest. Unsupported rigs/export bases refuse through the existing compiler. It does not modify source geometry, inverse binds, local animation tracks, personal emulator settings or game files.
+
+The trial changes only the scene's projection block for diagnostic FOV, NDC X/Y and mirror comparisons. Z uses the known standalone camera near=.025 and is explicitly not a calibration of SO2 distance units. Aggregate outputs are bounded to 256 MiB, existing outputs are refused, and the trial manifest states installable=false/finalMaterials=false/gameActionSynchronization=false. Named clips do not establish a compatible game weapon or event phase.
+
+Seven authored tests cover neutral projection equivalence, exact X mirroring, constant NDC X/Y shifts, explicit Z units/FOV bounds, byte-identical geometry/palettes, invalid view/nonknife-clip refusal and CLI no-overwrite behavior. Actual private GPU tests rendered **144 frames across six scenes**: idle and inspect, each with neutral, current-user and mirrored views. The dedicated renderer reported binding restoration on every frame, immutable geometry upload and no runtime change. Existing GPU skinning/visibility fixture checks also pass. These renders establish candidate appearance in this diagnostic camera; they do not establish shared-host state safety, grip/contact correctness in every pose, final skin materials, SO2 synchronization or live replacement.
+
+The first private comparison shows the expected smaller appearance at the user's 120-degree lens and a mirrored hand layout. No product UI was added, no simulator binary was installed, and no live game capture was requested. Shared-host drawing/restoration, exact original-knife admission and cancellation before original-render suppression remain required before giving a real in-game preview entry. The isolated skinned renderer must not simply be loaded into the game context. Exported models, textures, derived palettes and rendered previews remain excluded from public Git/Releases.
+
 ## Bounded draw-thread submitted-transform recorder — 2026-12-08
 
 The optional `CV_SUBMITTED_TRANSFORM_TRACE` producer can now record submitted transforms automatically at the existing core glDrawArrays/glDrawElements boundaries. It uses only the current observer's reviewed weapon/arms source role, executable lifetime and cached ObjectToWorld snapshot. It does not read vertex buffers, query uniform values, change rendering or identify a game action. These are reviewed-source triangle submissions, **not proven exclusive first-person geometry, completed presentation frames or semantic reload events**. Original API arguments and driver dispatch are retained.
