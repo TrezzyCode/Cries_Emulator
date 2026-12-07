@@ -21,6 +21,9 @@ static unsigned audit_relation(const float *a,const float *b,CvCameraRelation *r
 #define audit_relation CriesViewmodelForegroundRelation
 #endif
 void CvProgramAuditInitialize(const wchar_t *channel,uint32_t owner){
+#ifdef CV_LOCAL_SKIN_PACKS
+ CvLocalSkinInitialize(channel,owner);
+#endif
  wchar_t name[160];if(!channel||swprintf(name,160,L"%ls-programs",channel)<=0)return;
  wchar_t policy[160];if(swprintf(policy,160,L"%ls-catalog",channel)>0){catalog_mapping=OpenFileMappingW(FILE_MAP_READ,FALSE,policy);if(catalog_mapping){catalog_buffer=MapViewOfFile(catalog_mapping,FILE_MAP_READ,0,0,8192);if(catalog_buffer){const uint32_t *h=(const uint32_t*)catalog_buffer;if(h[0]!=0x43565043u||h[1]!=2||h[2]!=owner){UnmapViewOfFile((void*)catalog_buffer);catalog_buffer=NULL;}}}}
  mapping=OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name);if(!mapping)return;buffer=MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,64+(size_t)CAPACITY*STRIDE);if(!buffer)return;
@@ -82,6 +85,9 @@ void CvProgramAuditTrim(const CvRenderTrim *s){if(!s)return;_Static_assert(sizeo
 void CvProgramAuditTrimInvalidated(const char *name){size_t n=name?strnlen(name,96):0;if(!n||n>=96)return;unsigned char *p=begin(10,0,0,0,0,n);if(!p)return;memcpy(p+128,name,n);finish(p);}
 #ifdef CV_LOCAL_MATERIAL_PREVIEW
 void CvProgramAuditLocalMaterial(const uint64_t counts[6],const uint32_t state[4]){unsigned char *p=begin(13,state[0],0,state[2],1,64);if(p){memcpy(p+128,counts,48);memcpy(p+176,state,16);finish(p);}}
+#ifdef CV_LOCAL_SKIN_PACKS
+void CvProgramAuditLocalSkin(const CvLocalSkinPixels *s,uint32_t texture,uint32_t reason){CvLocalSkinPixels empty={0};if(!s)s=&empty;unsigned char *p=begin(14,texture,0,reason,1,104);if(!p)return;uint32_t head[4]={1,reason,s->width,s->height};memcpy(p+128,head,16);memcpy(p+144,&s->revision,8);memcpy(p+152,&s->deadline,8);memcpy(p+160,&s->bytes,4);memcpy(p+164,&s->target,4);memcpy(p+168,s->digest,32);memcpy(p+200,s->pack,32);finish(p);}
+#endif
 #endif
 int CvProgramAuditTextureRequested(void){
  uint64_t deadline=CvProgramAuditTextureDeadline();if(!deadline)return 0;uint64_t now=GetTickCount64();return now<deadline&&deadline-now<=15000;

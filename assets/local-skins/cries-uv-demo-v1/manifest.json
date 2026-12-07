@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "cries-uv-demo-v1",
+  "name": "Cries UV diagnostic",
+  "target": "stock-rifle-material-v1",
+  "image": "albedo.png",
+  "width": 256,
+  "height": 256,
+  "format": "rgba8",
+  "imageOrigin": "top-left",
+  "sha256": "909f9edc34871a6c0eefcc7ae3e045301383cc08317c4ec7c9c4faad1f0a5637",
+  "colorSpace": "raw"
+}

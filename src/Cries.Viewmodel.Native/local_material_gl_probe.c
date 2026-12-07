@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 static unsigned checks,draws,unexpected;static GLuint expected_texture;static GLint vp_locations[4];static PFNGLGETINTEGERI_VPROC indexed;static PFNGLGETUNIFORMFVPROC uniform_f;static int mirrored;
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line %d: %s GL=%x\n",__LINE__,#x,glGetError());return 1;}checks++;}while(0)
 static void *get(const char *name){PROC p=wglGetProcAddress(name);return !p||p==(PROC)1||p==(PROC)2||p==(PROC)3||p==(PROC)-1?NULL:(void*)p;}
@@ -11,7 +12,8 @@ static void perspective(float m[16],double fov){memset(m,0,64);m[0]=m[5]=(float)
 typedef struct {CvDrawRequest *request;CvDrawGl *gl;CvApplyReport report;} FovDraw;
 static void draw_fov(void *p){FovDraw *f=p;if(!CvApplyDraw(f->request,f->gl,draw,NULL,&f->report))unexpected++;}
 static void pixel(unsigned char rgba[4]){glReadPixels(16,16,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgba);}
-int main(void){
+int main(int argc,char **argv){
+ unsigned char *external=NULL;if(argc==2){FILE *file=fopen(argv[1],"rb");CHECK(file);external=malloc(256*256*4);CHECK(external&&fread(external,1,256*256*4,file)==256*256*4&&fgetc(file)==EOF);fclose(file);}
  WNDCLASSW wc={0};wc.lpfnWndProc=DefWindowProcW;wc.lpszClassName=L"CriesOwnedLocalMaterial";wc.hInstance=GetModuleHandleW(NULL);CHECK(RegisterClassW(&wc));
  HWND window=CreateWindowW(wc.lpszClassName,L"Owned local material",WS_POPUP,0,0,32,32,NULL,NULL,wc.hInstance,NULL);CHECK(window);HDC dc=GetDC(window);PIXELFORMATDESCRIPTOR p={0};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=32;
  int pf=ChoosePixelFormat(dc,&p);CHECK(pf&&SetPixelFormat(dc,pf,&p));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));GLint major=0,minor=0;glGetIntegerv(GL_MAJOR_VERSION,&major);glGetIntegerv(GL_MINOR_VERSION,&minor);CHECK(major>4||(major==4&&minor>=5));
@@ -22,12 +24,12 @@ int main(void){
  const char *fs="#version 330\nuniform sampler2D _MainTex;out vec4 c;void main(){c=texture(_MainTex,vec2(.125));}";
  GLuint v=create(GL_VERTEX_SHADER),f=create(GL_FRAGMENT_SHADER),program=create_program();source(v,1,&vs,NULL);compile(v);source(f,1,&fs,NULL);compile(f);attach(program,v);attach(program,f);link(program);GLint linked=0;program_i(program,GL_LINK_STATUS,&linked);CHECK(linked);use(program);GLint sampler_location=location(program,"_MainTex");CHECK(sampler_location>=0);set(sampler_location,3);for(unsigned i=0;i<4;i++){char name[32];snprintf(name,sizeof(name),"VP[%u]",i);vp_locations[i]=location(program,name);CHECK(vp_locations[i]>=0);}
  GLuint textures[3];glGenTextures(3,textures);unsigned char red[4]={255,0,0,255},green[4]={0,255,0,255};active(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,textures[0]);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,red);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glBindTexture(GL_TEXTURE_CUBE_MAP,textures[2]);active(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,textures[1]);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,green);CHECK(glGetError()==GL_NO_ERROR);
- uint64_t handle=(uint64_t)(uintptr_t)context;CvLocalTexture private_texture={0};SetLastError(555);CHECK(CvLocalTextureCreate(&gl,handle,1,1,&private_texture)&&private_texture.live==1&&private_texture.texture&&GetLastError()==555&&glGetError()==GL_NO_ERROR);
+ gl.image=image;uint64_t handle=(uint64_t)(uintptr_t)context;CvLocalTexture private_texture={0};SetLastError(555);CHECK((external?CvLocalTextureCreatePixels(&gl,handle,1,1,256,256,external,256*256*4,&private_texture):CvLocalTextureCreate(&gl,handle,1,1,&private_texture))&&private_texture.live==1&&private_texture.texture&&GetLastError()==555&&glGetError()==GL_NO_ERROR);
  CHECK(!CvLocalTextureCreate(&gl,handle,1,2,&private_texture)&&private_texture.live==1);
  CvLocalTexture refused={0};glPixelStorei(GL_UNPACK_ROW_LENGTH,5);CHECK(!CvLocalTextureCreate(&gl,handle,1,2,&refused)&&!refused.texture);GLint value=-1;glGetIntegerv(GL_UNPACK_ROW_LENGTH,&value);CHECK(value==5);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
  GLint max_units=0;glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,&max_units);CvLocalMaterialRequest request={handle,1,1,1,1,1,program,3,textures[0],private_texture.texture,(uint32_t)max_units,1,validate,(void*)(uintptr_t)123};CvLocalMaterialReport report;
  float original_vp[16];perspective(original_vp,40);for(unsigned i=0;i<4;i++)uniform4(vp_locations[i],1,original_vp+i*4);glViewport(0,0,32,32);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glFrontFace(GL_CCW);glDrawBuffer(GL_BACK);glReadBuffer(GL_BACK);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);expected_texture=textures[0];draw(NULL);unsigned char before[4],replaced[4],after[4];pixel(before);CHECK(!memcmp(before,red,4)&&!unexpected);
- expected_texture=private_texture.texture;SetLastError(555);CHECK(CvLocalMaterialDraw(&request,&gl.binding,draw,NULL,&report)&&report.applied&&report.restored&&report.drawn&&!report.faulted&&GetLastError()==777);pixel(replaced);const unsigned char pink[4]={230,40,220,255};CHECK(!memcmp(replaced,pink,4)&&!unexpected);
+ expected_texture=private_texture.texture;SetLastError(555);CHECK(CvLocalMaterialDraw(&request,&gl.binding,draw,NULL,&report)&&report.applied&&report.restored&&report.drawn&&!report.faulted&&GetLastError()==777);pixel(replaced);unsigned char pink[4]={230,40,220,255};if(external)memcpy(pink,external+((32*256+32)*4),4);CHECK(!memcmp(replaced,pink,4)&&!unexpected);
  expected_texture=textures[0];draw(NULL);pixel(after);CHECK(!memcmp(after,before,4)&&!unexpected);
  indexed(GL_TEXTURE_BINDING_2D,3,&value);CHECK(value==(GLint)textures[0]);indexed(GL_TEXTURE_BINDING_CUBE_MAP,3,&value);CHECK(value==(GLint)textures[2]);indexed(GL_TEXTURE_BINDING_2D,1,&value);CHECK(value==(GLint)textures[1]);glGetIntegerv(GL_ACTIVE_TEXTURE,&value);CHECK(value==GL_TEXTURE1);indexed(GL_SAMPLER_BINDING,3,&value);CHECK(value==0);glGetIntegerv(GL_CURRENT_PROGRAM,&value);CHECK(value==(GLint)program);CHECK(glGetError()==GL_NO_ERROR);
  unsigned char original_bytes[4];image(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,4,original_bytes);CHECK(!memcmp(original_bytes,red,4));
@@ -37,5 +39,5 @@ int main(void){
  request.qualified=0;expected_texture=textures[0];CHECK(!CvLocalMaterialDraw(&request,&gl.binding,draw,NULL,&report)&&!report.applied&&!unexpected);pixel(after);CHECK(!memcmp(after,red,4));
  CHECK(!CvLocalTextureDestroy(&gl,handle,2,1,&private_texture)&&private_texture.live);CHECK(!CvLocalTextureDestroy(&gl,handle,1,2,&private_texture)&&private_texture.live);GLuint private_name=private_texture.texture;CHECK(CvLocalTextureDestroy(&gl,handle,1,1,&private_texture)&&!private_texture.live&&!glIsTexture(private_name));CHECK(!CvLocalTextureDestroy(&gl,handle,1,1,&private_texture));CHECK(glIsTexture(textures[0])&&glIsTexture(textures[1])&&glIsTexture(textures[2])&&glGetError()==GL_NO_ERROR);
  glDeleteTextures(3,textures);use(0);((PFNGLDELETEPROGRAMPROC)get("glDeleteProgram"))(program);((PFNGLDELETESHADERPROC)get("glDeleteShader"))(v);((PFNGLDELETESHADERPROC)get("glDeleteShader"))(f);CHECK(wglMakeCurrent(NULL,NULL)&&wglDeleteContext(context));ReleaseDC(window,dc);DestroyWindow(window);
- printf("{\"passed\":%u,\"draws\":%u,\"scope\":\"Owned real GPU draw-local private checker replacement; exact original pixels/bindings preserved, combined FOV+mirror restored, explicit ownership cleanup; no game acceptance\"}\n",checks,draws);return 0;
+ int used_external=external!=NULL;free(external);printf("{\"passed\":%u,\"draws\":%u,\"externalPixels\":%s,\"scope\":\"Owned real GPU draw-local RGBA replacement; exact original pixels/bindings preserved, combined FOV+mirror restored, explicit ownership cleanup; no game acceptance\"}\n",checks,draws,used_external?"true":"false");return 0;
 }

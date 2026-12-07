@@ -32,6 +32,11 @@ int main(int argc,char **argv){
  CHECK(*(uint32_t*)(row+16)==13&&*(uint32_t*)(row+36)==64&&!memcmp(row+128,local_counts,48)&&!memcmp(row+176,local_state,16));
  char local_path[32768];CHECK(snprintf(local_path,sizeof(local_path),"%s.local",argv[1])>0);file=fopen(local_path,"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,64,file)==64);fclose(file);
 #endif
+#ifdef CV_LOCAL_SKIN_PACKS
+ CvLocalSkinPixels skin={0};skin.revision=1;skin.deadline=deadline;skin.width=skin.height=256;skin.bytes=CV_SKIN_PIXELS;skin.target=1;memset(skin.digest,0xa5,32);memset(skin.pack,0xb6,32);CvProgramAuditLocalSkin(&skin,9,0);serial=*(uint64_t*)(bytes+24);row=bytes+64+(size_t)((serial-1)%256)*65664;
+ CHECK(*(uint32_t*)(row+16)==14&&*(uint32_t*)(row+36)==104&&*(uint32_t*)(row+20)==9&&!memcmp(row+168,skin.digest,32));
+ char skin_path[32768];CHECK(snprintf(skin_path,sizeof(skin_path),"%s.skin",argv[1])>0);file=fopen(skin_path,"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,104,file)==104);fclose(file);
+#endif
 #ifdef CV_MATERIAL_SAMPLES
  CvMaterialSample material={1,0,0,5,21,3,4,1,deadline,1,3,4,100,1,1,0};
  CvProgramAuditMaterialSample(&e,&material);serial=*(uint64_t*)(bytes+24);row=bytes+64+(size_t)((serial-1)%256)*65664;

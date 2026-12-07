@@ -5,6 +5,9 @@ static CvLocalTextureGl local_texture_gl;
 static uint64_t local_counts[6],local_reported,local_private_serial;
 static GLint local_sampler_location=-1,local_max_units;
 static unsigned local_create_attempted,local_cleanup_attempted;
+#ifdef CV_LOCAL_SKIN_PACKS
+static uint64_t local_pack_revision;
+#endif
 static void local_emit(unsigned active){if(!local_counts[5])return;uint32_t state[4]={render_trim.texture,local_private_texture.texture,active,0};CvProgramAuditLocalMaterial(local_counts,state);}
 static void local_material_learn(const CvExecutableIdentity *e,const CvTexturePreview *texture,int location){
  uint64_t now=GetTickCount64(),deadline=CvProgramAuditTrimDeadline();
@@ -23,7 +26,11 @@ static int local_validate(void *owner,unsigned stage){
  okay=render_trim.valid&&!render_trim.unsafe&&render_trim.epoch==o->epoch&&render_trim.learned_epoch==o->epoch&&render_trim.captured==o->captured&&observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&o->recursive==(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0)&&CvObserverExecutableIdentity(observer,thread_id(),0,&current,sizeof(current))&&!memcmp(&current,&o->draw->executable,sizeof(current))&&!memcmp(&current,&render_trim.executable,sizeof(current));
  ReleaseSRWLockExclusive(&gate);
  if(!okay||o->context->handle!=(uint64_t)(uintptr_t)actual_current())return 0;
- if(stage<=1){uint64_t now=GetTickCount64(),deadline=CvProgramAuditTrimDeadline();if(deadline!=local_counts[5]||now>=deadline||deadline-now>15000||!o->draw->application_ready||InterlockedCompareExchange(&application_faulted,0,0))return 0;}
+ if(stage<=1){uint64_t now=GetTickCount64(),deadline=CvProgramAuditTrimDeadline();if(deadline!=local_counts[5]||now>=deadline||deadline-now>15000||!o->draw->application_ready||InterlockedCompareExchange(&application_faulted,0,0))return 0;
+#ifdef CV_LOCAL_SKIN_PACKS
+ if(!CvLocalSkinReady(local_pack_revision,deadline,now))return 0;
+#endif
+ }
  return 1;
 }
 typedef struct {ResetDraw *draw;CvDrawDispatch dispatch;void *argument;GLsizei *count;} LocalMaterialCall;
@@ -32,9 +39,16 @@ static int local_gl_prepare(ResetContext *c){
  memset(&local_texture_gl,0,sizeof(local_texture_gl));CvLocalTextureGl *g=&local_texture_gl;
  g->binding=(CvLocalMaterialGl){actual_current,c->gl.integer,c->gl.integer_i,(PFNGLBINDTEXTUREUNITPROC)reset_proc("glBindTextureUnit"),(GLboolean(APIENTRY*)(GLuint))reset_proc("glIsTexture")};
  g->create=(PFNGLCREATETEXTURESPROC)reset_proc("glCreateTextures");g->storage=(PFNGLTEXTURESTORAGE2DPROC)reset_proc("glTextureStorage2D");g->upload=(PFNGLTEXTURESUBIMAGE2DPROC)reset_proc("glTextureSubImage2D");g->parameter=(PFNGLTEXTUREPARAMETERIPROC)reset_proc("glTextureParameteri");g->level=(PFNGLGETTEXTURELEVELPARAMETERIVPROC)reset_proc("glGetTextureLevelParameteriv");g->delete_textures=(void(APIENTRY*)(GLsizei,const GLuint*))reset_proc("glDeleteTextures");
+ g->image=(PFNGLGETTEXTUREIMAGEPROC)reset_proc("glGetTextureImage");
  local_max_units=0;c->gl.integer(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,&local_max_units);
  if(!g->binding.bind_unit||!g->binding.is_texture||local_max_units<1||local_max_units>4096||local_private_serial==UINT64_MAX)return 0;
+#ifdef CV_LOCAL_SKIN_PACKS
+ CvLocalSkinPixels pixels={0};int copied=CvLocalSkinCopy(local_counts[5],GetTickCount64(),&pixels),created=0;
+ if(copied){created=CvLocalTextureCreatePixels(g,c->handle,c->group,++local_private_serial,pixels.width,pixels.height,pixels.pixels,pixels.bytes,&local_private_texture);if(created)local_pack_revision=pixels.revision;}
+ AcquireSRWLockExclusive(&gate);CvProgramAuditLocalSkin(copied?&pixels:NULL,created?local_private_texture.texture:0,copied?(created?0:2):1);ReleaseSRWLockExclusive(&gate);CvLocalSkinFree(&pixels);return created;
+#else
  return CvLocalTextureCreate(g,c->handle,c->group,++local_private_serial,&local_private_texture);
+#endif
 }
 static void local_cleanup(void){
  if(!local_private_texture.live||local_cleanup_attempted)return;

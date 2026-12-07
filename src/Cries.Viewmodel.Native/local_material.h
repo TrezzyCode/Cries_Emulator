@@ -38,6 +38,7 @@ typedef struct {
  PFNGLTEXTUREPARAMETERIPROC parameter;
  PFNGLGETTEXTURELEVELPARAMETERIVPROC level;
  void(APIENTRY *delete_textures)(GLsizei,const GLuint*);
+ PFNGLGETTEXTUREIMAGEPROC image;
 } CvLocalTextureGl;
 typedef struct {uint64_t context,group,generation;uint32_t texture,live;} CvLocalTexture;
 /* Fixed self-authored 4x4 RGBA checker for owned fixtures and an explicitly
@@ -47,6 +48,10 @@ typedef struct {uint64_t context,group,generation;uint32_t texture,live;} CvLoca
    creation can retain a nonzero ownership record; never use it for drawing.
    A successful creation is not authorization to use it on any game draw. */
 int CvLocalTextureCreate(const CvLocalTextureGl *gl,uint64_t context,uint64_t group,uint64_t generation,CvLocalTexture *out);
+/* Cold immutable RGBA8 upload from an already validated owned CPU snapshot.
+   <=512 per side and <=1MiB, exact tight rows; own-texture byte readback checks
+   the upload once. No file/image decoder or per-draw readback here. */
+int CvLocalTextureCreatePixels(const CvLocalTextureGl *gl,uint64_t context,uint64_t group,uint64_t generation,uint32_t width,uint32_t height,const unsigned char *rgba,size_t bytes,CvLocalTexture *out);
 /* Caller supplies verified same-share-group context and a quiescent owner. */
 int CvLocalTextureDestroy(const CvLocalTextureGl *gl,uint64_t context,uint64_t group,uint64_t generation,CvLocalTexture *texture);
 #endif

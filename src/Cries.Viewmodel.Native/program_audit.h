@@ -29,6 +29,10 @@ void CvProgramAuditTrim(const CvRenderTrim *state);
 void CvProgramAuditTrimInvalidated(const char *name);
 #ifdef CV_LOCAL_MATERIAL_PREVIEW
 void CvProgramAuditLocalMaterial(const uint64_t counters[6],const uint32_t state[4]);
+#ifdef CV_LOCAL_SKIN_PACKS
+#include "local_skin_channel.h"
+void CvProgramAuditLocalSkin(const CvLocalSkinPixels *pixels,uint32_t texture,uint32_t reason);
+#endif
 #endif
 void CvProgramCatalogRefresh(CvObserver *observer);
 void CvProgramAuditCache(CvResetCache *cache);

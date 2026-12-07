@@ -1,5 +1,40 @@
 # Development
 
+## Independent local appearance packs (experimental)
+
+The importer currently targets one reviewed stock-rifle first-person material. It accepts an ordinary local directory containing `manifest.json` and an opaque, noninterlaced 256x256 RGB/RGBA8 `albedo.png`. See the self-authored example in `assets/local-skins/cries-uv-demo-v1` and the live acceptance/limits in `docs/RENDER-PERFORMANCE.md`. Exported CS2 textures will generally need offline UV/material adaptation; this importer does not replace a mesh, rig, animation or inventory ID.
+
+Schema 1 requires exactly these manifest fields:
+
+```json
+{
+  "schema": 1,
+  "id": "my-rifle-pack-v1",
+  "name": "My local rifle appearance",
+  "target": "stock-rifle-material-v1",
+  "image": "albedo.png",
+  "width": 256,
+  "height": 256,
+  "format": "rgba8",
+  "imageOrigin": "top-left",
+  "sha256": "<64 hexadecimal characters: SHA256 of albedo.png>",
+  "colorSpace": "raw"
+}
+```
+
+`imageOrigin` can be `top-left` or `bottom-left`; published native pixel rows are normalized to GL bottom-left order. IDs use lowercase ASCII letters/digits/hyphens (up to 48 characters), excluding Windows reserved device names. Pack IDs are immutable: create a new version ID for changed contents. Unsupported metadata, dimensions, format/opacity, missing files or mismatched hashes refuse loading and preserve original rendering. Packs cannot contain executable instructions, shader code, arbitrary resource paths or configurable material-admission fingerprints.
+
+Validate/import with the ordinary-user backend helper (no administrator privileges required for these asset directories):
+
+```powershell
+& 'D:\Cries.prj\scripts\Import-CriesLocalSkin.ps1' -SourceDirectory 'C:\MySkins\my-rifle-pack-v1' -ValidateOnly
+& 'D:\Cries.prj\scripts\Import-CriesLocalSkin.ps1' -SourceDirectory 'C:\MySkins\my-rifle-pack-v1' -Select
+```
+
+The helper uses Windows PowerShell 5.1/.NET Framework and delegates automatically when invoked through PowerShell 7. Import copies only the two validated files to `D:\Cries.prj\local-skins\packs\<id>`; `-Select` updates only `profiles/local-skins/selection.json`, backing up a previous selection. It does not enable a preview, restart an emulator, change game files or modify viewmodel/keymap values. Personal packs and selection files remain ignored by Git; only the authored example is public.
+
+The current installed pack-capable build still uses an explicit fresh 12.5-second development preview. Missing/invalid selection never falls back to the embedded checker. A permanent user-facing enable/import/select flow requires a separately approved UI preview and further lifetime validation. Do not present it as completed here. Pair `-LocalSkinPacks` with `-LocalMaterialPreview -WeaponMaterialSamples -MaterialSamples -DrawCensus` for candidate builds; use fresh output IDs and the current source catalog/player package. `Test-CriesLocalSkinPack.ps1 -OutputDirectory <fresh-directory>` exercises import, the actual managed-to-native pixel channel, GPU upload/restore and audit provenance in owned processes.
+
 ## Layout
 
 - `src/Cries.MacDesktop`: WPF desktop, unified settings and native input bridge.
