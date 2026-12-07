@@ -29,10 +29,13 @@ def projection(width,height,degrees):
             0,0,(far+near)/(far-near),1, 0,0,-2*far*near/(far-near),0]
 
 
-def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees):
+def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees,attachment_basis='source2-export'):
     if not 2 <= frames <= 120:
         raise ValueError('Diagnostic frame budget')
     tracks,duration=g.tracks(animations,clip)
+    if attachment_basis not in ('source2-export','direct'):
+        raise ValueError('Explicit diagnostic attachment convention required')
+    inverse_basis=g.source2_viewmodel_basis_inverse(arms,weapon,tracks) if attachment_basis=='source2-export' else g.IDENTITY
     arm_parts,weapon_parts=g.geometry(arms),g.geometry(weapon)
     if len(arm_parts)+len(weapon_parts)>8:
         raise ValueError('Diagnostic part budget')
@@ -63,7 +66,7 @@ def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees):
         payload.extend(struct.pack('<'+'I'*len(indices),*indices))
         for frame in range(frames):
             world=weapon_world[frame] if is_weapon else arm_world[frame]
-            attach=arm_world[frame][anchor[0]] if is_weapon else None
+            attach=g.pose_math.multiply(arm_world[frame][anchor[0]],inverse_basis) if is_weapon else None
             for matrix in g.skin_matrices(part,world,attach):
                 payload.extend(struct.pack('<16f',*column_major(matrix)))
         if len(payload)>64*1024*1024:
@@ -71,6 +74,7 @@ def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees):
         report.append(dict(part=index+1,weapon=is_weapon,vertices=len(vertices),triangles=len(indices)//3,bones=bones))
     return bytes(payload),dict(schema=1,clip=clip,durationSeconds=duration,frames=frames,parts=report,
                                width=width,height=height,projectionDegrees=degrees,
+                               attachmentBasis=attachment_basis,basisInverse=inverse_basis,
                                geometryUpload='Once',perFrameUpload='Bone matrices only',
                                scope='Private diagnostic, sampled clip palettes; no game action synchronization, full IK or final materials',runtimeChanged=False)
 
@@ -83,12 +87,13 @@ if __name__=='__main__':
     p.add_argument('--width',type=int,default=720)
     p.add_argument('--height',type=int,default=480)
     p.add_argument('--fov',type=float,default=70)
+    p.add_argument('--attachment-basis',choices=('source2-export','direct'),default='source2-export')
     args=p.parse_args()
     try:
         out=Path(args.output)
         if out.exists() or out.is_symlink():
             raise ValueError('New private output directory required')
-        payload,report=compile_scene(g.Gltf.read(args.arms),g.Gltf.read(args.weapon),g.Gltf.read(args.animations),args.clip,args.frames,args.width,args.height,args.fov)
+        payload,report=compile_scene(g.Gltf.read(args.arms),g.Gltf.read(args.weapon),g.Gltf.read(args.animations),args.clip,args.frames,args.width,args.height,args.fov,args.attachment_basis)
         report.update(bytes=len(payload),sha256=hashlib.sha256(payload).hexdigest())
         out.mkdir(parents=True)
         (out/'scene.cgs').write_bytes(payload)

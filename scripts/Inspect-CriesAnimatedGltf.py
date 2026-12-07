@@ -263,6 +263,28 @@ def skin_matrices(part, world, attachment=None):
     return result
 
 
+def source2_viewmodel_basis_inverse(arms, weapon, animation):
+    """Cancel ONE duplicated export basis at the weapon mount, not in skin binds.
+
+    This explicitly recognizes the checked Source2Viewer candidate convention.
+    It is not an arbitrary-rig retargeter. The fixed rotation is independently
+    verified from root_motion and weapon tracks; source locals/IBMs stay intact.
+    See the resource author's documented independent arm/weapon export setup:
+    https://github.com/apich/cs2-web/blob/main/client/viewmodel.js
+    """
+    arm_names={n.get('name') for n in arms.doc['nodes']}
+    weapon_names={n.get('name') for n in weapon.doc['nodes']}
+    if not {'root_motion','wpn','hand_R'} <= arm_names or not {'weapon','weapon_offset'} <= weapon_names:
+        raise ValueError('Source2 viewmodel basis requires explicit known rig nodes')
+    reference=(-.5,-.5,-.5,.5)
+    for name in ('root_motion','weapon'):
+        track=animation.get((name,'rotation'))
+        if track is None or any(1-abs(sum(x*y for x,y in zip(reference,q)))>1e-7 for q in track[1]):
+            raise ValueError('Unrecognized or animated export basis; no automatic correction')
+    basis=pose_math.pose_matrix([0,0,0]+list(reference))
+    return [[basis[j][i] if i<3 and j<3 else (1 if i==j else 0) for j in range(4)] for i in range(4)]
+
+
 def inspect(model, animation_asset, name):
     animation,duration = tracks(animation_asset,name)
     parts = geometry(model)
