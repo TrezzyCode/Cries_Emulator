@@ -1,5 +1,15 @@
 # Development
 
+## Offline source/UV inspection (not a skin importer)
+
+`scripts/Inspect-CriesSkinSource.py` requires Python 3 and Pillow. It accepts an explicit embedded VPK v2 resource, a static uncompressed GLB v2 and an existing raw 120x120 RGBA reference preview, and writes diagnostic PNGs/JSON into a **new private output directory**. It never selects/imports a runtime pack or modifies game assets. Run `scripts/Test-CriesSkinSource.py` for authored binary fixtures.
+
+```text
+python scripts/Inspect-CriesSkinSource.py --vpk <local.vpk> --entry <internal.vtf> --glb <static.glb> --reference-preview <local.rgba> --reference-origin bottom-left --output <new-private-directory>
+```
+
+The deliberately narrow decoder handles single-frame/single-mip VTF 7.3/7.4 BC2/BC3. It checks selected-entry CRC and resource/buffer/accessor bounds; other representations refuse. RGB and alpha are exported separately because Source alpha can encode material data rather than opacity. The three-panel image compares **separate sources**, not a proven source-model/texture pair. The existing SO2 thumbnail contains no target mesh/UV data; accurate target baking remains unavailable. No generated third-party/game images or binaries belong in the public repository. See the offline findings in `docs/RENDER-PERFORMANCE.md`.
+
 ## Independent local appearance packs (experimental)
 
 The importer currently targets one reviewed stock-rifle first-person material. It accepts an ordinary local directory containing `manifest.json` and an opaque, noninterlaced 256x256 RGB/RGBA8 `albedo.png`. See the self-authored example in `assets/local-skins/cries-uv-demo-v1` and the live acceptance/limits in `docs/RENDER-PERFORMANCE.md`. Exported CS2 textures will generally need offline UV/material adaptation; this importer does not replace a mesh, rig, animation or inventory ID.
