@@ -1,5 +1,15 @@
 # Render observer diagnostic overhead
 
+## Dedicated GPU skinned-model playback — 2026-12-07
+
+The offline clay animation now has a separate real OpenGL implementation. Private meshes/VAO/shaders/UBO are allocated once; the vertex shader performs four-weight skeletal skinning. Per-frame changes are palette matrices and the diagnostic's own projection/color. No mesh or game buffer is rewritten per frame. This module is **not linked into the current game proxy** and makes no original-draw replacement or source-to-SO2 action decision.
+
+The final authored fixture passed **12 CPU bounds checks / 81 actual GPU checks**. It compares full framebuffer bytes with independently CPU-transformed geometry for mixed rotation/translation bones, checks invalid-pose refusal and unchanged sentinel buffers, verifies program/VAO and ranged/base/zero indexed UBO plus generic binding restoration, preserves an outstanding GL error, and refuses a missing context without deleting live resources. The default source/CI path compiles GPU tests but records their execution as not-run; only the explicit workstation `-Gpu` run establishes these GPU results. The full default source suite and **32 focused offline tests** pass.
+
+The downloaded candidate's **knife inspect and M4 reload** were then drawn by the GPU in a dedicated invisible context, **32 frames each / four parts each**. The final executable verifies current binding restoration after every frame and reports 500 diagnostic checks per scene; these counts are not frame-rate measurements or game acceptance. All 32 raw image hashes differ within each animation. Re-running with the final binding-handling implementation reproduced all earlier image bytes. The actual palette upload totals are **10,176 bytes/frame for knife+hands and 10,432 bytes/frame for M4+hands**. Existing geometry/index data stays resident during each isolated playback. Generated frames show the hands and model together, with depth testing and simple clay lighting.
+
+This validates GPU playback math and a limited binding transaction in an owned context. Original host draw interception, complete shared-context state/ownership/callback/query handling, SO2 action recognition and cancellation, twist/IK reconstruction and final materials remain unresolved. The GPU paths are not automatically suitable for the performance preset, and no game FPS gain or final real-time playback cost is claimed. Current mesh-capture-04 installation, game files, viewmodel settings and keymap were not modified. Private compiled scene data, derived frames and downloaded assets remain excluded from source publication.
+
 ## Animated weapon/hand offline playback — 2026-12-07
 
 The requested scope includes matching CS knife models, grip and draw/attack/inspect, plus shared gun variants and draw/fire/reload/inspect. This is a future complete first-person model/animation feature: the current PNG preview and FOV projection cannot themselves provide new geometry or animation.

@@ -1,5 +1,17 @@
 # Development
 
+## Isolated GPU skinning diagnostic
+
+`skinned_preview.c/.h` is a **dedicated-context diagnostic**, not linked into the production producer/controller or admitted to game rendering. The caller owns the context, framebuffer and raster state. It creates private immutable vertex/index buffers, VAO, shaders and an 8 KiB palette UBO once, then uploads only the used bone matrices and its own projection/color uniforms per draw. The clay shader blends four joint transforms on the GPU. Its basic normal transform is a diagnostic approximation, not a final nonuniform-scale/PBR material implementation.
+
+Each draw restores the previously bound program, VAO, generic UBO binding and indexed binding 7 including its range. The helper leaves framebuffer, depth/blend/cull/scissor/texture/viewport settings to the dedicated-context caller; it neither clears depth nor suppresses original geometry. Wrong context, active transform feedback, malformed mesh/pose/weights/indices and uncertain binding values refuse. It performs no buffer/texture/pixel readback or GL error consumption. The **probe**, separately, reads images/buffers and GL errors as verification. Do not reuse this diagnostic as a shared-context production transaction without adding real ownership, concurrent routing, callback/query handling and fault recovery.
+
+`Test-CriesSkinnedPreview.ps1` compiles the probe and executes 12 CPU validation checks by default. `-Gpu` adds the actual OpenGL 4.5 fixture; absence of `-Gpu` explicitly records **not-run**, never a GPU pass. The owned fixture compares GPU skinning against CPU-pretransformed reference pixels using two mixed rotation/translation bones, verifies unchanged sentinel buffers/bindings, ranged/base/zero UBO cases, normal repeated draws, pending GL errors and context loss/recovery. It is included in the default source suite with explicit GPU opt-in.
+
+`Build-CriesSkinnedDiagnostic.py` compiles explicit private arms/weapon/animation GLBs into a **disposable diagnostic scene**, not an importable skin pack. It samples one named clip, binds the weapon to the arms' animated `wpn`, explicitly resets the package's normalization, and stores immutable vertices/indices plus bounded frame palettes. Limits: 8 parts, 120 frames, 128 bones per part, 65,536 vertices / 196,608 indices per part, 64 MiB total. The independent probe validates every record before creating resources and renders to an invisible owned window. The projection options apply only to that private diagnostic, never game/emulator resolution or performance settings.
+
+Four new authored compiler tests join the earlier 28 offline tests. GPU asset evidence is separate: 32 frames each of knife inspect and M4 reload render with actual depth testing and GPU skinning. Every frame verifies restoration; every raw frame digest differs, and the final executable reproduces all earlier frame bytes. Geometry is uploaded once, with 10,176 / 10,432 palette bytes per frame for these specific four-part samples. The isolated playback excludes final textures, twist/IK constraints, sequence blending, real-time game action detection and shared-host integration. No game FPS claim follows from it.
+
 ## Offline animated viewmodel research
 
 The user requests matching CS knife/gun animations and compatible hands. `PRODUCT.md` records the host-only boundary and synchronization requirements. No model/animation replacement is currently installed.

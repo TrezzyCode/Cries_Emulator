@@ -222,7 +222,7 @@ def geometry(model):
         inverse = model.accessor(skin['inverseBindMatrices'],'MAT4')
         if len(inverse) != len(joint_ids):
             raise ValueError('Inverse bind count')
-        for primitive in model.item(model.doc['meshes'],node['mesh'])['primitives']:
+        for primitive_id,primitive in enumerate(model.item(model.doc['meshes'],node['mesh'])['primitives']):
             if primitive.get('mode',4) != 4 or primitive.get('targets'):
                 raise ValueError('Only ordinary skinned triangles supported')
             attributes = primitive['attributes']
@@ -241,7 +241,7 @@ def geometry(model):
                 if any(type(j) is not int or not 0 <= j < len(joint_ids) for j in js) or any(not 0 <= w <= 1 for w in ws) or abs(sum(ws)-1)>.002:
                     raise ValueError('Skin joint/weight values')
                 used.update(joint_ids[j] for j,w in zip(js,ws) if w > 0)
-            result.append(dict(node=node_id,positions=position,joints=joints,weights=weights,
+            result.append(dict(node=node_id,primitive=primitive_id,positions=position,joints=joints,weights=weights,
                                indices=indices,jointNodes=joint_ids,inverseBind=[matrix(x) for x in inverse],
                                weightedBones=sorted(model.doc['nodes'][i].get('name','') for i in used)))
     if not result or len(result)>16:
