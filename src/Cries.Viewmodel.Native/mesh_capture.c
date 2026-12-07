@@ -25,9 +25,13 @@ int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
  if(!s||s->payload)goto done;memset(s,0,sizeof(*s));s->reason=CV_MESH_REQUEST;
  if(!g||!r||!g->current||!g->integer||!g->enabled||!g->attribute||!g->indexed||!g->indexed64||!g->buffer_i||!g->buffer_i64||!g->read||!r->validate||!r->context||!r->program||r->mode!=GL_TRIANGLES||!r->count||r->count>196608||r->count%3||r->position<0||r->position>=32||r->uv<0||r->uv>=32||r->position==r->uv)goto done;
  s->reason=CV_MESH_OWNER;if(!r->validate(r->owner)||(uint64_t)(uintptr_t)g->current()!=r->context)goto done;
- s->reason=CV_MESH_STATE;GLint program=-1,vao=-1,feedback=-1,max_attribs=-1;
+ s->reason=CV_MESH_STATE;GLint program=-1,vao=-1,feedback=-1,max_attribs=-1,profile=-1;
  g->integer(GL_CURRENT_PROGRAM,&program);g->integer(GL_VERTEX_ARRAY_BINDING,&vao);g->integer(GL_TRANSFORM_FEEDBACK_ACTIVE,&feedback);g->integer(GL_MAX_VERTEX_ATTRIBS,&max_attribs);
- if(program!=(GLint)r->program||vao<1||feedback!=0||max_attribs<1||r->position>=max_attribs||r->uv>=max_attribs||g->enabled(GL_PRIMITIVE_RESTART)||g->enabled(GL_PRIMITIVE_RESTART_FIXED_INDEX))goto done;
+ g->integer(GL_CONTEXT_PROFILE_MASK,&profile);s->state[0]=program;s->state[1]=vao;s->state[2]=feedback;s->state[3]=max_attribs;s->state[4]=profile;s->state[5]=(int32_t)r->legacy_creation;
+ /* Compatibility profile's default VAO is valid for current-state getters;
+    a core profile's unbound VAO is not. Never create or bind a replacement. */
+ int compatible=profile==GL_CONTEXT_COMPATIBILITY_PROFILE_BIT;if(profile==0&&r->legacy_creation==1){GLint flags=-1;g->integer(GL_CONTEXT_FLAGS,&flags);compatible=flags>=0&&(flags&GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT)==0;}
+ if(r->legacy_creation>1||program!=(GLint)r->program||vao<0||(vao==0&&!compatible)||feedback!=0||max_attribs<1||r->position>=max_attribs||r->uv>=max_attribs||g->enabled(GL_PRIMITIVE_RESTART)||g->enabled(GL_PRIMITIVE_RESTART_FIXED_INDEX))goto done;
  s->vao=(uint32_t)vao;s->reason=CV_MESH_LAYOUT;
  if(!attr(g,(GLuint)r->position,&s->position,0)||!attr(g,(GLuint)r->uv,&s->uv,1))goto done;
  if(r->type){

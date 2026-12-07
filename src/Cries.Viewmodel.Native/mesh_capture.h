@@ -14,11 +14,11 @@ typedef struct {
  PFNGLGETNAMEDBUFFERPARAMETERIVPROC buffer_i;PFNGLGETNAMEDBUFFERPARAMETERI64VPROC buffer_i64;PFNGLGETNAMEDBUFFERSUBDATAPROC read;
 } CvMeshGl;
 typedef struct {uint32_t buffer,type,size,stride,relative,binding;uint64_t offset;} CvMeshAttribute;
-typedef struct {uint64_t context;uint32_t program,mode,count,type;uint64_t offset;int32_t first,position,uv;int(*validate)(void*);void *owner;} CvMeshRequest;
+typedef struct {uint64_t context;uint32_t program,mode,count,type;uint64_t offset;int32_t first,position,uv;int(*validate)(void*);void *owner;unsigned legacy_creation;} CvMeshRequest;
 /* Payload: vertex_count tightly packed float XYZUV records, followed by
    index_count uint32 indices rebased to source_first. Submitted draw space;
    not necessarily an undeformed mesh or a whole assembled weapon. */
-typedef struct {uint32_t reason,vao,ebo,vertex_count,index_count,source_first,vertex_bytes,index_bytes;CvMeshAttribute position,uv;unsigned char *payload;} CvMeshSnapshot;
+typedef struct {uint32_t reason,vao,ebo,vertex_count,index_count,source_first,vertex_bytes,index_bytes;CvMeshAttribute position,uv;unsigned char *payload;int32_t state[6];} CvMeshSnapshot;
 int CvMeshRead(const CvMeshGl*,const CvMeshRequest*,CvMeshSnapshot*);
 void CvMeshFree(CvMeshSnapshot*);
 #endif

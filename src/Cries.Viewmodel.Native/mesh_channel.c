@@ -25,6 +25,6 @@ int CvMeshChannelPublish(uint64_t deadline,uint64_t request,const CvExecutableId
  put32(36,s->reason);put64(40,request);put64(48,now);put32(56,bytes);put32(60,draw->mode);memcpy(view+64,hash,32);memcpy(view+96,identity->vertex,32);memcpy(view+128,identity->fragment,32);
  put64(160,draw->context);put64(168,identity->identity.share_group);put64(176,identity->identity.context_generation);put32(184,draw->program);put32(188,s->vao);put32(192,s->ebo);put32(196,texture);
  put32(200,s->vertex_count);put32(204,s->index_count);put32(208,s->source_first);put32(212,draw->type);put32(216,s->vertex_bytes);put32(220,s->index_bytes);put64(232,identity->identity.program_generation);put64(240,identity->identity.link_generation);memcpy(view+256,&s->position,sizeof(s->position));memcpy(view+288,&s->uv,sizeof(s->uv));memcpy(view+320,digest,32);
- memcpy(view+352,texture_transform,16);if(bytes)memcpy(view+CV_MESH_HEADER,s->payload,bytes);MemoryBarrier();InterlockedExchange((volatile LONG*)(view+32),(LONG)++sequence);okay=1;
+ memcpy(view+352,texture_transform,16);memcpy(view+368,s->state,24);if(bytes)memcpy(view+CV_MESH_HEADER,s->payload,bytes);MemoryBarrier();InterlockedExchange((volatile LONG*)(view+32),(LONG)++sequence);okay=1;
 done:SetLastError(saved);return okay;
 }
