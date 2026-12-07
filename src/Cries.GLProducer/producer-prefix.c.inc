@@ -16,6 +16,11 @@ static CvTrimWriteCache trim_write_cache;
 static unsigned trim_operation_for_tag[512];
 static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t *binding);
 static void trim_write_proof(CvTrimFramebufferProof *proof);
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+#include "local_material.h"
+#include "local_material_policy.h"
+static void local_material_learn(const CvExecutableIdentity *identity,const CvTexturePreview *texture,int location);
+#endif
 #endif
 #endif
 #ifdef CV_TRAINING_PREVIEW

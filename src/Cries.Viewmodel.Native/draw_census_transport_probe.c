@@ -27,6 +27,11 @@ int main(int argc,char **argv){
  CHECK(*(uint32_t*)(row+132)==3&&*(uint64_t*)(row+176)==1001&&*(uint64_t*)(row+184)==1);
  FILE *file=fopen(argv[1],"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,224,file)==224);fclose(file);
  CHECK(*(uint64_t*)(bytes+40)==0&&*(uint64_t*)(bytes+48)==0);
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+ uint64_t local_counts[6]={3,2,2,1,0,deadline};uint32_t local_state[4]={8,0,0,0};CvProgramAuditLocalMaterial(local_counts,local_state);serial=*(uint64_t*)(bytes+24);row=bytes+64+(size_t)((serial-1)%256)*65664;
+ CHECK(*(uint32_t*)(row+16)==13&&*(uint32_t*)(row+36)==64&&!memcmp(row+128,local_counts,48)&&!memcmp(row+176,local_state,16));
+ char local_path[32768];CHECK(snprintf(local_path,sizeof(local_path),"%s.local",argv[1])>0);file=fopen(local_path,"wb");CHECK(file!=NULL);CHECK(fwrite(row+128,1,64,file)==64);fclose(file);
+#endif
 #ifdef CV_MATERIAL_SAMPLES
  CvMaterialSample material={1,0,0,5,21,3,4,1,deadline,1,3,4,100,1,1,0};
  CvProgramAuditMaterialSample(&e,&material);serial=*(uint64_t*)(bytes+24);row=bytes+64+(size_t)((serial-1)%256)*65664;

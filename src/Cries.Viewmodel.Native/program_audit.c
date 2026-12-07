@@ -80,6 +80,9 @@ uint64_t CvProgramAuditTextureDeadline(void){return buffer?(uint64_t)Interlocked
 uint64_t CvProgramAuditTrimDeadline(void){return buffer?(uint64_t)InterlockedCompareExchange64((volatile LONG64*)(buffer+48),0,0):0;}
 void CvProgramAuditTrim(const CvRenderTrim *s){if(!s)return;_Static_assert(sizeof(CvTrimCopyInfo)==40,"Trim destination wire");_Static_assert(sizeof(CvTrimFramebufferInfo)==32,"Trim framebuffer wire");_Static_assert(sizeof(CvTrimAttachmentInfo)==48,"Trim attachment wire");unsigned char *p=begin(9,s->texture,s->executable.identity.context_generation,s->valid,s->unsafe,264);if(!p)return;memcpy(p+40,s->executable.vertex,32);memcpy(p+72,s->executable.fragment,32);memcpy(p+128,s,64);memcpy(p+192,&s->copy,40);memcpy(p+232,&s->parameters,40);memcpy(p+272,&s->framebuffer,32);memcpy(p+304,&s->attachment,48);memcpy(p+352,&s->upload,40);finish(p);}
 void CvProgramAuditTrimInvalidated(const char *name){size_t n=name?strnlen(name,96):0;if(!n||n>=96)return;unsigned char *p=begin(10,0,0,0,0,n);if(!p)return;memcpy(p+128,name,n);finish(p);}
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+void CvProgramAuditLocalMaterial(const uint64_t counts[6],const uint32_t state[4]){unsigned char *p=begin(13,state[0],0,state[2],1,64);if(p){memcpy(p+128,counts,48);memcpy(p+176,state,16);finish(p);}}
+#endif
 int CvProgramAuditTextureRequested(void){
  uint64_t deadline=CvProgramAuditTextureDeadline();if(!deadline)return 0;uint64_t now=GetTickCount64();return now<deadline&&deadline-now<=15000;
 }

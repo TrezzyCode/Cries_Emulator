@@ -124,12 +124,9 @@ static void application_prepare(ResetDraw *d){
  return;
 refuse:d->application_ready=0;InterlockedIncrement64(&application_state_refused);
 }
-static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+static void application_dispatch_core(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
  DWORD saved=GetLastError();
-#ifdef CV_RELEASE_VIEWMODEL
- render_texture_inspect();
-#endif
-#ifdef CV_RENDER_TRIM_PREVIEW
+#if defined(CV_RENDER_TRIM_PREVIEW) && !defined(CV_LOCAL_MATERIAL_PREVIEW)
  if(count&&*count>0&&!InterlockedCompareExchange(&application_faulted,0,0)&&render_trim_try(d)){GLsizei original=*count;*count=0;SetLastError(saved);dispatch(argument);DWORD after=GetLastError();*count=original;InterlockedIncrement64(&application_drawn);SetLastError(after);return;}
 #else
  (void)count;
@@ -146,6 +143,18 @@ static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argu
     explicit fault is for the owning host to stop its renderer/session. Actual
     game admission and owning-host fault handling are not provided by a fixture. */
  SetLastError(after);
+}
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+#include "producer-local-material.c.inc"
+#endif
+static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+#ifdef CV_RELEASE_VIEWMODEL
+ render_texture_inspect(d);
+#endif
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+ if(local_material_dispatch(d,dispatch,argument,count))return;
+#endif
+ application_dispatch_core(d,dispatch,argument,count);
 }
 #ifdef CV_TRAINING_PREVIEW
 static void training_status(ResetDraw *d){

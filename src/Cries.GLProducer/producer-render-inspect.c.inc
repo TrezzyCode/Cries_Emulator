@@ -7,7 +7,9 @@ static struct {uint64_t context,generation,link;GLuint texture;} texture_seen[48
 static unsigned texture_seen_count;static uint64_t texture_capture_deadline,texture_last_read;
 #ifdef CV_RENDER_TRIM_PREVIEW
 #include "render_trim_raw.h"
+#ifndef CV_LOCAL_MATERIAL_PREVIEW
 static GLint trim_sampler_location=-1;
+#endif
 static void trim_write_proof(CvTrimFramebufferProof *p){
  DWORD saved=GetLastError();memset(p,0,sizeof(*p));p->reason=CV_TRIM_FBO_CONTEXT;
  uint64_t deadline=CvProgramAuditTrimDeadline(),now=GetTickCount64();
@@ -50,13 +52,23 @@ static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t
 done:SetLastError(saved);return okay;
 }
 #endif
-static void render_texture_inspect(void){
+static void render_texture_inspect(ResetDraw *draw){
  if(!CvProgramAuditTextureRequested())return;
  DWORD saved=GetLastError();CvProgramDiagnostic d;memset(&d,0,sizeof(d));
  AcquireSRWLockExclusive(&gate);
- int okay=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&CvObserverCurrentRole(observer,thread_id())==0&&CvObserverDiagnosticProgram(observer,thread_id(),&d,sizeof(d));
+ int okay=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&CvObserverCurrentRole(observer,thread_id())==
+#ifdef CV_WEAPON_MATERIAL_SAMPLES
+ CV_WEAPON;
+ okay=okay&&draw&&draw->application_candidate&&draw->training_qualified&&draw->request.facts.role==CV_WEAPON&&CvObserverDiagnosticProgram(observer,thread_id(),&d,sizeof(d))&&!memcmp(&draw->executable,&d.executable,sizeof(d.executable));
+#else
+ 0&&CvObserverDiagnosticProgram(observer,thread_id(),&d,sizeof(d));(void)draw;
+#endif
  ReleaseSRWLockExclusive(&gate);
- if(!okay||d.facts.current_framebuffer||d.depth_test!=1||d.depth_write!=0||(d.depth_function!=GL_LESS&&d.depth_function!=GL_LEQUAL)||d.color[0]!=1||d.color[1]!=1||d.color[2]!=1)goto done;
+ if(!okay||d.facts.current_framebuffer||d.depth_test!=1||
+#ifndef CV_WEAPON_MATERIAL_SAMPLES
+ d.depth_write!=0||
+#endif
+ (d.depth_function!=GL_LESS&&d.depth_function!=GL_LEQUAL)||d.color[0]!=1||d.color[1]!=1||d.color[2]!=1)goto done;
  ResetContext *c=NULL;for(unsigned i=0;i<RESET_CONTEXTS;i++)if(reset_contexts[i].ready&&reset_contexts[i].generation==d.executable.identity.context_generation&&reset_contexts[i].group==d.executable.identity.share_group){c=&reset_contexts[i];break;}
  if(!c||c->handle!=(uint64_t)(uintptr_t)actual_current()||c->caps.major<4||(c->caps.major==4&&c->caps.minor<5))goto done;
  uint64_t deadline=CvProgramAuditTextureDeadline();
@@ -88,12 +100,16 @@ static void render_texture_inspect(void){
  if(okay&&CvProgramAuditTextureRequested()){
   CvProgramAuditTexture(&d.executable,&result);
 #ifdef CV_RENDER_TRIM_PREVIEW
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+  local_material_learn(&d.executable,&result,location);
+#else
   if(CvTrimLearn(&render_trim,&d.executable,&result,GetTickCount64()))trim_sampler_location=location;
+#endif
 #endif
  }
 done:SetLastError(saved);
 }
-#ifdef CV_RENDER_TRIM_PREVIEW
+#if defined(CV_RENDER_TRIM_PREVIEW) && !defined(CV_LOCAL_MATERIAL_PREVIEW)
 static int render_trim_try(ResetDraw *draw){
  static uint64_t last_deadline,finished_deadline,last_report;uint64_t deadline=CvProgramAuditTrimDeadline();
  if(!deadline){if(last_deadline){CvProgramAuditTrim(&render_trim);finished_deadline=last_deadline;last_deadline=0;}return 0;}

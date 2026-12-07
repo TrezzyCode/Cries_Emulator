@@ -27,6 +27,9 @@ void CvProgramAuditTexture(const CvExecutableIdentity *identity,const CvTextureP
 uint64_t CvProgramAuditTrimDeadline(void);
 void CvProgramAuditTrim(const CvRenderTrim *state);
 void CvProgramAuditTrimInvalidated(const char *name);
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+void CvProgramAuditLocalMaterial(const uint64_t counters[6],const uint32_t state[4]);
+#endif
 void CvProgramCatalogRefresh(CvObserver *observer);
 void CvProgramAuditCache(CvResetCache *cache);
 void CvProgramAuditResetPacket(const CvResetPacket *packet,int hit,int can_learn);
