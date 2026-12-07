@@ -1,5 +1,19 @@
 # Render observer diagnostic overhead
 
+## Animated weapon/hand offline playback — 2026-12-07
+
+The requested scope includes matching CS knife models, grip and draw/attack/inspect, plus shared gun variants and draw/fire/reload/inspect. This is a future complete first-person model/animation feature: the current PNG preview and FOV projection cannot themselves provide new geometry or animation.
+
+The existing Source 1 packages contain **49 bones / 6 knife clips** and **55 bones / 14 rifle clips**, including sectioned animations. All 20 local clips decoded within the supported subset. The six knife sequences contain no independent inspect; their identity to original Valve motion is unverified. Reference hierarchy times inverse bind checked within approximately 5.3e-6 / 8.6e-6 of identity. Full sequence/events/IK are not evaluated.
+
+The user authorized online searching. [cs2-web's source/asset description](https://github.com/apich/cs2-web/blob/main/docs/ASSETS.md) and checksum index exposed a more useful Source-derived candidate set. Its checked index is `a288a77f740f2483` (4,283 entries; the full mirror was not fetched). Only **animations.glb, arms.glb, karambit-sapphire.glb and m4a1-printstream.glb**, totalling **34,978,740 bytes**, were downloaded privately and size/SHA256 verified. The animation GLB has **188 clips / 124 uniquely named nodes** and no meshes. Knife tracks include draw, two light attacks, heavy, idle and inspect; M4 includes draw/idle/inspect/reload/fire. The author's recorded CS2-export provenance remains a source statement, not verified identity to an original local game installation.
+
+Actual private clay GIFs now show **knife draw/light attack/inspect (86 sampled frames)** and **M4 draw/fire/reload (56 sampled frames)**. Both use exported hands, weapon weights, sampled curves and the hands' animated `wpn` attachment, with normalization explicitly reset. The knife model has 12,228 vertices / 13,938 triangles; its weighted weapon bone matches a track. M4's weighted bolt/clip/silencer/trigger/weapon-offset bones also have tracks. Representative generated frames show the hands and weapon together. This is diagnostic playback, not acceptance of every grip, frame or source motion.
+
+Four weighted forearm twist bones have no direct track. Twist/IK constraints, final materials/depth handling, SO2 action detection/cancellation/weapon-switch/death/ADS synchronization and transactional original-draw replacement remain unresolved. Host readback or physical keys alone are not authoritative game-action evidence. Existing F1/FOV/stickers/crosshair and game files remain outside these offline changes; the installed runtime stays mesh-capture-04. No FPS gain, final visual fidelity or live animated replacement is claimed.
+
+The new tools and previous source inspectors pass **28 authored offline tests**. No native/GL production code changed. Resources, poses and generated GIFs remain private; only authored code, tests and sanitized results are synchronized.
+
 ## Paired CS source geometry and target atlas review — 2026-12-07
 
 Offline inspection now resolves a matched Source 1 model/material set from the previously downloaded M4A1-S base VPK and separate Printstream VPK. The three model files share checksum `3694157051`; the model's `rif_m4a1_s` material and case-normalized search directory resolve the skin VMT and its exact base VTF. The authored limited decoder exports only the requested material: **25,771 vertices / 23,846 triangles across source body groups 36, 37 and 38**. The other glove/sleeve groups and duplicated pearl-material groups remain excluded. The original file's 231,641 vertices across 42 body groups must not be called the cost of one rendered gun. Source positions, normals, UVs and bone weights are available, but no target rig/animation mapping is established.
