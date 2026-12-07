@@ -39,6 +39,11 @@ int CvSubmittedBegin(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t 
 }
 void CvSubmittedEnd(CvSubmittedTransform *c){if(c){c->deadline=0;clear_values(c);}}
 void CvSubmittedInvalidate(CvSubmittedTransform *c){if(c){broken(c);c->interface_known=0;c->location_mask=0;c->other_count=0;}}
+int CvSubmittedRecontext(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t now){
+ if(!c||!c->bound||c->bad)return 0;
+ if(!key_valid(key)||now<c->clock||key->share_group!=c->key.share_group||key->program_generation!=c->key.program_generation||key->link_generation!=c->key.link_generation||key->program!=c->key.program){CvSubmittedInvalidate(c);return 0;}
+ c->clock=now;if(key->context_generation!=c->key.context_generation){clear_values(c);c->key=*key;}return 1;
+}
 void CvSubmittedInterface(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t sequence,uint64_t now,const char *name,unsigned type,int size){
  if(!event(c,key,sequence,now)||!name)return;
  if(strcmp(name,base)&&strcmp(name,names[0]))return;

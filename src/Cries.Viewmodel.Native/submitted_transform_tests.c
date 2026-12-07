@@ -41,6 +41,11 @@ int main(void){
   CHECK(!read(13));CHECK(CvSubmittedBind(&c,&key,1,14));CHECK(c.columns==0&&!c.interface_known);
  }
  init(1);full(11);CvSubmittedUnknown(&c,&key,++serial,12);CHECK(!read(12));full(13);CHECK(read(13));
+ init(1);full(11);CHECK(read(11));CvSubmittedKey shared=key;shared.context_generation++;
+ CHECK(CvSubmittedRecontext(&c,&shared,12));CHECK(c.columns==0&&c.location_mask==15&&c.interface_known&&c.deadline==12510);
+ CHECK(!CvSubmittedRead(&c,&shared,12,&out));CvSubmittedUniform4(&c,&shared,++serial,13,loc[0],4,matrix);CHECK(CvSubmittedRead(&c,&shared,13,&out));CHECK(!memcmp(out.matrix,matrix,64));
+ CHECK(CvSubmittedRecontext(&c,&shared,14));CHECK(CvSubmittedRead(&c,&shared,14,&out));shared.share_group++;
+ CHECK(!CvSubmittedRecontext(&c,&shared,15));CHECK(c.bad&&!c.location_mask&&!c.interface_known);
  init(1);full(11);CHECK(read(11));CvSubmittedInvalidate(&c);CHECK(!read(12)&&c.bad&&!c.location_mask&&!c.interface_known);full(13);CHECK(!read(13));CHECK(!CvSubmittedBegin(&c,&key,14,100));
  init(1);full(11);CvSubmittedUniform4(&c,&key,serial,12,loc[0],4,poison);CHECK(!read(12)&&c.bad);
  init(1);full(11);CHECK(!read(9)&&c.bad);

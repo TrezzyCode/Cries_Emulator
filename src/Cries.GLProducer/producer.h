@@ -23,6 +23,14 @@ CV_API int CvProducerStart(const CvObservedCatalog *diagnostic_catalog,size_t co
 CV_API FARPROC CvProducerResolve(const char *name,FARPROC original);
 CV_API void CvProducerStop(void);
 CV_API int CvProducerReportGet(CvProducerReport *report,size_t bytes);
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+/* Optional diagnostic resolver-seam build only, not a runtime control channel.
+   Read must execute on the actual owning GL thread. Coverage loss refuses the
+   whole result; these calls never enable input, a transform or an animation. */
+CV_API int CvProducerSubmittedBegin(uint64_t duration_ms);
+CV_API void CvProducerSubmittedEnd(void);
+CV_API int CvProducerSubmittedRead(CvSubmittedSnapshot *out,size_t bytes);
+#endif
 typedef struct {uint32_t kind;char name[96];uint64_t requests;} CvResolvedSymbol;
 CV_API unsigned CvProducerSymbolCount(void);
 CV_API unsigned CvProducerSymbolOverflow(void);

@@ -52,12 +52,18 @@ typedef struct {
  int other_locations[32],other_count;
  float matrix[16];
  unsigned char linked_vertex[32],linked_fragment[32];int linked_sources;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedTransform submitted;uint64_t submitted_epoch;
+#endif
 } Program;
 typedef struct {unsigned char vertex[32],fragment[32];char matrix_name[NAME];unsigned role,accepted;} Catalog;
 struct CvObserver {
  uint64_t serial,sequence;
  int lost;unsigned loss_reason,reset_failure;size_t count;Catalog catalog[CATALOG];
  uint64_t camera_recoveries;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ uint64_t submitted_epoch,submitted_deadline,submitted_clock;
+#endif
  Context contexts[CONTEXTS];Thread threads[THREADS];Shader shaders[SHADERS];Program programs[PROGRAMS];
 };
 static void loss(CvObserver *o,unsigned reason){if(o){if(!o->lost)o->loss_reason=reason;o->lost=1;}}
@@ -83,7 +89,11 @@ static Context *current(CvObserver *o,uint64_t thread){if(o&&!o->lost)for(unsign
 static Program *program(CvObserver *o,Context *c,uint32_t handle){if(c&&handle)for(unsigned i=0;i<PROGRAMS;i++)if(o->programs[i].handle==handle&&o->programs[i].group==c->group)return &o->programs[i];return NULL;}
 static Program *active(CvObserver *o,Context *c){if(!c||c->active<0)return NULL;Program *p=&o->programs[c->active];return p->handle&&p->group==c->group?p:NULL;}
 static Shader *shader(CvObserver *o,Context *c,uint32_t handle){if(c&&handle)for(unsigned i=0;i<SHADERS;i++)if(o->shaders[i].handle==handle&&o->shaders[i].group==c->group)return &o->shaders[i];return NULL;}
-static void invalidate_program(Program *p){if(p){p->confirmed=0;p->match=p->pending_match=-1;p->link_status=-1;p->interface_known=0;p->interface_bad=0;p->location_mask=p->matrix_mask=0;p->other_count=0;p->linked_sources=0;}}
+static void invalidate_program(Program *p){if(p){
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedInvalidate(&p->submitted);
+#endif
+ p->confirmed=0;p->match=p->pending_match=-1;p->link_status=-1;p->interface_known=0;p->interface_bad=0;p->location_mask=p->matrix_mask=0;p->other_count=0;p->linked_sources=0;}}
 static void shader_release(Shader *s){if(s&&s->pending_delete&&!s->attachments)memset(s,0,sizeof(*s));}
 static void group_phase(CvObserver *o,uint64_t group){for(unsigned i=0;i<CONTEXTS;i++)if(o->contexts[i].handle&&o->contexts[i].group==group)phase(&o->contexts[i]);}
 static void program_release(CvObserver *o,Program *p){
@@ -93,6 +103,31 @@ static void program_release(CvObserver *o,Program *p){
  group_phase(o,p->group);memset(p,0,sizeof(*p));
 }
 static int matrix_recordable(Program *p){return p&&p->link_status==1&&p->linked_sources;}
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+static int submitted_reviewed(CvObserver *o,Program *p){if(!matrix_recordable(p)||p->pending_delete||!p->confirmed||p->match<0)return 0;unsigned role=o->catalog[p->match].role&CV_ROLE_BASE_MASK;return role==CV_WEAPON||role==CV_ARMS;}
+static CvSubmittedKey submitted_key(Context *c,Program *p){return (CvSubmittedKey){c->generation,c->group,p->generation,p->link,p->handle};}
+static CvSubmittedTransform *submitted_prepare(CvObserver *o,Context *c,Program *p){
+ if(!c||!submitted_reviewed(o,p)||o->sequence<=1)return NULL;
+ CvSubmittedKey key=submitted_key(c,p);CvSubmittedTransform *s=&p->submitted;uint64_t now=GetTickCount64();
+ if(!s->bound||s->key.share_group!=key.share_group||s->key.program_generation!=key.program_generation||s->key.link_generation!=key.link_generation||s->key.program!=key.program){
+  if(!CvSubmittedBind(s,&key,o->sequence-1,now))return NULL;p->submitted_epoch=0;
+ }else if(s->key.context_generation!=key.context_generation&&!CvSubmittedRecontext(s,&key,now))return NULL;
+ if(p->submitted_epoch!=o->submitted_epoch){CvSubmittedEnd(s);p->submitted_epoch=o->submitted_epoch;if(o->submitted_deadline>now&&!CvSubmittedBegin(s,&key,now,o->submitted_deadline))return NULL;}
+ return s;
+}
+int CvObserverSubmittedBegin(CvObserver *o,uint64_t now,uint64_t deadline){
+ if(!CvObserverHealthy(o)||now<o->submitted_clock||deadline<=now||deadline-now>12500||o->submitted_deadline>now||o->submitted_epoch==UINT64_MAX)return 0;
+ o->submitted_clock=now;o->submitted_deadline=deadline;o->submitted_epoch++;return 1;
+}
+void CvObserverSubmittedEnd(CvObserver *o){if(o){o->submitted_deadline=0;for(unsigned i=0;i<PROGRAMS;i++)CvSubmittedEnd(&o->programs[i].submitted);}}
+int CvObserverSubmittedRead(CvObserver *o,uint64_t thread,uint64_t now,CvSubmittedSnapshot *out){
+ if(!out)return 0;memset(out,0,sizeof(*out));if(!CvObserverHealthy(o)||now<o->submitted_clock)return 0;
+ o->submitted_clock=now;if(!o->submitted_deadline||now>=o->submitted_deadline){CvObserverSubmittedEnd(o);return 0;}
+ Context *c=current(o,thread);Program *p=active(o,c);
+ if(!c||!submitted_reviewed(o,p)||p->submitted_epoch!=o->submitted_epoch||p->submitted.key.context_generation!=c->generation)return 0;
+ CvSubmittedKey key=submitted_key(c,p);return CvSubmittedRead(&p->submitted,&key,now,out);
+}
+#endif
 /* Camera identity depends on clip X/Y/W, not near/far encoding in clip Z.
    Equality remains exact; this grants no depth/reset or draw permission. */
 static int camera_rows_equal(const float a[16],const float b[16]){
@@ -300,17 +335,26 @@ void CvProgramLinkResult(CvObserver *o,uint64_t thread,uint32_t handle,int succe
 void CvProgramInvalidate(CvObserver *o,uint64_t thread,uint32_t handle){if(!tick(o))return;Context *c=current(o,thread);invalidate_program(program(o,c,handle));if(c)group_phase(o,c->group);}
 void CvProgramDelete(CvObserver *o,uint64_t thread,uint32_t handle){
  if(!tick(o))return;Context *c=current(o,thread);Program *p=program(o,c,handle);if(!p)return;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedInvalidate(&p->submitted);
+#endif
  p->pending_delete=1;program_release(o,p);
 }
 void CvProgramUse(CvObserver *o,uint64_t thread,uint32_t handle){if(!tick(o))return;Context *c=current(o,thread);if(c){Program *previous=active(o,c),*p=program(o,c,handle);if(handle&&!p){loss(o,17);return;}c->active=p?(int)(p-o->programs):-1;program_release(o,previous);}}
 void CvMatrixInterface(CvObserver *o,uint64_t thread,uint32_t handle,const char *name,unsigned type,int size){
  if(!tick(o))return;Program *p=program(o,current(o,thread),handle);if(!matrix_recordable(p)||!name)return;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedTransform *submitted=submitted_prepare(o,current(o,thread),p);if(submitted){CvSubmittedKey key=submitted_key(current(o,thread),p);CvSubmittedInterface(submitted,&key,o->sequence,GetTickCount64(),name,type,size);}
+#endif
  const char *base=matrix_name(o,p);char element[NAME];snprintf(element,sizeof(element),"%s[0]",base);
  if(strcmp(name,base)&&strcmp(name,element))return;
  if(type!=CV_GL_FLOAT_VEC4||size!=4){p->interface_bad=1;p->matrix_mask=0;return;}p->interface_known=1;
 }
 void CvUniformLocation(CvObserver *o,uint64_t thread,uint32_t handle,const char *name,int location){
  if(!tick(o))return;Program *p=program(o,current(o,thread),handle);if(!matrix_recordable(p)||!name||location<0)return;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedTransform *submitted=submitted_prepare(o,current(o,thread),p);if(submitted){CvSubmittedKey key=submitted_key(current(o,thread),p);CvSubmittedLocation(submitted,&key,o->sequence,GetTickCount64(),name,location);}
+#endif
  const char *base=matrix_name(o,p);int column=-1;if(!strcmp(name,base))column=0;
  for(unsigned i=0;i<4;i++){char element[NAME];snprintf(element,sizeof(element),"%s[%u]",base,i);if(!strcmp(name,element))column=(int)i;}
  if(column<0){for(unsigned i=0;i<4;i++)if((p->location_mask&(1<<i))&&p->locations[i]==location)p->interface_bad=1;
@@ -324,6 +368,9 @@ void CvUniformLocation(CvObserver *o,uint64_t thread,uint32_t handle,const char 
 }
 void CvUniform4(CvObserver *o,uint64_t thread,int location,int count,const float *values){
  if(!tick(o)||location<0)return;Program *p=active(o,current(o,thread));if(!matrix_recordable(p))return;int column=-1;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ CvSubmittedTransform *submitted=submitted_prepare(o,current(o,thread),p);if(submitted){CvSubmittedKey key=submitted_key(current(o,thread),p);CvSubmittedUniform4(submitted,&key,o->sequence,GetTickCount64(),location,count,values);}
+#endif
  for(unsigned i=0;i<4;i++)if((p->location_mask&(1<<i))&&p->locations[i]==location)column=(int)i;
  /* A setter of a DIFFERENT uniform cannot legally run into another uniform's
     array. Once all four VP locations are known, unrelated uniforms don't erase

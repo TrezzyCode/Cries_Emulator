@@ -811,5 +811,20 @@ void CvProducerStop(void){submission_enter();AcquireSRWLockExclusive(&gate);
 #endif
  InterlockedExchange(&recording_flag,0);sync_health();if(observer){CvObserverDestroy(observer);observer=NULL;}report.recording=0;ReleaseSRWLockExclusive(&gate);submission_leave();}
 int CvProducerReportGet(CvProducerReport *output,size_t bytes){if(!output||bytes!=sizeof(*output))return 0;AcquireSRWLockExclusive(&gate);sync_health();*output=report;ReleaseSRWLockExclusive(&gate);return 1;}
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+int CvProducerSubmittedBegin(uint64_t duration){
+ DWORD saved=GetLastError();int okay=0;submission_enter();AcquireSRWLockExclusive(&gate);sync_health();uint64_t now=GetTickCount64();
+ if(observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete&&duration&&duration<=12500&&now<=UINT64_MAX-duration)okay=CvObserverSubmittedBegin(observer,now,now+duration);
+ ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);return okay;
+}
+void CvProducerSubmittedEnd(void){DWORD saved=GetLastError();submission_enter();AcquireSRWLockExclusive(&gate);CvObserverSubmittedEnd(observer);ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);}
+int CvProducerSubmittedRead(CvSubmittedSnapshot *out,size_t bytes){
+ if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));DWORD saved=GetLastError();int okay=0;submission_enter();AcquireSRWLockExclusive(&gate);
+ if(observer&&actual_current)verify_current(actual_current());sync_health();
+ if(observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete)okay=CvObserverSubmittedRead(observer,thread_id(),GetTickCount64(),out);
+ else CvObserverSubmittedEnd(observer);
+ ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);return okay;
+}
+#endif
 /* Private seam used by the owned import-binder mechanism test. */
 int CvProducerAcceptModule(HMODULE module){return module&&module==system_gl;}

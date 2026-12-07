@@ -26,6 +26,10 @@ void CvSubmittedEnd(CvSubmittedTransform *c);
 /* Link/binary/delete/context/history loss revokes metadata as well as values.
    Rebinding requires the caller to establish a fresh valid executable owner. */
 void CvSubmittedInvalidate(CvSubmittedTransform *c);
+/* Only a caller-proven shared PROGRAM object may retain interface metadata
+   across contexts. Values are always discarded, with the same lease deadline.
+   This does not create sharing or validate the caller's event coverage. */
+int CvSubmittedRecontext(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t now);
 void CvSubmittedInterface(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t sequence,uint64_t now,const char *name,unsigned type,int size);
 void CvSubmittedLocation(CvSubmittedTransform *c,const CvSubmittedKey *key,uint64_t sequence,uint64_t now,const char *name,int location);
 /* Original API arguments only. Disabled/expired/unrelated/invalid count paths

@@ -2,6 +2,9 @@
 #define CRIES_VM_OBSERVER_H
 #include "viewmodel.h"
 #include <stddef.h>
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+#include "submitted_transform.h"
+#endif
 
 /* A bounded serialized event consumer, NOT a GL hook or a game-state detector.
    Feed successful/observed driver operations from a complete producer. The
@@ -9,6 +12,14 @@
    Loss/unsupported mutations must call CvObserverLoss. Default catalog is empty,
    gameplay is unknown, and no transforms are allowed. */
 typedef struct CvObserver CvObserver;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+/* Diagnostic event-route experiment only. No action labels, draw permissions,
+   matrix readback, input or render mutations. An explicit <=12.5s lease is
+   required; Read addresses only the caller thread's current reviewed program. */
+CV_API int CvObserverSubmittedBegin(CvObserver *o,uint64_t now,uint64_t deadline);
+CV_API void CvObserverSubmittedEnd(CvObserver *o);
+CV_API int CvObserverSubmittedRead(CvObserver *o,uint64_t thread,uint64_t now,CvSubmittedSnapshot *out);
+#endif
 enum {CV_ROLE_BASE_MASK=255u,CV_ROLE_ALLOW_DEPTH_MASKED=256u,CV_ROLE_ALLOW_DEPTH_LESS=512u,CV_ROLE_ALLOW_DEPTH_ONLY=1024u,CV_ROLE_PASS_CAPS=1792u};
 typedef struct {
  unsigned char vertex[32],fragment[32];
