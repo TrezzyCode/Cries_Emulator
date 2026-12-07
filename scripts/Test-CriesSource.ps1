@@ -29,6 +29,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesDrawCensus.ps1') -OutputDirectory (Join-Path $out ('draw-census-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesForegroundBatch.ps1') -OutputDirectory (Join-Path $out ('foreground-batch-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesPoseSamples.ps1') -OutputDirectory (Join-Path $out ('pose-samples-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
+& (Join-Path $PSScriptRoot 'Test-CriesSubmittedTransform.ps1') -OutputDirectory (Join-Path $out ('submitted-transform-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesMaterialSamples.ps1') -OutputDirectory (Join-Path $out ('material-samples-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalMaterial.ps1') -OutputDirectory (Join-Path $out ('local-material-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalSkinPack.ps1') -OutputDirectory (Join-Path $out ('local-skin-pack-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
