@@ -56,3 +56,4 @@ int CvSkinTargetRender(CvSkinTarget *t,const CvSkinTargetPart *parts,unsigned co
 done:SetLastError(error);return okay;
 }
 unsigned CvSkinTargetTexture(CvSkinTarget *t){return owner(t)&&t->ready?t->color:0;}
+int CvSkinTargetCanComposite(CvSkinTarget *t,unsigned flags){return owner(t)&&t->ready&&supported(t,flags);}
