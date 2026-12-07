@@ -1,6 +1,9 @@
 /* Explicitly leased, exact-material submitted parts with bounded backpressure. No draws/GL state
    are changed. Disabled/completed requests perform no clock or GL query. */
 #include "mesh_channel.h"
+#ifdef CV_KNIFE_MESH_DIAGNOSTIC
+#include "knife_mesh_policy.h"
+#endif
 static uint64_t mesh_request_seen,mesh_finished;static unsigned mesh_descriptions;static CvMeshSet mesh_parts,mesh_seen;
 typedef struct {CvExecutableIdentity identity;uint64_t context,recursive,deadline,request;} MeshOwner;
 static int mesh_owner_valid(void *value){
@@ -35,7 +38,11 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
  if(!CvMeshSetAdd(&mesh_seen,&key,0))goto done;
  CvTextureReadGl tex={c->gl.integer,(PFNGLGETTEXTURELEVELPARAMETERIVPROC)reset_proc("glGetTextureLevelParameteriv"),(PFNGLGETTEXTUREIMAGEPROC)reset_proc("glGetTextureImage")};if(!tex.level||!tex.image)goto done;
  CvTexturePreview preview;if(!CvRenderTextureRead(&tex,(GLuint)texture,&preview))goto done;preview.program=draw->executable.identity.program;preview.unit=0;
- CvRenderTrim seed;CvTrimReset(&seed);if(!CvLocalMaterialSeed(&seed,&draw->executable,&preview,now)||!mesh_owner_valid(&owner))goto done;
+ CvRenderTrim seed;CvTrimReset(&seed);int allowed=CvLocalMaterialSeed(&seed,&draw->executable,&preview,now);
+#ifdef CV_KNIFE_MESH_DIAGNOSTIC
+ if(!allowed)allowed=CvKnifeMeshDiagnosticAllowed(&draw->executable,&preview);
+#endif
+ if(!allowed||!mesh_owner_valid(&owner))goto done;
  CvMeshPart part={0};part.ordinal=mesh_parts.count+1;part.scene=draw->request.facts.scene_sequence;part.reset=draw->request.facts.reset_sequence;part.draw=draw->request.facts.draw_sequence;
  for(unsigned i=0;i<4;i++){char name[80];snprintf(name,sizeof(name),"hlslcc_mtx4x4unity_ObjectToWorld[%u]",i);GLint at=c->gl.uniform_location(input.program,name);if(at<0)goto done;for(unsigned j=0;j<4;j++)part.object_to_world[i*4+j]=NAN;c->gl.uniform_f(input.program,at,part.object_to_world+i*4);}
  for(unsigned i=0;i<16;i++)if(!isfinite(part.object_to_world[i])||fabsf(part.object_to_world[i])>1000000.0f)goto done;
