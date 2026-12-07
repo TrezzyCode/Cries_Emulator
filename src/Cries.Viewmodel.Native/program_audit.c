@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include "program_audit.h"
 #include "training_policy.h"
+#ifdef CV_WEAPON_MESH_CAPTURE
+#include "mesh_channel.h"
+#endif
 enum {CAPACITY=256,PAYLOAD=65536,STRIDE=128+PAYLOAD};
 static HANDLE mapping;static unsigned char *buffer;static uint64_t serial;
 static HANDLE catalog_mapping;static const unsigned char *catalog_buffer;static LONG catalog_revision;static uint64_t last_catalog_check;
@@ -21,6 +24,9 @@ static unsigned audit_relation(const float *a,const float *b,CvCameraRelation *r
 #define audit_relation CriesViewmodelForegroundRelation
 #endif
 void CvProgramAuditInitialize(const wchar_t *channel,uint32_t owner){
+#ifdef CV_WEAPON_MESH_CAPTURE
+ CvMeshChannelInitialize(channel,owner);
+#endif
 #ifdef CV_LOCAL_SKIN_PACKS
  CvLocalSkinInitialize(channel,owner);
 #endif

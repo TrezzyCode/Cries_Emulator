@@ -16,6 +16,11 @@ static CvTrimWriteCache trim_write_cache;
 static unsigned trim_operation_for_tag[512];
 static int trim_target_binding(unsigned target,int copy,uint64_t *group,uint32_t *binding);
 static void trim_write_proof(CvTrimFramebufferProof *proof);
+#ifdef CV_LOCAL_MATERIAL_PREVIEW
+#include "local_material.h"
+#include "local_material_policy.h"
+static void local_material_learn(const CvExecutableIdentity *identity,const CvTexturePreview *texture,int location);
+#endif
 #endif
 #endif
 #ifdef CV_TRAINING_PREVIEW
@@ -539,6 +544,9 @@ static void APIENTRY forward35(GLenum mode,GLint first,GLsizei count){
 #endif
 SetLastError(entry_error);
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
+#ifdef CV_WEAPON_MESH_CAPTURE
+ weapon_mesh_inspect(&reset_draw,mode,count,0,NULL,first);
+#endif
  DrawArgs35 arguments={mode,first,count};application_dispatch(&reset_draw,dispatch35,&arguments,&arguments.count);
 #else
  ((Fn35)InterlockedCompareExchangePointer(&original35,NULL,NULL))(mode,first,count);
@@ -562,6 +570,9 @@ static void APIENTRY forward36(GLenum mode,GLsizei count,GLenum type,const void 
 #endif
 SetLastError(entry_error);
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
+#ifdef CV_WEAPON_MESH_CAPTURE
+ weapon_mesh_inspect(&reset_draw,mode,count,type,indices,0);
+#endif
  DrawArgs36 arguments={mode,count,type,indices};application_dispatch(&reset_draw,dispatch36,&arguments,&arguments.count);
 #else
  ((Fn36)InterlockedCompareExchangePointer(&original36,NULL,NULL))(mode,count,type,indices);

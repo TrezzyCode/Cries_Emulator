@@ -1,5 +1,13 @@
 # Development
 
+## Explicit single-primitive mesh diagnostics
+
+The optional `-WeaponMeshCapture` build flag requires the existing exact-material preview policy. It adds a separate, default-zero `-mesh` mapping and ignores old `capture-weapon-mesh.request` files at startup. A fresh request grants at most 12.5 seconds to find **one submitted primitive** of the currently reviewed stock-rifle material; it does not enable filtering or appearance replacement. Do not trigger it before the user is ready. One successful/failed qualified read finishes the request; unmatched texture qualification has eight rate-limited attempts. Other diagnostic/replacement leases prevent capture.
+
+Only buffered float32 position/UV, ordinary triangles and core `glDrawElements`/`glDrawArrays` are supported initially. Instanced attributes, mapped buffers, restart, client pointers, indirect/base-vertex variants, unsupported formats and uncertain ownership refuse. Outputs contain raw submitted XYZUV, rebased indices, resource/executable identities and `_MainTex_ST`; they are not proof of an undeformed model or complete weapon assembly. The reader does not alter GL bindings/data, consume GL errors, change the keymap or synthesize input. This diagnostic can stall during explicit readback and is not an FPS benchmark.
+
+Controller artifacts remain private under `inspect/viewmodel-runtime/mesh-*`, with status in `mesh-capture-last.json`. `Export-CriesCapturedMesh.py --capture <directory> --output <new-private-directory>` validates the digest and exports OBJ plus raw/material-transformed UV diagrams. Requires Pillow; the central UV tile is displayed without guessing sampler wrapping. Never publish captured game geometry or images. `Test-CriesMeshCapture.ps1` runs owned GPU, native/managed transport, malformed-packet, expiry and console failure-path checks.
+
 ## Offline source/UV inspection (not a skin importer)
 
 `scripts/Inspect-CriesSkinSource.py` requires Python 3 and Pillow. It accepts an explicit embedded VPK v2 resource, a static uncompressed GLB v2 and an existing raw 120x120 RGBA reference preview, and writes diagnostic PNGs/JSON into a **new private output directory**. It never selects/imports a runtime pack or modifies game assets. Run `scripts/Test-CriesSkinSource.py` for authored binary fixtures.

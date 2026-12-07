@@ -147,6 +147,9 @@ static void application_dispatch_core(ResetDraw *d,CvDrawDispatch dispatch,void 
 #ifdef CV_LOCAL_MATERIAL_PREVIEW
 #include "producer-local-material.c.inc"
 #endif
+#ifdef CV_WEAPON_MESH_CAPTURE
+#include "producer-mesh-capture.c.inc"
+#endif
 static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
 #ifdef CV_RELEASE_VIEWMODEL
  render_texture_inspect(d);
