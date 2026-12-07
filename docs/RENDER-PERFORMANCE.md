@@ -1,5 +1,15 @@
 # Render observer diagnostic overhead
 
+## Short submitted-pose sampling — 2026-12-08
+
+The explicitly enabled pose diagnostic reads only eight submitted index/XYZ samples and the verified ObjectToWorld transform per selected foreground draw. It is default-off, bounded by a fresh 12.5-second lease, at most eight attempts per selected cohort and 100 ms between pose-enabled cohort starts. The metadata/ACK path stays separate from FOV; no new model is drawn and no original draw is hidden. GPU readback can affect frame times, so none of these trials is an optimization measurement or a suitable resident animation clock.
+
+The installed candidate passed 120 actual-GPU checks, 39 collector checks, 75 legacy / 76 pose protocol checks, seven offline analysis tests and the default source suite. Original 368 exports/ordinals and default scene pixels remained exact. Tests distinguish real vertex movement from transform-only movement and retain original pixels, source buffers, bindings and pending GL error state. GPU probe execution remains explicit; CI compilation alone is not a GPU pass.
+
+The first real trial yielded 60 cohorts / 300 valid poses but did not show enough weapon motion to establish the requested actions. A second delayed request during user-confirmed repeated fire/reload yielded **59 cohorts / 295 records, 294 valid poses, one unattempted and no refused reads**. Both trials retained 100% sampled foreground, protected profiles and user-confirmed normal F1/FOV/stickers/picture.
+
+The tested rifle's three weapon-role streams kept constant local sample positions while object transforms varied. Both arm-role streams changed local sample positions and pair distances with constant object transforms. These two evidence channels should be studied separately. Matching counts/layout/eight indices is not immutable mesh identity; fixed samples cannot establish that an entire weapon is static. No exact action/phase classifier, recovered bone palette, live CS animation synchronization, model replacement or performance gain is claimed. Raw sampled geometry and private artifacts remain excluded from publication.
+
 ## Qualified foreground cohort capture — 2026-12-08
 
 The installed foreground-batch diagnostic records existing core-triangle source/camera facts in one context/share-group/scene/reset cohort. Its separate fresh 12.5-second lease is off at startup, is capped at 20 cohort starts per second / 64 records per cohort, and never reads GPU contents or changes rendering. One-slot ACK backpressure drops whole cohorts instead of blocking the renderer. It does not label actions or grant model-replacement coverage. The ordinary FOV/input path and accepted configuration remain in use.

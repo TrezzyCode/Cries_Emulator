@@ -16,6 +16,9 @@
 #ifdef CV_TRAINING_PREVIEW
 #include "training_policy.h"
 #include "training_session.h"
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+#include "pose_sample.h"
+#endif
 #define RESET_CONTEXTS 16
 #else
 #define RESET_CONTEXTS 8
@@ -34,6 +37,9 @@ typedef struct {
  int source,active;ResetContext *context;CvExecutableIdentity executable;
 #ifdef CV_FOREGROUND_BATCH_TRACE
  unsigned diagnostic_mode;int diagnostic_count,diagnostic_indexed;
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+ CvPoseSample pose_sample;
+#endif
 #endif
  CvResetInterface interface;CvResetPacket packet;CvResetScope scope;
  CvProgramPermit program,geometry;uint64_t recursive;

@@ -84,7 +84,7 @@ for i,(name,result,abi,params,args,event,check) in enumerate(functions):
         forwarded='a->mode,a->count,a->type,a->indices' if name=='glDrawElements' else 'a->mode,a->first,a->count'
         dispatchers.append(f'\n#ifdef CV_HOST_VIEWMODEL_APPLICATION\ntypedef struct {{{fields}}} DrawArgs{i};\nstatic void dispatch{i}(void *argument){{DrawArgs{i} *a=argument;((Fn{i})InterlockedCompareExchangePointer(&original{i},NULL,NULL))({forwarded});}}\n#endif\n')
         mesh_args='mode,count,type,indices,0' if name=='glDrawElements' else 'mode,count,0,NULL,first'
-        call=f'\n#ifdef CV_HOST_VIEWMODEL_APPLICATION\n#ifdef CV_WEAPON_MESH_CAPTURE\n weapon_mesh_inspect(&reset_draw,{mesh_args});\n#endif\n DrawArgs{i} arguments={{{values}}};application_dispatch(&reset_draw,dispatch{i},&arguments,&arguments.count);\n#else\n {call}\n#endif\n'
+        call=f'\n#ifdef CV_HOST_VIEWMODEL_APPLICATION\n#ifdef CV_WEAPON_MESH_CAPTURE\n weapon_mesh_inspect(&reset_draw,{mesh_args});\n#endif\n#ifdef CV_FOREGROUND_POSE_SAMPLES\n foreground_pose_inspect(&reset_draw,{mesh_args});\n#endif\n DrawArgs{i} arguments={{{values}}};application_dispatch(&reset_draw,dispatch{i},&arguments,&arguments.count);\n#else\n {call}\n#endif\n'
     bodies.append(f'static {result} {abi} forward{i}({params}){{\n DWORD entry_error=GetLastError();{alias}unsigned lease=call_begin({int(check)},"{name}",{i});{before}SetLastError(entry_error);{call}DWORD original_error=GetLastError();{post}\n {observation}call_end(lease);SetLastError(original_error);{ret}\n}}')
     entries.append(f' {{"{name}",&original{i},(void*)forward{i}}}')
 

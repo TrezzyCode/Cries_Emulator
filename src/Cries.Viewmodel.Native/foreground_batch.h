@@ -1,6 +1,12 @@
 #ifndef CV_FOREGROUND_BATCH_H
 #define CV_FOREGROUND_BATCH_H
 #include "observer.h"
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+#include "pose_sample.h"
+#define CV_FOREGROUND_RECORD_BYTES 464u
+#else
+#define CV_FOREGROUND_RECORD_BYTES 192u
+#endif
 #define CV_FOREGROUND_DRAWS 64u
 #define CV_FOREGROUND_BATCHES 256u
 enum {CV_FG_KEY_CHANGE=1,CV_FG_NONCANDIDATE=2,CV_FG_CAPACITY=3,CV_FG_ORDER=4};
@@ -9,6 +15,9 @@ typedef struct {
  uint64_t draw,program_generation,link_generation;
  uint32_t program,role,flags,mode,count,indexed,qualified,reserved;
  unsigned char vertex[32],fragment[32];float candidate_vp[16];uint64_t tick;
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+ CvPoseSample pose;
+#endif
 } CvForegroundDraw;
 typedef struct {
  CvForegroundKey key;uint64_t started,ended;uint32_t count,reason;

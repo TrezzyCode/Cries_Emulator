@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 namespace Cries.FovTraining {
  static class ForegroundBatchTests {
-  static int passed;static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
+  static int passed;static bool poseMode;static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
   [DllImport("kernel32.dll")]static extern ulong GetTickCount64();
   static void Check(bool value,string name){if(!value)throw new Exception(name);passed++;}
   static void Put(byte[] b,int at,uint value){Buffer.BlockCopy(BitConverter.GetBytes(value),0,b,at,4);}
@@ -17,6 +17,20 @@ namespace Cries.FovTraining {
   static object Parse(byte[] h,byte[] d){return ForegroundBatchWire.Parse(h,d,11,22,9,500);}
   static void Refuse(byte[] h,byte[] d,string name){bool refused=false;try{Parse(h,d);}catch(InvalidDataException){refused=true;}Check(refused,name);}
   static Dictionary<string,object> Object(object value){return (Dictionary<string,object>)Json.DeserializeObject(Json.Serialize(value));}
+  static void PoseTests(){
+   byte[] h=Header(),old=Records(),data=new byte[928];Put(h,4,2u);Put(h,12,29696u);Put(h,56,928u);Put(h,144,464u);
+   for(int i=0;i<2;i++){
+    int at=i*464;Buffer.BlockCopy(old,i*192,data,at,192);int p=at+192;
+    Put(data,p,1u);Put(data,p+8,1u);Put(data,p+12,2u);Put(data,p+16,3u);Put(data,p+20,5126u);Put(data,p+24,3u);Put(data,p+28,20u);Put(data,p+48,5123u);Put(data,p+256,8u);
+    for(int j=0;j<16;j++)Buffer.BlockCopy(BitConverter.GetBytes(j%5==0?1f:0f),0,data,p+64+j*4,4);
+    for(int j=0;j<8;j++){Put(data,p+128+j*4,(uint)j);Buffer.BlockCopy(BitConverter.GetBytes((float)j),0,data,p+160+j*12,4);}
+   }
+   var parsed=Object(Parse(h,data));var draws=(object[])parsed["draws"];Check((bool)((Dictionary<string,object>)((Dictionary<string,object>)draws[0])["pose"])["valid"],"pose parsed");
+   foreach(int offset in new[]{0,12,16,20,24,28,256}){byte[] copy=(byte[])data.Clone();Put(copy,192+offset,0u);Refuse(h,copy,"pose field "+offset);}
+   foreach(var change in new Action<byte[]>[]{d=>Put(d,196,8u),d=>Put(d,192,2u),d=>Put(d,192+48,666u),d=>Put(d,192+36,32u),d=>Put(d,192+260,1u),d=>Buffer.BlockCopy(BitConverter.GetBytes(float.NaN),0,d,192+160,4),d=>Buffer.BlockCopy(BitConverter.GetBytes(2f),0,d,192+124,4)}){byte[] copy=(byte[])data.Clone();change(copy);Refuse(h,copy,"invalid pose payload");}
+   byte[] absent=(byte[])data.Clone();Array.Clear(absent,192,272);Check(Parse(h,absent)!=null,"unsampled pose allowed");Put(absent,196,4u);Check(Parse(h,absent)!=null,"explicit refusal allowed");Put(absent,200,1u);Refuse(h,absent,"refused pose partial data");
+   byte[] unknown=(byte[])h.Clone();Put(unknown,4,3u);Refuse(unknown,data,"unknown pose schema");
+  }
   static void WireTests(){
    var valid=Object(Parse(Header(),Records()));Check(Convert.ToInt32(valid["count"])==2,"valid cohort count");Check(!(bool)valid["actionEvidence"]&&!(bool)valid["completeFrameCoverage"]&&!(bool)valid["modelReplacementEnabled"],"no synthetic permissions");
    foreach(int at in new[]{0,4,8,12,16,24,32,36,40,48,56,60,64,72,80,88,96,104,112,128,136,144,148}){byte[] h=Header();for(int j=0;j<(at==16||at==24||at==40||at==48||at==64||at==72||at==80||at==88||at==96||at==104||at==112||at==128?8:4);j++)h[at+j]=0;Refuse(h,Records(),"header field "+at);}
@@ -32,20 +46,21 @@ namespace Cries.FovTraining {
   }
   static void Transport(string probe,string output){
    string name="Local\\CriesOwnedForeground-"+Guid.NewGuid().ToString("N");
-   using(var channel=new ForegroundBatchChannel(name,true))using(var shared=MemoryMappedFile.OpenExisting(name+"-foreground"))using(var view=shared.CreateViewAccessor()){
+   using(var channel=new ForegroundBatchChannel(name,true,poseMode))using(var shared=MemoryMappedFile.OpenExisting(name+"-foreground"))using(var view=shared.CreateViewAccessor()){
     Check(!channel.Active&&view.ReadUInt64(16)==0,"default lease off");Probe(probe,name,(uint)Process.GetCurrentProcess().Id);Check(view.ReadUInt32(32)==0,"dormant native path writes no records");ulong now=GetTickCount64();channel.Arm(now);Check(channel.Active&&view.ReadUInt64(16)-now==12500,"bounded lease");
     uint native=(uint)Probe(probe,name,(uint)Process.GetCurrentProcess().Id);Check(view.ReadUInt32(32)==2,"unacknowledged batch never overwritten");
     channel.Poll(output,GetTickCount64(),native);Check(view.ReadUInt32(152)==2,"ACK after parse and persistence");
     var status=(Dictionary<string,object>)Json.DeserializeObject(File.ReadAllText(Path.Combine(output,"foreground-batch-last.json")));Check(Convert.ToInt32(status["cohorts"])==1,"one committed cohort");
     string directory=(string)status["directory"];var data=(Dictionary<string,object>)Json.DeserializeObject(File.ReadAllText(Directory.GetFiles(directory,"cohort-*.json")[0]));Check(Convert.ToInt32(data["count"])==1&&!(bool)data["actionEvidence"],"native-to-managed record");
+    if(poseMode){var draws=(object[])data["draws"];Check((bool)((Dictionary<string,object>)((Dictionary<string,object>)draws[0])["pose"])["valid"],"native pose transport");}
     channel.Poll(output,now+12501,native);Check(!channel.Active&&view.ReadUInt64(16)==0,"expiry revokes lease");
    }
    name="Local\\CriesOwnedForeground-"+Guid.NewGuid().ToString("N");
-   using(var channel=new ForegroundBatchChannel(name,true))using(var shared=MemoryMappedFile.OpenExisting(name+"-foreground"))using(var view=shared.CreateViewAccessor()){
+   using(var channel=new ForegroundBatchChannel(name,true,poseMode))using(var shared=MemoryMappedFile.OpenExisting(name+"-foreground"))using(var view=shared.CreateViewAccessor()){
     channel.Arm(GetTickCount64());Probe(probe,name,(uint)Process.GetCurrentProcess().Id+1);Check(view.ReadUInt32(32)==0,"wrong mapping owner refused");channel.Revoke();
    }
    using(var unsupported=new ForegroundBatchChannel(name,false)){Check(!unsupported.Active,"unsupported dormant");bool refused=false;try{unsupported.Arm(GetTickCount64());}catch(InvalidOperationException){refused=true;}Check(refused,"unsupported cannot arm");}
   }
-  public static int Main(string[] args){try{if(args.Length!=2)return 2;Directory.CreateDirectory(args[1]);WireTests();Transport(args[0],args[1]);Console.WriteLine(Json.Serialize(new{passed=passed,scope="Owned foreground protocol, rejection and native MMF/ACK transport; no game admission"}));return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+  public static int Main(string[] args){try{if(args.Length!=2&&args.Length!=3)return 2;poseMode=args.Length==3&&args[2]=="poses";Directory.CreateDirectory(args[1]);WireTests();PoseTests();Transport(args[0],args[1]);Console.WriteLine(Json.Serialize(new{passed=passed,poseTransport=poseMode,scope="Owned foreground protocol, rejection and native MMF/ACK transport; no game admission"}));return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
  }
 }

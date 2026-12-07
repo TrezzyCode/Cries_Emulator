@@ -28,6 +28,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTexture.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesDrawCensus.ps1') -OutputDirectory (Join-Path $out ('draw-census-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesForegroundBatch.ps1') -OutputDirectory (Join-Path $out ('foreground-batch-'+[guid]::NewGuid().ToString('N')))
+& (Join-Path $PSScriptRoot 'Test-CriesPoseSamples.ps1') -OutputDirectory (Join-Path $out ('pose-samples-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesMaterialSamples.ps1') -OutputDirectory (Join-Path $out ('material-samples-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalMaterial.ps1') -OutputDirectory (Join-Path $out ('local-material-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalSkinPack.ps1') -OutputDirectory (Join-Path $out ('local-skin-pack-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
@@ -45,6 +46,8 @@ foreach($offlineTest in @('Test-CriesSkinSource.py','Test-CriesSource1Mesh.py','
 if($LASTEXITCODE-ne0){throw 'Draw census analysis checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesMaterialSamplesAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Material sample analysis checks failed'}
+& $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesPoseSamplesAnalysis.py')
+if($LASTEXITCODE-ne0){throw 'Pose sample analysis checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesTrimAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Frame-window analysis checks failed'}
 & (Join-Path $PSScriptRoot 'Build-CriesTrimBenchmark.ps1') -OutputDirectory (Join-Path $out ('trim-benchmark-'+[guid]::NewGuid().ToString('N')))

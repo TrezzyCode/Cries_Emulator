@@ -13,3 +13,7 @@ $managed=Join-Path $out 'foreground-managed-tests.exe';$csc=Join-Path $env:WINDI
 & $csc /nologo /target:exe /optimize+ /main:Cries.FovTraining.ForegroundBatchTests "/out:$managed" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\ForegroundBatchChannel.cs') (Join-Path $root 'src\Cries.FovTraining\ForegroundBatchTests.cs')
 if($LASTEXITCODE-ne0){throw 'Foreground managed checks compilation failed'}
 & $managed $probe (Join-Path $out 'owned-transport') | Tee-Object -FilePath (Join-Path $out 'managed-report.json');if($LASTEXITCODE-ne0){throw 'Foreground managed/transport checks failed'}
+$poseProbe=Join-Path $out 'foreground-pose-probe.exe'
+& $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCRIES_VM_BUILD -DCV_FOREGROUND_POSE_SAMPLES (Join-Path $native 'foreground_batch.c') (Join-Path $native 'foreground_channel.c') (Join-Path $native 'foreground_channel_probe.c') -o $poseProbe
+if($LASTEXITCODE-ne0){throw 'Foreground pose wire compilation failed'}
+& $managed $poseProbe (Join-Path $out 'owned-pose-transport') poses | Tee-Object -FilePath (Join-Path $out 'pose-managed-report.json');if($LASTEXITCODE-ne0){throw 'Foreground pose transport checks failed'}

@@ -1,7 +1,7 @@
 #include "foreground_batch.h"
 #include <math.h>
 #include <string.h>
-_Static_assert(sizeof(CvForegroundDraw)==192,"foreground record ABI");
+_Static_assert(sizeof(CvForegroundDraw)==CV_FOREGROUND_RECORD_BYTES,"foreground record ABI");
 static int same(const CvForegroundKey *a,const CvForegroundKey *b){return !memcmp(a,b,sizeof(*a));}
 void CvForegroundCancel(CvForegroundCollector *s){if(s)memset(s,0,sizeof(*s));}
 int CvForegroundArm(CvForegroundCollector *s,uint64_t request,uint64_t now,uint64_t deadline){
