@@ -178,12 +178,11 @@ def sample(track, time, rotation=False):
     return unit(tuple((math.sin((1-amount)*angle)*x+math.sin(amount*angle)*y)/math.sin(angle) for x,y in zip(a,b)))
 
 
-def globals_at(model, animation, time, reset_normalization=False):
-    nodes, world = model.doc.get('nodes',[]), [None]*len(model.parents)
-    for i in model.order:
-        node = nodes[i]
+def local_pose_at(model, animation, time, reset_normalization=False):
+    result=[]
+    for node in model.doc.get('nodes',[]):
         if reset_normalization and node.get('name') == 'normalization':
-            local = IDENTITY
+            result.append(dict(matrix=IDENTITY));continue
         else:
             p = animation.get((node.get('name'),'translation'))
             r = animation.get((node.get('name'),'rotation'))
@@ -191,7 +190,7 @@ def globals_at(model, animation, time, reset_normalization=False):
             if 'matrix' in node:
                 if p or r or s:
                     raise ValueError('Animated matrix node requires explicit conversion')
-                local = matrix(node['matrix'])
+                result.append(dict(matrix=matrix(node['matrix'])));continue
             else:
                 position = sample(p,time) if p else node.get('translation',[0,0,0])
                 rotation = sample(r,time,True) if r else node.get('rotation',[0,0,0,1])
@@ -199,14 +198,36 @@ def globals_at(model, animation, time, reset_normalization=False):
                 if len(scale) != 3:
                     raise ValueError('Scale arity')
                 finite(scale,100)
-                local = pose_math.pose_matrix(list(position)+list(rotation))
-                for row in range(3):
-                    for col in range(3):
-                        local[row][col] *= scale[col]
+                result.append(dict(translation=tuple(position),rotation=tuple(rotation),scale=tuple(scale)))
+    return result
+
+
+def world_from_pose(model, pose):
+    if len(pose)!=len(model.parents):
+        raise ValueError('Local pose/model node count')
+    world=[None]*len(model.parents)
+    for i in model.order:
+        state=pose[i]
+        if set(state)=={'matrix'}:
+            local=matrix([state['matrix'][r][c] for c in range(4) for r in range(4)])
+        elif set(state)=={'translation','rotation','scale'}:
+            position,rotation,scale=state['translation'],state['rotation'],state['scale']
+            if len(position)!=3 or len(rotation)!=4 or len(scale)!=3:
+                raise ValueError('Local pose TRS arity')
+            finite(scale,100)
+            local=pose_math.pose_matrix(list(position)+list(rotation))
+            for row in range(3):
+                for col in range(3):local[row][col]*=scale[col]
+        else:
+            raise ValueError('Explicit matrix or TRS pose required')
         parent = model.parents[i]
         world[i] = local if parent == -1 else pose_math.multiply(world[parent],local)
         finite([x for row in world[i] for x in row])
     return world
+
+
+def globals_at(model, animation, time, reset_normalization=False):
+    return world_from_pose(model,local_pose_at(model,animation,time,reset_normalization))
 
 
 def geometry(model):

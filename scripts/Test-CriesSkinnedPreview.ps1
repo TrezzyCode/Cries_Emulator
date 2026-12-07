@@ -7,3 +7,9 @@ $native=Join-Path $root 'src\Cries.Viewmodel.Native';$zig=Join-Path $root '.tool
 if($LASTEXITCODE-ne0){throw 'Skinned diagnostic compilation failed'}
 & $exe --logic | Tee-Object -FilePath (Join-Path $out 'logic-report.json');if($LASTEXITCODE-ne0){throw 'Skinned diagnostic bounds checks failed'}
 if($Gpu){& $exe | Tee-Object -FilePath (Join-Path $out 'gpu-report.json');if($LASTEXITCODE-ne0){throw 'Owned GPU skinning fixture failed'}}else{'{"gpuExecution":"not-run","compiled":true,"reason":"Opt in with -Gpu on OpenGL 4.5 driver"}' | Set-Content -LiteralPath (Join-Path $out 'gpu-report.json')}
+if($Gpu){
+ $pythonFallback=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+ $pythonPath=if(Test-Path -LiteralPath $pythonFallback){$pythonFallback}else{(Get-Command python -ErrorAction Stop).Source}
+ & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesViewmodelSequence.py') --gpu-probe $exe --output (Join-Path $out 'visibility')
+ if($LASTEXITCODE-ne0){throw 'Owned GPU sequence visibility/legacy checks failed'}
+}

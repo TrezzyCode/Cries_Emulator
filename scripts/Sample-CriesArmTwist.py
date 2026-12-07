@@ -44,7 +44,7 @@ class Sampler:
                 or type(config['constraints']) is not list or not 1<=len(config['constraints'])<=8):
             raise ValueError('Explicit model-pinned diagnostic hypothesis required')
         self.g,self.model,self.tracks=g,model,tracks
-        self.definitions=[];self.last_time=None;self.angles={}
+        self.definitions=[];self.last_time=None;self.angles={};self.external_pose_used=False
         names={n.get('name'):i for i,n in enumerate(model.doc['nodes'])}
         rest=g.globals_at(model,{},0,True)
         inverse={};weighted=set()
@@ -89,15 +89,27 @@ class Sampler:
             seen.add(bone)
 
     def globals_at(self, time):
+        rotations={d['target']:self.g.sample(self.tracks[(d['target'],'rotation')],time,True) for d in self.definitions}
+        return self.apply_world(time,self.g.globals_at(self.model,self.tracks,time,True),rotations)
+
+    def pose_globals_at(self,time,pose):
+        names={n.get('name'):i for i,n in enumerate(self.model.doc['nodes'])}
+        world=self.g.world_from_pose(self.model,pose)
+        rotations={d['target']:pose[names[d['target']]]['rotation'] for d in self.definitions}
+        result=self.apply_world(time,world,rotations)
+        self.external_pose_used=True
+        return result
+
+    def apply_world(self,time,world,rotations):
         if (type(time) not in (float,int) or not math.isfinite(time) or not 0<=time<=600
                 or self.last_time is not None and time<self.last_time):
             raise ValueError('Monotonic bounded offline sampling required; new sampler per clip')
-        g=self.g;world=g.globals_at(self.model,self.tracks,time,True);angles={}
+        g=self.g;angles={}
         for definition in self.definitions:
             node,parent=definition['node'],definition['parent'];axis=definition['axis']
             inverse_rigid(g,world[parent])
             rest=definition['rest_rotation']
-            current=g.sample(self.tracks[(definition['target'],'rotation')],time,True)
+            current=g.unit(rotations[definition['target']])
             delta=quaternion_product(current,(-rest[0],-rest[1],-rest[2],rest[3]))
             projected=sum(a*b for a,b in zip(delta[:3],axis))
             if projected*projected+delta[3]*delta[3]<1e-10:
@@ -120,4 +132,4 @@ class Sampler:
     def report(self):
         return dict(mode='inferred-forearm-diagnostic',modelSha256=self.model.content_sha256,
                     constraints=[dict(bone=d['bone'],target=d['target'],axis=d['axis'],weight=d['weight']) for d in self.definitions],
-                    sourceNativeConstraintList=False,clipBlending=False,runtimeChanged=False)
+                    sourceNativeConstraintList=False,clipBlending=False,externalPoseInputs=self.external_pose_used,runtimeChanged=False)

@@ -36,7 +36,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))
 $python=Get-Command python -ErrorAction SilentlyContinue;$pythonFallback=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
 $pythonPath=if(Test-Path -LiteralPath $pythonFallback){$pythonFallback}elseif($python){$python.Source}else{throw 'Python required for frame-window checks'}
-foreach($offlineTest in @('Test-CriesSkinSource.py','Test-CriesSource1Mesh.py','Test-CriesSource1Animation.py','Test-CriesAnimatedGltf.py','Test-CriesSkinnedDiagnostic.py','Test-CriesArmTwist.py')){
+foreach($offlineTest in @('Test-CriesSkinSource.py','Test-CriesSource1Mesh.py','Test-CriesSource1Animation.py','Test-CriesAnimatedGltf.py','Test-CriesSkinnedDiagnostic.py','Test-CriesArmTwist.py','Test-CriesViewmodelSequence.py')){
  & $pythonPath -X utf8 (Join-Path $PSScriptRoot $offlineTest)
  if($LASTEXITCODE-ne0){throw ('Offline source checks failed: '+$offlineTest)}
 }

@@ -1,5 +1,13 @@
 # Render observer diagnostic overhead
 
+## Offline action/weapon transition follow-up — 2026-12-07
+
+The separate offline timeline now exercises draw, idle, inspect interruption, fire, reload cancellation and an explicit model handoff. It uses pinned assets and explicit scripted events, not a game-action detector. Local TRS/quaternion blending preserves the displayed pose when a transition is interrupted; model changes require an original-render handoff and reset forearm state. Static idle and completed clips are handled separately from checked cyclic loops. See `docs/DEVELOPMENT.md` for input bounds and unresolved live synchronization.
+
+The complete default source suite and **51 focused offline tests** pass. The owned 81-check GPU fixture remains successful; an additional pixel test verifies each of two models alone, both, neither, exact legacy scene output and malformed visibility/header refusal. Two previous candidate single-clip scene binaries also remain byte-identical. The disposable v2 scene format supports bounded part masks and up to 600 frames; production code does not load it.
+
+A private **241-frame / five-part / 17-event** GPU sequence includes M4→knife→M4, 12 blend entries and three forearm-state starts. Bindings restore every frame, inactive weapons remain hidden and all four returned-M4 arm/weapon palettes match their initial values exactly. Two all-zero-mask frames represent an original-render request in the standalone test, which has no original SO2 renderer and therefore shows its background. No live fallback, synchronized cosmetic replacement, FPS gain, render-cost result or full native-animation equivalence follows from this diagnostic. Existing installed components and user configuration are unchanged; derived clips and resource plans remain private.
+
 ## Forearm bind/twist diagnostic follow-up — 2026-12-07
 
 After cancelling the duplicated independent-export basis at the weapon attachment, wrist collapse remained. The candidate's four weighted forearm twist joints have no direct animation tracks and disagree with their glove inverse-bind rest frames. A controlled private comparison separated bind reconciliation from an explicit inferred twist distribution: bind-only made little visible difference in the inspected poses, while the twist hypothesis reduced the collapsed wrist appearance in knife inspect and M4 reload. This identifies a useful direction, not recovered original CS constraint parameters or complete penetration acceptance.
