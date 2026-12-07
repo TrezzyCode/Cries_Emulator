@@ -1,5 +1,13 @@
 # Render observer diagnostic overhead
 
+## Forearm bind/twist diagnostic follow-up — 2026-12-07
+
+After cancelling the duplicated independent-export basis at the weapon attachment, wrist collapse remained. The candidate's four weighted forearm twist joints have no direct animation tracks and disagree with their glove inverse-bind rest frames. A controlled private comparison separated bind reconciliation from an explicit inferred twist distribution: bind-only made little visible difference in the inspected poses, while the twist hypothesis reduced the collapsed wrist appearance in knife inspect and M4 reload. This identifies a useful direction, not recovered original CS constraint parameters or complete penetration acceptance.
+
+The authored offline sampler accepts only an explicit model-hash-pinned diagnostic configuration, validates leaf/sibling/reference-bind/rigid-transform conditions, preserves original source arrays and unselected bones, unwraps target angles within a single monotonically sampled clip, and refuses undefined projections. It remains default-off and outside every production build. See `docs/DEVELOPMENT.md` for its strict format and limits.
+
+The complete default source suite and **44 focused offline tests** pass. All 11 candidate knife/M4 clips were rendered privately on the actual GPU at 48 frames each; checked bindings were restored on all **528 frames**, and non-constrained bone transforms were exactly unchanged. Rapid-attack angle analysis compared 48- and 240-pose sampling with the original hand rotation rather than calling a large step a new flip. No final materials, transition mixer, original-draw replacement, live event synchronization, game-frame-rate result or native-constraint equivalence is claimed. The existing installed emulator remains unchanged. No downloaded source asset, private parameter file or derivative render is published.
+
 ## Dedicated GPU skinned-model playback — 2026-12-07
 
 The offline clay animation now has a separate real OpenGL implementation. Private meshes/VAO/shaders/UBO are allocated once; the vertex shader performs four-weight skeletal skinning. Per-frame changes are palette matrices and the diagnostic's own projection/color. No mesh or game buffer is rewritten per frame. This module is **not linked into the current game proxy** and makes no original-draw replacement or source-to-SO2 action decision.

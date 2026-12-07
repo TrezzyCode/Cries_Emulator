@@ -8,6 +8,7 @@ glTF conventions: Khronos glTF 2.0 specification (column-major matrices, SLERP).
 """
 import argparse
 import bisect
+import hashlib
 import importlib.util
 import json
 import math
@@ -38,6 +39,7 @@ class Gltf:
         if [c[0] for c in chunks] != [0x4e4f534a, 0x004e4942]:
             raise ValueError('Expected JSON and embedded BIN only')
         self.doc, self.data = json.loads(chunks[0][1]), chunks[1][1]
+        self.content_sha256 = hashlib.sha256(data).hexdigest()
         j = self.doc
         self.ignored_material_extensions = sorted(set(j.get('extensionsUsed',[])))
         if (j.get('asset',{}).get('version') != '2.0'

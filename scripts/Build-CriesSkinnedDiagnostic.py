@@ -13,6 +13,8 @@ import struct
 
 spec=importlib.util.spec_from_file_location('gltf',Path(__file__).with_name('Inspect-CriesAnimatedGltf.py'))
 g=importlib.util.module_from_spec(spec);spec.loader.exec_module(g)
+twist_spec=importlib.util.spec_from_file_location('arm_twist',Path(__file__).with_name('Sample-CriesArmTwist.py'))
+arm_twist=importlib.util.module_from_spec(twist_spec);twist_spec.loader.exec_module(arm_twist)
 
 
 def column_major(matrix):
@@ -29,7 +31,7 @@ def projection(width,height,degrees):
             0,0,(far+near)/(far-near),1, 0,0,-2*far*near/(far-near),0]
 
 
-def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees,attachment_basis='source2-export'):
+def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees,attachment_basis='source2-export',arm_constraints=None):
     if not 2 <= frames <= 120:
         raise ValueError('Diagnostic frame budget')
     tracks,duration=g.tracks(animations,clip)
@@ -43,7 +45,8 @@ def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees,attach
     if len(anchor)!=1:
         raise ValueError('Explicit animated arms wpn attachment required')
     times=[duration*i/(frames-1) for i in range(frames)]
-    arm_world=[g.globals_at(arms,tracks,t,True) for t in times]
+    sampler=arm_twist.Sampler(g,arms,tracks,arm_constraints) if arm_constraints is not None else None
+    arm_world=[sampler.globals_at(t) if sampler else g.globals_at(arms,tracks,t,True) for t in times]
     weapon_world=[g.globals_at(weapon,tracks,t,True) for t in times]
     payload=bytearray(struct.pack('<8I16f',0x31534743,1,len(arm_parts)+len(weapon_parts),frames,width,height,0,0,*projection(width,height,degrees)))
     report=[]
@@ -75,6 +78,7 @@ def compile_scene(arms,weapon,animations,clip,frames,width,height,degrees,attach
     return bytes(payload),dict(schema=1,clip=clip,durationSeconds=duration,frames=frames,parts=report,
                                width=width,height=height,projectionDegrees=degrees,
                                attachmentBasis=attachment_basis,basisInverse=inverse_basis,
+                               armTwist=sampler.report() if sampler else None,
                                geometryUpload='Once',perFrameUpload='Bone matrices only',
                                scope='Private diagnostic, sampled clip palettes; no game action synchronization, full IK or final materials',runtimeChanged=False)
 
@@ -88,12 +92,19 @@ if __name__=='__main__':
     p.add_argument('--height',type=int,default=480)
     p.add_argument('--fov',type=float,default=70)
     p.add_argument('--attachment-basis',choices=('source2-export','direct'),default='source2-export')
+    p.add_argument('--arm-twist',help='Explicit private model-pinned diagnostic hypothesis JSON, not native CS constraints')
     args=p.parse_args()
     try:
         out=Path(args.output)
         if out.exists() or out.is_symlink():
             raise ValueError('New private output directory required')
-        payload,report=compile_scene(g.Gltf.read(args.arms),g.Gltf.read(args.weapon),g.Gltf.read(args.animations),args.clip,args.frames,args.width,args.height,args.fov,args.attachment_basis)
+        constraints=None
+        if args.arm_twist:
+            with Path(args.arm_twist).open('rb') as file:
+                data=file.read(16*1024+1)
+            if len(data)>16*1024:raise ValueError('Arm diagnostic configuration budget')
+            constraints=json.loads(data)
+        payload,report=compile_scene(g.Gltf.read(args.arms),g.Gltf.read(args.weapon),g.Gltf.read(args.animations),args.clip,args.frames,args.width,args.height,args.fov,args.attachment_basis,constraints)
         report.update(bytes=len(payload),sha256=hashlib.sha256(payload).hexdigest())
         out.mkdir(parents=True)
         (out/'scene.cgs').write_bytes(payload)

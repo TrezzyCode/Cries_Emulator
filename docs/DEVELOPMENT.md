@@ -1,5 +1,17 @@
 # Development
 
+## Explicit offline forearm twist hypothesis
+
+`Sample-CriesArmTwist.py` adds a **default-off offline experiment**, selected by `Build-CriesSkinnedDiagnostic.py --arm-twist <private-json>`. It reconciles selected unanimated leaf-joint binds against their inverse binds and distributes a target hand's local twist using explicitly supplied axes/weights. These are diagnostic parameters inferred from the candidate rig, **not recovered CS authored constraints**. No solver or parameter file is linked into the emulator.
+
+The strict, at-most-16-KiB configuration has `schema: 1`, `mode: "inferred-forearm-diagnostic"`, an exact lowercase `modelSha256`, and 1–8 unique `constraints`. Each record specifies only `bone`, `target`, unit `axis` and bounded `weight` (0–1). See the small owned fixture in `Test-CriesArmTwist.py`; real source rigs/parameters remain private. The helper refuses an unknown revision, an animated/non-leaf driven joint, non-sibling target, inconsistent inverse binds, disagreement in reference hand/parent binds, reflected/scaled/sheared matrices or an undefined perpendicular-half-turn projection. Exported identity scale tracks are accepted; actual target scale animation refuses.
+
+Rotation uses a parent-space hand delta and standard quaternion swing/twist projection. Angle unwrapping operates within one monotonically sampled clip. Construct a new sampler on clip restart/switch; this diagnostic has no cross-weapon shared angle state or transition mixer. A refused sample commits no partial clock/angle state. Original hand/finger/attachment bones, animation channels, inverse-bind data and mesh buffers are not modified.
+
+**Ten new authored tests / 44 focused offline tests** pass, including nonidentity target rest rotation, quaternion sign changes and crossing 180°, refusal paths, unchanged unselected bones, binary palette integration and the bounded JSON CLI. The complete default source suite also passes. Private actual-GPU renders cover all 6 knife and 5 M4 candidate clips at 48 frames each (**528 frames**), with checked bindings restored on every frame and unselected bones exactly unchanged. Same-frame comparisons show less forearm collapse in knife inspect and M4 reload; this is not complete hand-penetration/native-motion acceptance.
+
+The largest coarse `knife/shoot` target step was 104.53° alongside 104.53° of actual hand rotation. A separate 240-pose CPU analysis reduced both maximum steps to about 20.60° / 20.56°. That observation does not indicate a wrap introduced by this solver, but neither establishes every unsampled pose. Final materials, authored constraint recovery, clip/weapon transitions and SO2 action synchronization remain unresolved. The installed mesh-capture runtime, game files, input and personal parameters remain unchanged.
+
 ## Independent-export attachment correction
 
 The first offline knife/rifle playback applied both independent exports' fixed coordinate rotations at the `wpn` mount. That gave a deterministic weapon-to-hand orientation error; successful GPU/state-restoration checks did not establish correct grip. The corrected convention is `armsWorld[wpn] * inverse(exportBasis) * weaponJointWorld * inverseBind`, cancelling the export basis exactly once. Original local animation tracks, inverse binds and geometry remain intact. The convention was cross-checked against the [asset author's independent-export setup](https://github.com/apich/cs2-web/blob/main/client/viewmodel.js), rather than guessed from a camera offset.
