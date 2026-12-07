@@ -291,3 +291,18 @@ The current runtime contains the independently authored host polling guard. When
 The local bundle includes patched vendor-dependent client files and is deliberately excluded from public Git and Releases. The current public component-release builder still targets the previous UI30 release. Do not publish the private V5 bundle through that older pipeline.
 
 The user confirmed the tested pistol and same unscoped sniper's four stickers. All-weapon/skin/map/action coverage and a clean new-machine install remain unverified.
+
+## Default knife mesh diagnostic
+
+This is a bounded read-only extension of the existing submitted-mesh diagnostic. It does not install local knife models, suppress original draws, replace materials, select animations or change game files.
+
+The previous diagnostic admitted the reviewed rifle material only. Consequently a user-confirmed default Knife produced no parts even during a fully foreground capture. A separate foreground material capture identified a candidate default-knife material and reviewed executable pair. Those sampled fingerprints qualify diagnostic readback only; they are not exclusive geometry identity or permission for model replacement.
+
+`-KnifeMeshDiagnostic` explicitly adds this predicate to the runtime build and requires both `-WeaponMeshCapture` and `-ReleaseViewmodel`. Ordinary builds retain the existing rifle predicate. The extra predicate checks executable lifetime metadata, shader fingerprints, matching sampler/program, sampled texture digest, dimensions, format and preview layout. Existing camera, framebuffer, object ownership, primitive limits and short diagnostic lease remain mandatory.
+
+Validation: 120 pure policy assertions, including every digest byte, lifetime and metadata rejection; 84 owned GPU mesh checks; 88 managed/native mesh transport checks. The candidate retains all 368 original exports and exact default GPU pixels. These checks do not establish game geometry completeness or real-model replacement success.
+
+The private local deployment updates the proxy and matching desktop/controller pair with backups, retains the canonical launcher, tuned native player, reviewed viewmodel catalog, personal settings and keymap, and starts with all capture/replacement/filter leases disabled. No game assets, raw readbacks or third-party meshes are published.
+
+Next acceptance is a fresh default Knife mesh capture followed by inspection of its submitted parts and coordinate basis. Live model admission, whole-model suppression, animation timing and complete graphics-state ownership still require separate implementation and verification.
+
