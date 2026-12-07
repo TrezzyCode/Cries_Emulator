@@ -1,5 +1,17 @@
 # Development
 
+## Model renderer direct core-GL dispatch — 2026-12-08
+
+The owned skinning, private target and compositing modules can now compile with `CV_SKIN_DIRECT_GL`. In that mode their twelve core GL/WGL calls use an immutable process-lifetime table rather than eager OpenGL imports. Extension calls retain their per-renderer resolved tables. The caller must supply actual driver/system entry points; a table is not proof of their provenance or permission to render in a game context. Incomplete tables, null/sentinel addresses, the direct wrappers themselves and attempts to replace an installed table are rejected. Concurrent equal initialization is supported, initialization preserves LastError, and uninitialized context queries return null.
+
+`Test-CriesSkinnedDirectGl.ps1` exercises 259 authored checks and 1,600 concurrent initializer calls. It also compiles the complete three-module renderer into an owned link-only DLL without linking OpenGL. The PE check confirms no eager graphics imports or delay imports; its intentionally OpenGL-linked window provider is a negative fixture. These are not production proxy export or game-admission tests.
+
+On a capable workstation `-Gpu` runs the compositor through this dispatch path: 18,527 checks preserve destination alpha, depth/stencil and checked indexed/binding state. A separate private 24-frame karambit inspect comparison produced byte-identical images through ordinary and direct dispatch. This comparison is an offline owned scene, not a live replacement. Public CI compiles the GPU probe without assuming a hosted GPU.
+
+knife_mount.c also prepares the visual palette as current ObjectToWorld * grip_from_resource, copying the already-adjusted host VP unchanged. It does not apply FOV, axis offsets or handedness twice. The resource grip transform still requires real calibration; this math does not infer the native rig. 318 authored checks cover noncommutative order, transformed reference points, existing mirror/offset retention, alias handling, invalid affine/singular/nonfinite/overflow inputs and unchanged outputs on rejection. An owned GPU fixture matches a manually authored palette exactly and restores checked state.
+
+The installed default-Knife diagnostic runtime is unchanged. This renderer and link fixture are not in any product build. Grip-coordinate calibration, a short identity-bound preview control, complete host-state/lifetime qualification and original-render fallback remain required before installation. The successful renderer DLL link must not be treated as an implemented live hook.
+
 ## Owned model texture compositing — 2026-12-08
 
 `skinned_composite.c/.h` now blends a ready private skinned target into an **owned fixture's** current viewport. Its private fullscreen-triangle shader samples the target with a private linear/clamp sampler. The current clay target has opaque model pixels and zero RGB/alpha background, so linear filtering is treated as premultiplied color: ONE / ONE_MINUS_SRC_ALPHA avoids multiplying edge coverage twice. Destination alpha is preserved, and depth testing/writes are disabled only for the composite draw. No depth or stencil content is changed.

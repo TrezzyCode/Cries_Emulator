@@ -1,4 +1,7 @@
 #include "skinned_composite.h"
+#ifdef CV_SKIN_DIRECT_GL
+#include "skinned_direct_gl.h"
+#endif
 #include <math.h>
 typedef void(APIENTRY *CvSkinDrawArrays)(GLenum,GLint,GLsizei);
 struct CvSkinComposite {

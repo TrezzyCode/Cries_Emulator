@@ -39,6 +39,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesMeshCapture.ps1') -OutputDirectory (Join-Path $out ('mesh-capture-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedPreview.ps1') -OutputDirectory (Join-Path $out ('skinned-preview-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedTarget.ps1') -OutputDirectory (Join-Path $out ('skinned-target-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
+& (Join-Path $PSScriptRoot 'Test-CriesSkinnedDirectGl.ps1') -OutputDirectory (Join-Path $out ('skinned-direct-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedComposite.ps1') -OutputDirectory (Join-Path $out ('skinned-composite-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTrim.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))

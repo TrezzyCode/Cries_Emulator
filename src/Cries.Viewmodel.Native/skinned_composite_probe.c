@@ -1,5 +1,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include "skinned_composite.h"
+#ifdef CV_SKIN_DIRECT_GL
+#include "skinned_direct_gl.h"
+#include "knife_mount.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,6 +84,9 @@ static void render_private_scene(const char *input,const char *output){
 }
 int main(int argc,char **argv){
  if(argc!=1&&argc!=3)return 2;
+#ifdef CV_SKIN_DIRECT_GL
+ CHECK(CvSkinDirectGlInit(resolve));
+#endif
  WNDCLASSA wc={0};wc.lpfnWndProc=DefWindowProcA;wc.hInstance=GetModuleHandleA(NULL);wc.lpszClassName="CriesOwnedModelTarget";CHECK(RegisterClassA(&wc));HWND w=CreateWindowExA(0,wc.lpszClassName,"Owned model target",WS_POPUP,-32000,-32000,64,64,NULL,NULL,wc.hInstance,NULL);CHECK(w);HDC dc=GetDC(w);CHECK(dc);PIXELFORMATDESCRIPTOR pf={0};pf.nSize=sizeof(pf);pf.nVersion=1;pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;int pixel=ChoosePixelFormat(dc,&pf);CHECK(pixel&&SetPixelFormat(dc,pixel,&pf));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));
  GET(PFNGLCREATEFRAMEBUFFERSPROC,CreateFramebuffers);GET(PFNGLCREATETEXTURESPROC,CreateTextures);GET(PFNGLTEXTURESTORAGE2DPROC,TextureStorage2D);GET(PFNGLNAMEDFRAMEBUFFERTEXTUREPROC,NamedFramebufferTexture);GET(PFNGLCHECKNAMEDFRAMEBUFFERSTATUSPROC,CheckNamedFramebufferStatus);GET(PFNGLBINDFRAMEBUFFERPROC,BindFramebuffer);GET(PFNGLCLEARNAMEDFRAMEBUFFERFVPROC,ClearNamedFramebufferfv);GET(PFNGLCLEARNAMEDFRAMEBUFFERFIPROC,ClearNamedFramebufferfi);GET(PFNGLGETTEXTUREIMAGEPROC,GetTextureImage);GET(PFNGLVIEWPORTINDEXEDFPROC,ViewportIndexedf);GET(PFNGLSCISSORINDEXEDPROC,ScissorIndexed);GET(PFNGLENABLEIPROC,Enablei);GET(PFNGLDISABLEIPROC,Disablei);GET(PFNGLCOLORMASKIPROC,ColorMaski);GET(PFNGLCREATEBUFFERSPROC,CreateBuffers);GET(PFNGLNAMEDBUFFERDATAPROC,NamedBufferData);GET(PFNGLBINDBUFFERRANGEPROC,BindBufferRange);GET(PFNGLBINDBUFFERPROC,BindBuffer);GET(PFNGLCREATEVERTEXARRAYSPROC,CreateVertexArrays);GET(PFNGLBINDVERTEXARRAYPROC,BindVertexArray);GET(PFNGLGENQUERIESPROC,GenQueries);GET(PFNGLBEGINQUERYPROC,BeginQuery);GET(PFNGLENDQUERYPROC,EndQuery);GET(PFNGLGETQUERYOBJECTUIVPROC,GetQueryObjectuiv);GET(PFNGLCLIPCONTROLPROC,ClipControl);
  GLuint host_fbo=0,read_fbo=0,textures[3]={0};CreateFramebuffers(1,&host_fbo);CreateFramebuffers(1,&read_fbo);CreateTextures(GL_TEXTURE_2D,3,textures);CHECK(host_fbo&&read_fbo&&textures[0]&&textures[1]&&textures[2]);TextureStorage2D(textures[0],1,GL_RGBA8,64,64);TextureStorage2D(textures[1],1,GL_DEPTH24_STENCIL8,64,64);TextureStorage2D(textures[2],1,GL_RGBA8,64,64);NamedFramebufferTexture(host_fbo,GL_COLOR_ATTACHMENT0,textures[0],0);NamedFramebufferTexture(host_fbo,GL_DEPTH_STENCIL_ATTACHMENT,textures[1],0);NamedFramebufferTexture(read_fbo,GL_COLOR_ATTACHMENT0,textures[2],0);CHECK(CheckNamedFramebufferStatus(host_fbo,GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE&&CheckNamedFramebufferStatus(read_fbo,GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
@@ -92,6 +99,19 @@ int main(int argc,char **argv){
  SetLastError(0x4c525943);CHECK(CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));CHECK(GetLastError()==0x4c525943);state(&after);CHECK(!memcmp(&before,&after,sizeof(before)));GLuint image=CvSkinTargetTexture(target);CHECK(image);unsigned char pixels[64*64*4];GetTextureImage(image,0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(pixels),pixels);CHECK(pixels[(32*64+32)*4+1]>100&&pixels[(32*64+32)*4]==0&&pixels[3]==0);
  GetTextureImage(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(later_color),later_color);GetTextureImage(textures[1],0,GL_DEPTH_STENCIL,GL_UNSIGNED_INT_24_8,sizeof(later_depth),later_depth);CHECK(!memcmp(host_color,later_color,sizeof(host_color)));CHECK(!memcmp(host_depth,later_depth,sizeof(host_depth)));
  for(unsigned i=0;i<20;i++){CHECK(CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));state(&after);CHECK(!memcmp(&before,&after,sizeof(before)));}
+ #ifdef CV_SKIN_DIRECT_GL
+ float host_vp[16]={-1,0,0,0,0,1,0,0,0,0,1,0,.11f,.07f,0,1};
+ float host_world[16]={0,1,0,0,-1,0,0,0,0,0,1,0,.1f,.1f,0,1};
+ float grip[16]={.5f,0,0,0,0,.5f,0,0,0,0,.5f,0,.2f,0,0,1};
+ float oracle[16]={0,.5f,0,0,-.5f,0,0,0,0,0,.5f,0,.1f,.3f,0,1},mounted[16],copied_vp[16];
+ CHECK(CvKnifeMountBuild(host_vp,host_world,grip,mounted,copied_vp));CHECK(!memcmp(host_vp,copied_vp,64));
+ CvSkinTargetPart reference={mesh,oracle,1,{.2f,.7f,.9f}},mounted_part={mesh,mounted,1,{.2f,.7f,.9f}};
+ unsigned char mount_reference[64*64*4],mount_actual[64*64*4];State mount_before,mount_after;state(&mount_before);
+ CHECK(CvSkinTargetRender(target,&reference,1,host_vp,CV_SKIN_TARGET_SCOPE));GetTextureImage(CvSkinTargetTexture(target),0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(mount_reference),mount_reference);
+ CHECK(CvSkinTargetRender(target,&mounted_part,1,copied_vp,CV_SKIN_TARGET_SCOPE));GetTextureImage(CvSkinTargetTexture(target),0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(mount_actual),mount_actual);
+ CHECK(!memcmp(mount_reference,mount_actual,sizeof(mount_actual)));state(&mount_after);CHECK(!memcmp(&mount_before,&mount_after,sizeof(mount_before)));
+ CHECK(CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));
+#endif
  glEnable(0xdead);CHECK(CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));CHECK(glGetError()==GL_INVALID_ENUM&&glGetError()==GL_NO_ERROR);
  /* Ready private model -> caller image, with full indexed state restoration. */
  GET(PFNGLACTIVETEXTUREPROC,ActiveTexture);GET(PFNGLCREATESAMPLERSPROC,CreateSamplers);GET(PFNGLBINDSAMPLERPROC,BindSampler);GET(PFNGLBLENDFUNCSEPARATEIPROC,BlendFuncSeparatei);GET(PFNGLBLENDEQUATIONSEPARATEIPROC,BlendEquationSeparatei);

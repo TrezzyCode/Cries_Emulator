@@ -1,4 +1,7 @@
 #include "skinned_target.h"
+#ifdef CV_SKIN_DIRECT_GL
+#include "skinned_direct_gl.h"
+#endif
 #include <math.h>
 #include <string.h>
 struct CvSkinTarget {
