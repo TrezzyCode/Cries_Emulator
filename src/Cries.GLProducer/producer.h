@@ -24,12 +24,20 @@ CV_API FARPROC CvProducerResolve(const char *name,FARPROC original);
 CV_API void CvProducerStop(void);
 CV_API int CvProducerReportGet(CvProducerReport *report,size_t bytes);
 #ifdef CV_SUBMITTED_TRANSFORM_TRACE
+#include "submitted_record.h"
 /* Optional diagnostic resolver-seam build only, not a runtime control channel.
    Read must execute on the actual owning GL thread. Coverage loss refuses the
    whole result; these calls never enable input, a transform or an animation. */
 CV_API int CvProducerSubmittedBegin(uint64_t duration_ms);
 CV_API void CvProducerSubmittedEnd(void);
 CV_API int CvProducerSubmittedRead(CvSubmittedSnapshot *out,size_t bytes);
+/* Explicit diagnostic FIFO. Begin/Drain/Report/Cancel can run outside the GL
+   thread under the producer gate. Only core draw wrappers produce records.
+   No file writes or disk/IPC wait occurs on the renderer thread. */
+CV_API int CvProducerSubmittedRecordBegin(uint64_t request,uint64_t duration_ms);
+CV_API int CvProducerSubmittedRecordReport(uint64_t request,CvSubmittedRecordReport *out,size_t bytes);
+CV_API unsigned CvProducerSubmittedRecordDrain(uint64_t request,CvSubmittedRecord *out,size_t bytes);
+CV_API void CvProducerSubmittedRecordCancel(uint64_t request);
 #endif
 typedef struct {uint32_t kind;char name[96];uint64_t requests;} CvResolvedSymbol;
 CV_API unsigned CvProducerSymbolCount(void);

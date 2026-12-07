@@ -79,6 +79,28 @@ int CvProducerSubmissionGet(CvProducerSubmission *out,size_t bytes){
 }
 static CvObserver *observer;
 static CvProducerReport report;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+static CvSubmittedRecorder submitted_recorder;
+static uint64_t submitted_draw_sequence;
+/* Called under gate; no GL getter and no disk/IPC operation. */
+static void submitted_record_poll(void){
+ if(submitted_recorder.report.status==CV_SUBMITTED_OFF)return;
+ unsigned before=submitted_recorder.report.status;
+ CvSubmittedRecordPoll(&submitted_recorder,GetTickCount64(),!report.history_lost&&!report.coverage_incomplete);
+ if(before==CV_SUBMITTED_ACTIVE&&submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)CvObserverSubmittedEnd(observer);
+}
+static void submitted_record_draw(unsigned mode,int count,int indexed){
+ if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)return;
+ submitted_record_poll();if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)return;
+ uint64_t now=GetTickCount64();CvSubmittedSnapshot snapshot;CvExecutableIdentity executable;
+ unsigned role=CvObserverCurrentRole(observer,GetCurrentThreadId());
+ int good=CvObserverSubmittedRead(observer,GetCurrentThreadId(),now,&snapshot)&&CvObserverExecutableIdentity(observer,GetCurrentThreadId(),0,&executable,sizeof(executable));
+ if(good&&(snapshot.key.context_generation!=executable.identity.context_generation||snapshot.key.share_group!=executable.identity.share_group||snapshot.key.program_generation!=executable.identity.program_generation||snapshot.key.link_generation!=executable.identity.link_generation||snapshot.key.program!=executable.identity.program))good=0;
+ if(submitted_draw_sequence==UINT64_MAX){CvSubmittedRecordPoll(&submitted_recorder,now,0);CvObserverSubmittedEnd(observer);return;}
+ CvSubmittedRecordObserve(&submitted_recorder,now,++submitted_draw_sequence,GetCurrentThreadId(),role,mode,count,indexed,good?executable.vertex:NULL,good?executable.fragment:NULL,good?&snapshot:NULL);
+ if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)CvObserverSubmittedEnd(observer);
+}
+#endif
 static volatile LONG active_calls;
 typedef HGLRC(WINAPI *CurrentFn)(void);
 static CurrentFn actual_current;
@@ -249,7 +271,11 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  return index;
 }
 static unsigned call_begin(int check_context,const char *name,unsigned tag){return call_begin_target(check_context,name,tag,0);}
-static void call_end(unsigned index){AcquireSRWLockExclusive(&gate);if(index<64)memset(&active_records[index],0,sizeof(active_records[index]));InterlockedDecrement(&active_calls);ReleaseSRWLockExclusive(&gate);submission_leave();}
+static void call_end(unsigned index){AcquireSRWLockExclusive(&gate);
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ if(submitted_recorder.report.status==CV_SUBMITTED_ACTIVE)submitted_record_poll();
+#endif
+ if(index<64)memset(&active_records[index],0,sizeof(active_records[index]));InterlockedDecrement(&active_calls);ReleaseSRWLockExclusive(&gate);submission_leave();}
 static void cap_event(GLenum cap,int on){
  if(cap==GL_DEPTH_TEST)CvObserveState(observer,thread_id(),CV_STATE_DEPTH_TEST,on,0,0,0,0);
  else if(cap==GL_SCISSOR_TEST)CvObserveState(observer,thread_id(),CV_STATE_SCISSOR_TEST,on,0,0,0,0);
@@ -561,6 +587,9 @@ DWORD original_error=GetLastError();
 #else
  AcquireSRWLockExclusive(&gate);if(observer){draw_event();sync_health();}ReleaseSRWLockExclusive(&gate);
 #endif
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ AcquireSRWLockExclusive(&gate);submitted_record_draw(mode,count,0);ReleaseSRWLockExclusive(&gate);
+#endif
 call_end(lease);SetLastError(original_error);
 }
 static void APIENTRY forward36(GLenum mode,GLsizei count,GLenum type,const void *indices){
@@ -586,6 +615,9 @@ DWORD original_error=GetLastError();
 #endif
 #else
  AcquireSRWLockExclusive(&gate);if(observer){draw_event();sync_health();}ReleaseSRWLockExclusive(&gate);
+#endif
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ AcquireSRWLockExclusive(&gate);submitted_record_draw(mode,count,1);ReleaseSRWLockExclusive(&gate);
 #endif
 call_end(lease);SetLastError(original_error);
 }
@@ -780,6 +812,9 @@ static int producer_start(const CvObservedCatalog *catalog,size_t count){
  if(CvOwnedFixtureCatalogAccepted(catalog,count))for(size_t i=0;i<count;i++)diagnostic[i].transform_accepted=catalog[i].transform_accepted;
 #endif
  observer=CvObserverCreate(diagnostic,count);if(!observer){ReleaseSRWLockExclusive(&gate);return 0;}
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ memset(&submitted_recorder,0,sizeof(submitted_recorder));submitted_draw_sequence=0;
+#endif
  memset(active_records,0,sizeof(active_records));memset(&first_overlap,0,sizeof(first_overlap));memset(symbol_for_tag,0xff,sizeof(symbol_for_tag));memset(symbol_calls,0,sizeof(symbol_calls));memset(symbols,0,sizeof(symbols));symbol_count=symbol_overflow=0;memset(&report,0,sizeof(report));memset(bindings,0,sizeof(bindings));report.abi=1;report.read_only=1;report.recording=1;
  memset(domain_for_tag,0,sizeof(domain_for_tag));memset(&concurrency,0,sizeof(concurrency));memset(&first_conflict,0,sizeof(first_conflict));memset(pbuffers,0,sizeof(pbuffers));concurrency.abi=1;
 #ifdef CV_CONTEXT_LOCAL_OVERLAP
@@ -809,21 +844,48 @@ void CvProducerStop(void){submission_enter();AcquireSRWLockExclusive(&gate);
  if(submission_depth>1){lose_history();ReleaseSRWLockExclusive(&gate);submission_leave();return;}
  reset_stop();
 #endif
- InterlockedExchange(&recording_flag,0);sync_health();if(observer){CvObserverDestroy(observer);observer=NULL;}report.recording=0;ReleaseSRWLockExclusive(&gate);submission_leave();}
+ InterlockedExchange(&recording_flag,0);sync_health();
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ submitted_record_poll();CvSubmittedRecordStop(&submitted_recorder);CvObserverSubmittedEnd(observer);
+#endif
+ if(observer){CvObserverDestroy(observer);observer=NULL;}report.recording=0;ReleaseSRWLockExclusive(&gate);submission_leave();}
 int CvProducerReportGet(CvProducerReport *output,size_t bytes){if(!output||bytes!=sizeof(*output))return 0;AcquireSRWLockExclusive(&gate);sync_health();*output=report;ReleaseSRWLockExclusive(&gate);return 1;}
 #ifdef CV_SUBMITTED_TRANSFORM_TRACE
 int CvProducerSubmittedBegin(uint64_t duration){
  DWORD saved=GetLastError();int okay=0;submission_enter();AcquireSRWLockExclusive(&gate);sync_health();uint64_t now=GetTickCount64();
- if(observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete&&duration&&duration<=12500&&now<=UINT64_MAX-duration)okay=CvObserverSubmittedBegin(observer,now,now+duration);
+ if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE&&observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete&&duration&&duration<=12500&&now<=UINT64_MAX-duration)okay=CvObserverSubmittedBegin(observer,now,now+duration);
  ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);return okay;
 }
-void CvProducerSubmittedEnd(void){DWORD saved=GetLastError();submission_enter();AcquireSRWLockExclusive(&gate);CvObserverSubmittedEnd(observer);ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);}
+void CvProducerSubmittedEnd(void){DWORD saved=GetLastError();submission_enter();AcquireSRWLockExclusive(&gate);if(submitted_recorder.report.status==CV_SUBMITTED_ACTIVE)CvSubmittedRecordCancel(&submitted_recorder);CvObserverSubmittedEnd(observer);ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);}
 int CvProducerSubmittedRead(CvSubmittedSnapshot *out,size_t bytes){
  if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));DWORD saved=GetLastError();int okay=0;submission_enter();AcquireSRWLockExclusive(&gate);
  if(observer&&actual_current)verify_current(actual_current());sync_health();
  if(observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete)okay=CvObserverSubmittedRead(observer,thread_id(),GetTickCount64(),out);
  else CvObserverSubmittedEnd(observer);
  ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);return okay;
+}
+int CvProducerSubmittedRecordBegin(uint64_t request,uint64_t duration){
+ DWORD saved=GetLastError();int okay=0;submission_enter();AcquireSRWLockExclusive(&gate);sync_health();submitted_record_poll();uint64_t now=GetTickCount64();
+ if(observer&&report.recording&&!report.history_lost&&!report.coverage_incomplete&&request>submitted_recorder.last_request&&duration&&duration<=12500&&now<=UINT64_MAX-duration&&submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE&&CvObserverSubmittedBegin(observer,now,now+duration)){
+  okay=CvSubmittedRecordArm(&submitted_recorder,GetCurrentProcessId(),request,now,now+duration);if(!okay)CvObserverSubmittedEnd(observer);
+ }
+ ReleaseSRWLockExclusive(&gate);submission_leave();SetLastError(saved);return okay;
+}
+int CvProducerSubmittedRecordReport(uint64_t request,CvSubmittedRecordReport *out,size_t bytes){
+ if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));DWORD saved=GetLastError();int okay=0;AcquireSRWLockExclusive(&gate);sync_health();submitted_record_poll();
+ if(request&&request==submitted_recorder.report.request){*out=submitted_recorder.report;okay=1;}
+ ReleaseSRWLockExclusive(&gate);SetLastError(saved);return okay;
+}
+unsigned CvProducerSubmittedRecordDrain(uint64_t request,CvSubmittedRecord *out,size_t bytes){
+ if(!out||!bytes||bytes%sizeof(*out)||bytes/sizeof(*out)>CV_SUBMITTED_DRAIN)return 0;
+ DWORD saved=GetLastError();unsigned n;AcquireSRWLockExclusive(&gate);sync_health();submitted_record_poll();
+ n=CvSubmittedRecordDrain(&submitted_recorder,GetCurrentProcessId(),request,out,(unsigned)(bytes/sizeof(*out)));
+ ReleaseSRWLockExclusive(&gate);SetLastError(saved);return n;
+}
+void CvProducerSubmittedRecordCancel(uint64_t request){
+ DWORD saved=GetLastError();AcquireSRWLockExclusive(&gate);
+ if(request&&request==submitted_recorder.report.request){CvSubmittedRecordCancel(&submitted_recorder);CvObserverSubmittedEnd(observer);}
+ ReleaseSRWLockExclusive(&gate);SetLastError(saved);
 }
 #endif
 /* Private seam used by the owned import-binder mechanism test. */

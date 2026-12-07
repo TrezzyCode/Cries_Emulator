@@ -8,7 +8,7 @@ $native=Join-Path $root 'src\Cries.Viewmodel.Native';$producer=Join-Path $root '
 $zig=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
 $argsBase=@('-std=c11','-O2','-Wall','-Wextra','-Werror',('-I'+$native))
-$trace=@('-DCV_SUBMITTED_TRANSFORM_TRACE',(Join-Path $native 'submitted_transform.c'))
+$trace=@('-DCV_SUBMITTED_TRANSFORM_TRACE',(Join-Path $native 'submitted_transform.c'),(Join-Path $native 'submitted_record.c'))
 $unit=Join-Path $out 'submitted-route-tests.exe'
 & $zig cc @argsBase -DCRIES_VM_BUILD @trace (Join-Path $native 'submitted_route_tests.c') @common -lbcrypt -o $unit
 if($LASTEXITCODE-ne0){throw 'Observer routing fixture compilation failed'}
