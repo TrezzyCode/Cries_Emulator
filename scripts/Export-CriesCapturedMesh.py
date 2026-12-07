@@ -17,7 +17,7 @@ def decode(header, data):
         raise ValueError('Mesh file size')
     def u(at):
         return struct.unpack_from('<I', header, at)[0]
-    if (tuple(u(x) for x in (0, 4, 12, 36, 60)) != (0x434d4553, 1, 2097152, 0, 4)
+    if (tuple(u(x) for x in (0, 12, 36, 60)) != (0x434d4553, 2097152, 0, 4) or u(4) not in (1, 2)
             or u(32) == 0 or u(32) % 2 or u(56) != len(data)
             or hashlib.sha256(data).digest() != header[64:96]):
         raise ValueError('Mesh header or digest')
@@ -25,6 +25,11 @@ def decode(header, data):
     if not (1 <= n <= 65536 and 3 <= count <= 196608 and count % 3 == 0
             and vb == n * 20 and ib == count * 4 and vb + ib == len(data)):
         raise ValueError('Mesh geometry bounds')
+    if u(4) == 2:
+        world = struct.unpack_from('<16f', header, 416)
+        if (u(400) != 8 or not 1 <= u(408) <= 8 or u(412) or any(header[504:])
+                or any(not math.isfinite(x) or abs(x) > 1000000 for x in world)):
+            raise ValueError('Mesh part matrix/ordinal')
     vertices = list(struct.iter_unpack('<5f', data[:vb]))
     indices = [x[0] for x in struct.iter_unpack('<I', data[vb:])]
     st = struct.unpack_from('<4f', header, 352)
@@ -54,6 +59,18 @@ def export(folder, output):
             f.write(f'vt {u:.9g} {v:.9g}\n')
         for i in range(0, len(indices), 3):
             f.write('f ' + ' '.join(f'{n+1}/{n+1}' for n in indices[i:i+3]) + '\n')
+    if struct.unpack_from('<I', header, 4)[0] == 2:
+        world = struct.unpack_from('<16f', header, 416)
+        # Exact captured vec4 columns, no guessed rig or viewmodel conversion.
+        with (out / 'submitted-world.obj').open('w', encoding='ascii') as f:
+            f.write('# Captured draw transform, cross-frame assembly NOT verified\n')
+            for x, y, z, _, _ in vertices:
+                xyz = [world[k]*x+world[4+k]*y+world[8+k]*z+world[12+k] for k in range(3)]
+                f.write('v '+' '.join(f'{v:.9g}' for v in xyz)+'\n')
+            for _, _, _, u, v in vertices:
+                f.write(f'vt {u:.9g} {v:.9g}\n')
+            for i in range(0, len(indices), 3):
+                f.write('f '+' '.join(f'{n+1}/{n+1}' for n in indices[i:i+3])+'\n')
     extents = {}
     for transformed in (False, True):
         name = 'uv-material' if transformed else 'uv-raw'
@@ -73,6 +90,32 @@ def export(folder, output):
                   scope='One submitted primitive; source pose/whole-weapon completeness and skin UV correspondence unverified',
                   diagram='Central 0..1 tile; OpenGL V flipped for PNG; wrapping not inferred', runtimeChanged=False)
     (out / 'summary.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+    if struct.unpack_from('<I', header, 4)[0] == 2:
+        report.update(part=struct.unpack_from('<I', header, 408)[0],
+                      objectToWorldColumns=list(struct.unpack_from('<16f', header, 416)),
+                      sceneSequence=struct.unpack_from('<Q', header, 480)[0],
+                      resetSequence=struct.unpack_from('<Q', header, 488)[0],
+                      drawSequence=struct.unpack_from('<Q', header, 496)[0])
+        (out / 'summary.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+    print(json.dumps(report))
+    return report
+
+
+def export_batch(folder, output):
+    folder, out = Path(folder), Path(output)
+    parts = sorted(p for p in folder.iterdir() if p.name.startswith('part-') and p.is_dir())
+    if not 1 <= len(parts) <= 8 or [p.name for p in parts] != [f'part-{i:02d}' for i in range(1, len(parts)+1)]:
+        raise ValueError('Bounded contiguous part directories required')
+    if out.exists() or out.is_symlink():
+        raise ValueError('Use a new private output directory')
+    out.mkdir(parents=True)
+    reports = [export(p, out / p.name) for p in parts if (p / 'geometry.bin').is_file()]
+    report = dict(schema=2, parts=reports, capturedParts=len(parts), exportedParts=len(reports),
+                  vertices=sum(p['vertices'] for p in reports), triangles=sum(p['triangles'] for p in reports),
+                  sameSceneReset=len({(p['sceneSequence'], p['resetSequence']) for p in reports}) == 1 if reports else False,
+                  scope='Independent submitted parts. Same scene/reset is necessary but not sufficient for a common pose. No automatic complete-weapon or rig claim.',
+                  runtimeChanged=False)
+    (out / 'parts-summary.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(report))
 
 
@@ -82,6 +125,6 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True)
     args = parser.parse_args()
     try:
-        export(args.capture, args.output)
+        (export_batch if (Path(args.capture) / 'parts.json').is_file() else export)(args.capture, args.output)
     except (ValueError, OSError, struct.error) as e:
         parser.exit(1, f'Refused: {e}\n')

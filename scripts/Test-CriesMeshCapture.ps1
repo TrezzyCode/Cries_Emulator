@@ -19,8 +19,11 @@ if($LASTEXITCODE-ne0){throw 'Mesh capture managed transport compilation failed'}
 & $managed $probe (Join-Path $out 'transport') | Tee-Object -FilePath (Join-Path $out 'mesh-transport-report.json');if($LASTEXITCODE-ne0){throw 'Mesh capture transport checks failed'}
 $failureOutput=(& $managed --verify-failure-output 2>&1 | Out-String);if($LASTEXITCODE-ne1-or$failureOutput-notmatch'Owned fixture failure-path check'){throw 'Mesh fixture failure must exit through console handling'}
 Write-Output '{"handledFixtureFailure":true}'
-$capture=Get-ChildItem -LiteralPath (Join-Path $out 'transport') -Directory | Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'geometry.bin')} | Select-Object -First 1
+$capture=Get-ChildItem -LiteralPath (Join-Path $out 'transport') -Directory -Recurse | Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'geometry.bin')} | Select-Object -First 1
 if(-not$capture){throw 'Native mesh fixture did not export geometry'}
 if(-not$PythonPath){$fallback=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe';$PythonPath=if(Test-Path -LiteralPath $fallback){$fallback}else{(Get-Command python -ErrorAction Stop).Source}}
 & $PythonPath -X utf8 (Join-Path $root 'scripts\Export-CriesCapturedMesh.py') --capture $capture.FullName --output (Join-Path $out 'exported-primitive')
 if($LASTEXITCODE-ne0){throw 'Mesh diagnostic export failed'}
+
+& $PythonPath -X utf8 (Join-Path $root 'scripts\Export-CriesCapturedMesh.py') --capture $capture.Parent.FullName --output (Join-Path $out 'exported-parts')
+if($LASTEXITCODE-ne0){throw 'Multi-part mesh diagnostic export failed'}

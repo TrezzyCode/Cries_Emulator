@@ -1,9 +1,9 @@
 #include "mesh_capture.h"
 #include <stdio.h>
 #include <string.h>
-static unsigned checks,calls,fail_after;
+static unsigned checks,calls,fail_after,read_calls;
 static PFNGLGETNAMEDBUFFERSUBDATAPROC raw_read;static GLuint omit_buffer;
-static void APIENTRY maybe_read(GLuint buffer,GLintptr offset,GLsizeiptr size,void *out){if(buffer!=omit_buffer)raw_read(buffer,offset,size,out);}
+static void APIENTRY maybe_read(GLuint buffer,GLintptr offset,GLsizeiptr size,void *out){read_calls++;if(buffer!=omit_buffer)raw_read(buffer,offset,size,out);}
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line %d: %s\n",__LINE__,#x);return 1;}checks++;}while(0)
 static void *get(const char *n){PROC p=wglGetProcAddress(n);return !p||p==(PROC)1||p==(PROC)2||p==(PROC)3||p==(PROC)-1?NULL:(void*)p;}
 static int valid(void *p){calls++;return p==(void*)123&&(!fail_after||calls<fail_after);}
@@ -26,6 +26,13 @@ int main(void){
  glViewport(0,0,32,32);glDrawBuffer(GL_BACK);glReadBuffer(GL_BACK);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);glDrawElements(GL_TRIANGLES,3,GL_UNSIGNED_SHORT,NULL);unsigned char before[4],after[4];glReadPixels(16,16,1,1,GL_RGBA,GL_UNSIGNED_BYTE,before);CHECK(glGetError()==GL_NO_ERROR);
  SetLastError(12345);int captured=CvMeshRead(&g,&r,&s);DWORD error=GetLastError();if(!captured)fprintf(stderr,"mesh reason=%u vao=%u ebo=%u position=%u/%u/%u uv=%u/%u/%u GL=%x\n",s.reason,s.vao,s.ebo,s.position.buffer,s.position.size,s.position.stride,s.uv.buffer,s.uv.size,s.uv.stride,glGetError());CHECK(captured&&error==12345&&s.reason==0&&s.vertex_count==3&&s.index_count==3&&s.source_first==1&&s.ebo==buffers[1]);CHECK(!memcmp(s.payload,vertices+5,60));uint32_t expected[3]={2,0,1};CHECK(!memcmp(s.payload+60,expected,12));CvMeshFree(&s);
  glReadPixels(16,16,1,1,GL_RGBA,GL_UNSIGNED_BYTE,after);CHECK(!memcmp(before,after,4));GLint state=-1;glGetIntegerv(GL_CURRENT_PROGRAM,&state);CHECK(state==(GLint)prog);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&state);CHECK(state==(GLint)vao);glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING,&state);CHECK(state==(GLint)buffers[1]);float unchanged[20];g.read(buffers[0],0,sizeof(unchanged),unchanged);CHECK(!memcmp(unchanged,vertices,sizeof(vertices)));
+ /* Describe and request-local dedup perform NO buffer transfer. */
+ raw_read=g.read;g.read=maybe_read;read_calls=0;CvMeshSnapshot layout={0};CHECK(CvMeshDescribe(&g,&r,&layout)&&!layout.payload&&read_calls==0);
+ CvMeshKey key={0};key.context=r.context;key.program=r.program;key.vao=layout.vao;key.ebo=layout.ebo;key.count=r.count;key.type=r.type;key.position=layout.position;key.uv=layout.uv;
+ CvMeshSet set={0};CHECK(!CvMeshSetContains(&set,&key));CHECK(CvMeshSetAdd(&set,&key,CV_MESH_CAPACITY));CHECK(CvMeshSetContains(&set,&key)&&!CvMeshSetAdd(&set,&key,1));
+ for(unsigned i=1;i<CV_MESH_PARTS;i++){key.offset=i*2;CHECK(!CvMeshSetContains(&set,&key)&&CvMeshSetAdd(&set,&key,CV_MESH_CAPACITY));}
+ key.offset=99;CHECK(!CvMeshSetAdd(&set,&key,1)&&set.count==CV_MESH_PARTS&&set.bytes==(uint64_t)CV_MESH_PARTS*CV_MESH_CAPACITY);
+ memset(&set,0,sizeof(set));CHECK(!CvMeshSetAdd(&set,&key,CV_MESH_CAPACITY+1)&&!CvMeshSetContains(&set,&key));CHECK(CvMeshSetAdd(&set,&key,0));key.position.offset++;CHECK(!CvMeshSetContains(&set,&key));key.position.offset--;key.context_generation++;CHECK(!CvMeshSetContains(&set,&key));g.read=raw_read;
  glEnable(0xdead);CHECK(CvMeshRead(&g,&r,&s));CvMeshFree(&s);CHECK(glGetError()==GL_INVALID_ENUM&&glGetError()==GL_NO_ERROR);
  r.type=0;r.first=1;CHECK(CvMeshRead(&g,&r,&s)&&s.source_first==1&&s.ebo==0);uint32_t arrays[3]={0,1,2};CHECK(!memcmp(s.payload+60,arrays,12));CvMeshFree(&s);r.type=GL_UNSIGNED_SHORT;r.first=0;
  divisor(vao,0,1);CHECK(!CvMeshRead(&g,&r,&s)&&s.reason==CV_MESH_LAYOUT&&!s.payload);divisor(vao,0,0);

@@ -38,9 +38,8 @@ static int verified_read(const CvMeshGl *g,GLuint buffer,uint64_t start,uint64_t
  int okay=!memcmp(out,check,(SIZE_T)bytes);HeapFree(GetProcessHeap(),0,check);return okay;
 }
 void CvMeshFree(CvMeshSnapshot *s){if(s&&s->payload){HeapFree(GetProcessHeap(),0,s->payload);s->payload=NULL;}}
-int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
- DWORD saved=GetLastError();int okay=0;unsigned char *indices=NULL,*position=NULL,*uv=NULL;uint32_t lo=UINT32_MAX,hi=0;
- if(!s||s->payload)goto done;memset(s,0,sizeof(*s));s->reason=CV_MESH_REQUEST;
+int CvMeshDescribe(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
+ DWORD saved=GetLastError();int okay=0;if(!s||s->payload)goto done;memset(s,0,sizeof(*s));s->reason=CV_MESH_REQUEST;
  if(!g||!r||!g->current||!g->integer||!g->enabled||!g->attribute||!g->indexed||!g->indexed64||!g->buffer_i||!g->buffer_i64||!g->read||!r->validate||!r->context||!r->program||r->mode!=GL_TRIANGLES||!r->count||r->count>196608||r->count%3||r->position<0||r->position>=32||r->uv<0||r->uv>=32||r->position==r->uv)goto done;
  s->reason=CV_MESH_OWNER;if(!r->validate(r->owner)||(uint64_t)(uintptr_t)g->current()!=r->context)goto done;
  s->reason=CV_MESH_STATE;GLint program=-1,vao=-1,feedback=-1,max_attribs=-1,profile=-1;
@@ -52,6 +51,15 @@ int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
  if(r->legacy_creation>1||program!=(GLint)r->program||vao<0||(vao==0&&!compatible)||feedback!=0||max_attribs<1||r->position>=max_attribs||r->uv>=max_attribs||g->enabled(GL_PRIMITIVE_RESTART)||g->enabled(GL_PRIMITIVE_RESTART_FIXED_INDEX))goto done;
  s->vao=(uint32_t)vao;s->reason=CV_MESH_LAYOUT;
  if(!attr(g,(GLuint)r->position,&s->position,0)||!attr(g,(GLuint)r->uv,&s->uv,1))goto done;
+ if(r->type){GLint ebo=-1;g->integer(GL_ELEMENT_ARRAY_BUFFER_BINDING,&ebo);unsigned width=r->type==GL_UNSIGNED_BYTE?1:r->type==GL_UNSIGNED_SHORT?2:r->type==GL_UNSIGNED_INT?4:0;s->reason=CV_MESH_BUFFER;if(!width||ebo<1||r->offset%width)goto done;s->ebo=(uint32_t)ebo;}
+ s->reason=CV_MESH_OK;okay=1;
+done:SetLastError(saved);return okay;
+}
+int CvMeshSetContains(const CvMeshSet *set,const CvMeshKey *key){if(!set||!key||set->count>CV_MESH_PARTS)return 1;for(unsigned i=0;i<set->count;i++)if(!memcmp(set->keys+i,key,sizeof(*key)))return 1;return 0;}
+int CvMeshSetAdd(CvMeshSet *set,const CvMeshKey *key,uint32_t bytes){if(!set||!key||set->count>=CV_MESH_PARTS||bytes>CV_MESH_CAPACITY||set->bytes>(uint64_t)CV_MESH_PARTS*CV_MESH_CAPACITY-bytes||CvMeshSetContains(set,key))return 0;set->keys[set->count++]=*key;set->bytes+=bytes;return 1;}
+int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
+ DWORD saved=GetLastError();int okay=0;unsigned char *indices=NULL,*position=NULL,*uv=NULL;uint32_t lo=UINT32_MAX,hi=0;
+ if(!CvMeshDescribe(g,r,s))goto done;
  if(r->type){
   unsigned width=r->type==GL_UNSIGNED_BYTE?1:r->type==GL_UNSIGNED_SHORT?2:r->type==GL_UNSIGNED_INT?4:0;GLint ebo=-1;g->integer(GL_ELEMENT_ARRAY_BUFFER_BINDING,&ebo);
   s->reason=CV_MESH_BUFFER;if(!width||ebo<1||r->offset%width)goto done;s->ebo=(uint32_t)ebo;
@@ -78,7 +86,7 @@ int CvMeshRead(const CvMeshGl *g,const CvMeshRequest *r,CvMeshSnapshot *s){
   memcpy(s->payload+(size_t)i*20,vertex,20);
  }
  for(uint32_t i=0;i<s->index_count;i++){uint32_t n=i;if(indices){unsigned width=r->type==GL_UNSIGNED_BYTE?1:r->type==GL_UNSIGNED_SHORT?2:4;n=0;memcpy(&n,indices+(size_t)i*width,width);n-=lo;}memcpy(s->payload+s->vertex_bytes+(size_t)i*4,&n,4);}
- s->reason=CV_MESH_OWNER;program=vao=-1;g->integer(GL_CURRENT_PROGRAM,&program);g->integer(GL_VERTEX_ARRAY_BINDING,&vao);
+ s->reason=CV_MESH_OWNER;GLint program=-1,vao=-1;g->integer(GL_CURRENT_PROGRAM,&program);g->integer(GL_VERTEX_ARRAY_BINDING,&vao);
  CvMeshAttribute after[2];
  if(!r->validate(r->owner)||(uint64_t)(uintptr_t)g->current()!=r->context||program!=(GLint)r->program||vao!=(GLint)s->vao||!attr(g,(GLuint)r->position,&after[0],0)||!attr(g,(GLuint)r->uv,&after[1],1)||memcmp(after,&s->position,sizeof(CvMeshAttribute))||memcmp(after+1,&s->uv,sizeof(CvMeshAttribute)))goto done;
  if(r->type){GLint ebo=-1;g->integer(GL_ELEMENT_ARRAY_BUFFER_BINDING,&ebo);if(ebo!=(GLint)s->ebo)goto done;}
