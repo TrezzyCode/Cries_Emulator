@@ -160,10 +160,17 @@ static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argu
  application_dispatch_core(d,dispatch,argument,count);
 }
 #ifdef CV_TRAINING_PREVIEW
+#ifdef CV_FOREGROUND_BATCH_TRACE
+#include "foreground_channel.h"
+#endif
 static void training_status(ResetDraw *d){
  if(d->application_candidate)CvTrainingRecord(1,d->executable.identity.program,d->executable.identity.context_generation,d->camera_reason,&d->request.facts,&d->camera_metrics,d->training_applied,d->draw_restored,d->apply_reason);
  else if((d->generic_refusal&15)==1)CvTrainingRecord(2,d->executable.identity.program,d->executable.identity.context_generation,d->generic_refusal,&d->request.facts,&d->camera_metrics,0,0,0);
- int armed=CvTrainingRefresh();AcquireSRWLockExclusive(&gate);sync_health();int healthy=observer&&CvObserverHealthy(observer)&&!report.history_lost&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches;unsigned failure=CvObserverLossReason(observer);ReleaseSRWLockExclusive(&gate);
+ int armed=CvTrainingRefresh();AcquireSRWLockExclusive(&gate);sync_health();int healthy=observer&&CvObserverHealthy(observer)&&!report.history_lost&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches;unsigned failure=CvObserverLossReason(observer);
+#ifdef CV_FOREGROUND_BATCH_TRACE
+ CvForegroundChannelDraw(healthy?&d->executable:NULL,healthy?&d->request.facts:NULL,d->diagnostic_mode,d->diagnostic_count,d->diagnostic_indexed,healthy&&d->training_qualified&&!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->training_applied||d->draw_restored));
+#endif
+ ReleaseSRWLockExclusive(&gate);
  int faulted=InterlockedCompareExchange(&application_faulted,0,0)?2:(!healthy?1:0);
  uint64_t detail_flags=d->request.facts.verified_flags|((uint64_t)(uint32_t)CvResetLastProfile()<<32);
 #ifdef CV_RELEASE_VIEWMODEL

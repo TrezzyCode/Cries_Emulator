@@ -32,6 +32,9 @@ typedef struct {uint64_t group,generation,link;CvProgramGate *gate;
 } ResetProgram;
 typedef struct {
  int source,active;ResetContext *context;CvExecutableIdentity executable;
+#ifdef CV_FOREGROUND_BATCH_TRACE
+ unsigned diagnostic_mode;int diagnostic_count,diagnostic_indexed;
+#endif
  CvResetInterface interface;CvResetPacket packet;CvResetScope scope;
  CvProgramPermit program,geometry;uint64_t recursive;
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
@@ -157,6 +160,9 @@ static int reset_drawable_contains(const ResetDraw *d){
 #endif
 static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices){
  memset(d,0,sizeof(*d));
+#ifdef CV_FOREGROUND_BATCH_TRACE
+ d->diagnostic_mode=mode;d->diagnostic_count=count;d->diagnostic_indexed=type!=0;
+#endif
  AcquireSRWLockExclusive(&gate);
  int healthy=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&reset_enabled,0,0)&&!InterlockedCompareExchange(&reset_blocked,0,0);
  int known=healthy&&CvObserverExecutableIdentity(observer,thread_id(),0,&d->executable,sizeof(d->executable));

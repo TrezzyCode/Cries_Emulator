@@ -25,6 +25,7 @@ namespace Cries.FovTraining {
  internal sealed class MeshCaptureChannel:IDisposable {
   readonly MemoryMappedFile mapping;internal readonly MemoryMappedViewAccessor view;readonly uint owner;ulong request,deadline;uint consumed;string batch;readonly List<object> parts=new List<object>();bool disposed;
   internal MeshCaptureChannel(string channel,bool supported){if(!supported)return;owner=(uint)Process.GetCurrentProcess().Id;mapping=MemoryMappedFile.CreateNew(channel+"-mesh",MeshCaptureWire.Header+MeshCaptureWire.Capacity);view=mapping.CreateViewAccessor();view.Write(0,0x434d4553u);view.Write(4,2u);view.Write(8,owner);view.Write(12,(uint)MeshCaptureWire.Capacity);view.Write(400,(uint)MeshCaptureWire.MaxParts);}
+  internal bool Active {get{return deadline!=0;}}
   internal void Arm(ulong now){if(view==null||disposed||request==ulong.MaxValue||now>ulong.MaxValue-12500)throw new InvalidDataException("Mesh capture unavailable");view.Write(16,0UL);parts.Clear();batch=null;consumed=view.ReadUInt32(32);if((consumed&1)!=0)throw new InvalidDataException("Mesh writer busy");view.Write(392,consumed);request++;view.Write(24,request);Thread.MemoryBarrier();deadline=now+12500;view.Write(16,deadline);}
   internal void Poll(string output,ulong now){
    if(deadline==0||view==null||disposed)return;

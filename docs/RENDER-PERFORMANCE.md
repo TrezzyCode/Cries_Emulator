@@ -1,5 +1,13 @@
 # Render observer diagnostic overhead
 
+## Qualified foreground cohort capture — 2026-12-08
+
+The installed foreground-batch diagnostic records existing core-triangle source/camera facts in one context/share-group/scene/reset cohort. Its separate fresh 12.5-second lease is off at startup, is capped at 20 cohort starts per second / 64 records per cohort, and never reads GPU contents or changes rendering. One-slot ACK backpressure drops whole cohorts instead of blocking the renderer. It does not label actions or grant model-replacement coverage. The ordinary FOV/input path and accepted configuration remain in use.
+
+The candidate passed 39 collector and 56 managed/protocol/MMF checks plus the default source suite, 368-export/ordinal verification and exact default-GPU pixels. After guarded installation the user confirmed normal controls, FOV and stickers. A real stationary-rifle trial then produced **59 cohorts / 295 records**, with 100% sampled foreground, no audit loss/native error and unchanged protected profiles. Each cohort contained the same three weapon-role and two arms-role submissions; all five used the same candidate VP matrix. Closure was a non-candidate boundary, so this is not a proof of complete scene/presentation coverage. FOV apply/restore remained equal and all explicit leases were cleared afterward.
+
+The coherent order now links the earlier separate 1,161 / 2,817 / 30,150-index rifle captures with the two 23,946 / 5,250-index arm-role submissions. Index counts and shader pairs are diagnostic signatures, not unique mesh/material IDs. The observed shader interfaces expose position/normal/UV inputs and object/VP matrices, with no bone palette, skin weights/indices or explicit animation-state field. That motivates investigating submitted pose evidence; it does not prove CPU skinning or make key presses authoritative game events. No live CS model/animation replacement, all-weapon coverage, render-cost result or FPS gain is claimed. Raw game data and private captures are not published.
+
 ## Offline action/weapon transition follow-up — 2026-12-07
 
 The separate offline timeline now exercises draw, idle, inspect interruption, fire, reload cancellation and an explicit model handoff. It uses pinned assets and explicit scripted events, not a game-action detector. Local TRS/quaternion blending preserves the displayed pose when a transition is interrupted; model changes require an original-render handoff and reset forearm state. Static idle and completed clips are handled separately from checked cyclic loops. See `docs/DEVELOPMENT.md` for input bounds and unresolved live synchronization.
