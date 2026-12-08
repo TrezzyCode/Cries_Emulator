@@ -83,7 +83,14 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
 #ifdef CV_KNIFE_RIG_DIAGNOSTIC
  if(rig_arm)mesh_rig_note(draw,7,(unsigned)unit);
 #endif
- if(unit!=0)goto done;c->gl.integer_i(GL_TEXTURE_BINDING_2D,0,&texture);
+ int sampler_allowed=unit==0;
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ /* The exact same-cohort arm source uses unit 1 in the real host. Query
+    its actual sampler's indexed binding, without changing the active unit.
+    The ordinary exact-material knife/rifle path remains restricted to 0. */
+ if(rig_arm){GLint limit=-1;c->gl.integer(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,&limit);sampler_allowed=limit>0&&limit<=4096&&unit>=0&&unit<limit;}
+#endif
+ if(!sampler_allowed)goto done;c->gl.integer_i(GL_TEXTURE_BINDING_2D,(GLuint)unit,&texture);
 #ifdef CV_KNIFE_RIG_DIAGNOSTIC
  if(rig_arm)mesh_rig_note(draw,8,(unsigned)texture);
 #endif
@@ -119,7 +126,7 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
 #ifdef CV_KNIFE_RIG_DIAGNOSTIC
  if(rig_arm)mesh_rig_note(draw,12,(unsigned)texture_read);
 #endif
- if(!texture_read)goto done;preview.program=draw->executable.identity.program;preview.unit=0;
+ if(!texture_read)goto done;preview.program=draw->executable.identity.program;preview.unit=(uint32_t)unit;
 #ifdef CV_KNIFE_RIG_DIAGNOSTIC
  int allowed=rig_arm?CvKnifeRigCaptureMatches(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,GetTickCount64()):CvKnifeMeshDiagnosticAllowed(&draw->executable,&preview);
 #else
