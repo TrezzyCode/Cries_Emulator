@@ -155,12 +155,14 @@ static void application_dispatch_core(ResetDraw *d,CvDrawDispatch dispatch,void 
 #endif
 #ifdef CV_KNIFE_MODEL_PREVIEW
 #include "producer-knife-preview.c.inc"
+#elif defined(CV_CS_KNIFE_RIG_PREVIEW)
+#include "producer-cs-knife-rig.c.inc"
 #endif
 static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
 #ifdef CV_RELEASE_VIEWMODEL
  render_texture_inspect(d);
 #endif
-#ifdef CV_KNIFE_MODEL_PREVIEW
+#if defined(CV_KNIFE_MODEL_PREVIEW) || defined(CV_CS_KNIFE_RIG_PREVIEW)
  if(knife_preview_dispatch(d,dispatch,argument,count))return;
 #endif
 #ifdef CV_LOCAL_MATERIAL_PREVIEW

@@ -7,6 +7,8 @@ void CvKnifePreviewInitialize(const wchar_t*,uint32_t);
 /* A zero deadline is a single-memory-read fast path, with no clock/GL call. */
 int CvKnifePreviewRequest(uint64_t*,uint64_t*,uint32_t*);
 int CvKnifePreviewLease(uint64_t,uint64_t);
+/* Schema 2 explicitly selects cosmetic intent; schema 1 remains demo only. */
+int CvKnifePreviewIntent(uint64_t,uint64_t);
 void CvKnifePreviewDrawInfo(uint32_t,uint32_t,uint32_t);
 void CvKnifePreviewRecord(uint64_t,uint64_t,uint32_t,int);
 #endif

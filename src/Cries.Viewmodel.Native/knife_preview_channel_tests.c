@@ -19,5 +19,6 @@ int main(void){
  reset();CHECK(!CvKnifePreviewRequest(NULL,&r,&c));CHECK(!CvKnifePreviewRequest(&d,NULL,&c));CHECK(!CvKnifePreviewRequest(&d,&r,NULL));
  reset();SetLastError(0x4231);CvKnifePreviewRecord(112500,1,0,1);CHECK(GetLastError()==0x4231&&u32(64)==2&&u32(68)==GetCurrentProcessId());CHECK(u64(80)==1&&u64(88)==112500&&u64(96)==1&&u64(104)==1&&u64(112)==0);owned_tick+=101;CvKnifePreviewRecord(112500,1,3,0);CHECK(u64(96)==2&&u64(104)==1&&u64(112)==1&&u32(120)==3);CHECK(u64(16)==112500&&u64(24)==1&&u32(32)==2&&u32(36)==1);
  CvKnifePreviewRecord(112500,2,4,0);CHECK(u64(80)==2&&u64(96)==1&&u64(104)==0&&u64(112)==1);sequence=UINT32_MAX-1;uint32_t before=u32(64);CvKnifePreviewRecord(112500,2,4,0);CHECK(u32(64)==before);
+ reset();p32(4,2);p32(44,1);CHECK(CvKnifePreviewRequest(&d,&r,&c)&&!CvKnifePreviewIntent(d,r));p32(44,2);CHECK(CvKnifePreviewIntent(d,r));CHECK(!CvKnifePreviewIntent(d+1,r));p32(44,0);CHECK(!CvKnifePreviewRequest(&d,&r,&c));p32(44,3);CHECK(!CvKnifePreviewRequest(&d,&r,&c));p32(44,2);p32(48,1);CHECK(!CvKnifePreviewRequest(&d,&r,&c));
  printf("{\"knifePreviewChannelChecks\":%u,\"zeroLeaseNoClock\":true,\"gameAccess\":false}\n",checks);return 0;
 }

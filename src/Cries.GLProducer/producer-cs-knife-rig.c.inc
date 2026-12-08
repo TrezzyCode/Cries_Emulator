@@ -1,0 +1,143 @@
+/* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
+   Native held geometry is still submitted with color disabled, retaining its
+   original depth behavior. No game files/input/logic are changed. GPU readback
+   here is deliberately diagnostic; this is not a production performance path. */
+#include "knife_preview_channel.h"
+#include "knife_rig_relation.h"
+#include "rig_group_policy.h"
+#include "rig_camera.h"
+#include "rig_intent.h"
+#include "skinned_direct_gl.h"
+extern const unsigned char CvCsKnifeActionData[];
+extern const uint32_t CvCsKnifeActionBytes;
+typedef struct {CvExecutableIdentity identity;ResetContext *context;uint64_t deadline,revision,recursive;uint32_t client;unsigned kind;unsigned char digest[32];} CsPrepared;
+static CsPrepared cs_prepared;
+static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
+static CvRigGroup cs_committed;
+static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;
+static unsigned cs_attempted,cs_width,cs_height;
+static CvRigIntent cs_intent;
+static int cs_owner(void *value){
+ CsPrepared *p=value;if(!p||!p->context||!CvKnifePreviewLease(p->deadline,p->revision)||(uint64_t)(uintptr_t)actual_current()!=p->context->handle||CvProgramAuditTextureDeadline()||CvProgramAuditTrimDeadline()||CvProgramAuditCensusDeadline()||InterlockedCompareExchange(&knife_async_unsafe,0,0)||InterlockedCompareExchange(&application_faulted,0,0))return 0;
+ DWORD foreground=0;GetWindowThreadProcessId(GetForegroundWindow(),&foreground);if(foreground!=GetCurrentProcessId()&&foreground!=p->client)return 0;
+ AcquireSRWLockExclusive(&gate);CvExecutableIdentity current;int okay=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!context_factory.active&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&p->recursive==(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0)&&CvObserverExecutableIdentity(observer,thread_id(),0,&current,sizeof(current))&&!memcmp(&current,&p->identity,sizeof(current));ReleaseSRWLockExclusive(&gate);return okay;
+}
+static void cs_fault(void){cs_committed.valid=0;InterlockedExchange(&application_faulted,1);AcquireSRWLockExclusive(&gate);lose_history();ReleaseSRWLockExclusive(&gate);}
+static int cs_mesh(CsPrepared *owner,ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first,CvMeshSnapshot *mesh){
+ ResetContext *c=owner->context;if(!cs_owner(owner)||c->caps.major<4||(c->caps.major==4&&c->caps.minor<5))return 0;
+ void(APIENTRY *pointer)(GLenum,void**)=(void(APIENTRY*)(GLenum,void**))reset_proc("glGetPointerv");void *debug=(void*)1;if(!pointer)return 0;pointer(GL_DEBUG_CALLBACK_FUNCTION,&debug);if(debug)return 0;
+ PFNGLGETATTRIBLOCATIONPROC attribute=(PFNGLGETATTRIBLOCATIONPROC)reset_proc("glGetAttribLocation");if(!attribute)return 0;
+ AcquireSRWLockExclusive(&gate);unsigned legacy=observer&&CvObserverHealthy(observer)&&CvObserverLegacyContext(observer,thread_id(),c->generation);ReleaseSRWLockExclusive(&gate);
+ CvMeshRequest request={c->handle,d->executable.identity.program,mode,(uint32_t)count,type,(uint64_t)(uintptr_t)indices,first,attribute(d->executable.identity.program,"in_POSITION0"),attribute(d->executable.identity.program,"in_TEXCOORD0"),cs_owner,owner,legacy};
+ CvMeshGl gl={actual_current,c->gl.integer,c->gl.enabled,(PFNGLGETVERTEXATTRIBIVPROC)reset_proc("glGetVertexAttribiv"),(PFNGLGETINTEGERI_VPROC)reset_proc("glGetIntegeri_v"),(PFNGLGETINTEGER64I_VPROC)reset_proc("glGetInteger64i_v"),(PFNGLGETNAMEDBUFFERPARAMETERIVPROC)reset_proc("glGetNamedBufferParameteriv"),(PFNGLGETNAMEDBUFFERPARAMETERI64VPROC)reset_proc("glGetNamedBufferParameteri64v"),(PFNGLGETNAMEDBUFFERSUBDATAPROC)reset_proc("glGetNamedBufferSubData")};
+ return CvMeshRead(&gl,&request,mesh)&&mesh->reason==CV_MESH_OK&&cs_owner(owner);
+}
+static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
+ memset(&cs_prepared,0,sizeof(cs_prepared));uint64_t deadline=0,revision=0;uint32_t client=0;
+ if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=0;return;}
+ if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_committed.valid=0;}
+ if(cs_failed_revision==revision||!d||!d->application_candidate||!d->training_qualified||!d->application_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
+ unsigned role=d->request.facts.role;
+ if(role==CV_WEAPON){
+  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){cs_committed.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
+  cs_committed.valid=0;
+ }
+ if(role!=CV_WEAPON&&role!=CV_ARMS)return;
+ int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
+ if(role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||count!=3939||type!=GL_UNSIGNED_SHORT))return;
+ if(role==CV_ARMS&&!cohort)return;
+ /* The initial trial covers the actually observed opaque LEQUAL passes. */
+ if(d->request.facts.verified_flags&(CV_LESS_DEPTH_TEST|CV_COLOR_ONLY_PASS|CV_DEPTH_ONLY_PASS)){if(cohort){cs_failed_revision=revision;cs_committed.valid=0;CvKnifePreviewRecord(deadline,revision,24,0);}return;}
+ DWORD error=GetLastError();ResetContext *c=reset_context(&d->executable);CvMeshSnapshot mesh={0};unsigned reason=20;if(!c)goto done;
+ CsPrepared prepared={d->executable,c,deadline,revision,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),client,0,{0}};
+ if(!cs_mesh(&prepared,d,mode,count,type,indices,first,&mesh))goto done;
+ if(role==CV_WEAPON){
+  reason=21;if(mesh.vertex_count!=898||mesh.index_count!=3939||mesh.vertex_bytes!=17960||mesh.index_bytes!=15756||!CvObserverHash(mesh.payload,33716,prepared.digest)||!CvKnifeRigKnifePayload(prepared.digest))goto done;
+  prepared.kind=1;cs_committed.valid=0;
+ }else{
+  reason=22;if(!CvRigGroupAcceptArm(&cs_committed,&d->executable,&d->request.facts,mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count,deadline,revision,GetTickCount64()))goto done;
+  prepared.kind=2;
+ }
+ if(!cs_owner(&prepared))goto done;cs_prepared=prepared;reason=0;
+done:CvMeshFree(&mesh);if(reason){if(role==CV_ARMS&&cohort){cs_committed.valid=0;cs_failed_revision=revision;}CvKnifePreviewRecord(deadline,revision,reason,0);}SetLastError(error);
+}
+typedef struct {GLboolean cull,multisample,blend;void(APIENTRY *enable)(GLenum);void(APIENTRY *disable)(GLenum);PFNGLENABLEIPROC enable_i;PFNGLDISABLEIPROC disable_i;PFNGLISENABLEDIPROC enabled_i;} CsRaster;
+static int cs_raster_restore(ResetContext *c,CsRaster *s){
+ if(s->cull)s->enable(GL_CULL_FACE);else s->disable(GL_CULL_FACE);if(s->multisample)s->enable(GL_MULTISAMPLE);else s->disable(GL_MULTISAMPLE);if(s->blend)s->enable_i(GL_BLEND,0);else s->disable_i(GL_BLEND,0);
+ return c->gl.enabled(GL_CULL_FACE)==s->cull&&c->gl.enabled(GL_MULTISAMPLE)==s->multisample&&s->enabled_i(GL_BLEND,0)==s->blend;
+}
+static int cs_raster_begin(ResetContext *c,CsRaster *s){
+ memset(s,0,sizeof(*s));s->enable=(void(APIENTRY*)(GLenum))reset_proc("glEnable");s->disable=(void(APIENTRY*)(GLenum))reset_proc("glDisable");s->enable_i=(PFNGLENABLEIPROC)reset_proc("glEnablei");s->disable_i=(PFNGLDISABLEIPROC)reset_proc("glDisablei");s->enabled_i=(PFNGLISENABLEDIPROC)reset_proc("glIsEnabledi");if(!s->enable||!s->disable||!s->enable_i||!s->disable_i||!s->enabled_i)return 0;
+ s->cull=c->gl.enabled(GL_CULL_FACE);s->multisample=c->gl.enabled(GL_MULTISAMPLE);s->blend=s->enabled_i(GL_BLEND,0);s->disable(GL_CULL_FACE);s->disable(GL_MULTISAMPLE);s->disable_i(GL_BLEND,0);
+ if(c->gl.enabled(GL_CULL_FACE)||c->gl.enabled(GL_MULTISAMPLE)||s->enabled_i(GL_BLEND,0)){if(!cs_raster_restore(c,s))cs_fault();return 0;}return 1;
+}
+/* Returns -1 after a restore fault, 0 before submission, 1 after one original
+   depth-preserving submission. Changes only color mask 0 and verifies it. */
+static int cs_native_depth(CsPrepared *p,CvDrawDispatch original,void *argument){
+ if(!cs_owner(p))return 0;
+ PFNGLGETBOOLEANI_VPROC get=(PFNGLGETBOOLEANI_VPROC)reset_proc("glGetBooleani_v");PFNGLCOLORMASKIPROC set=(PFNGLCOLORMASKIPROC)reset_proc("glColorMaski");if(!get||!set)return 0;
+ GLboolean before[4]={0},after[4]={0};get(GL_COLOR_WRITEMASK,0,before);for(unsigned i=0;i<4;i++)if(before[i]!=GL_TRUE)return 0;
+ set(0,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);get(GL_COLOR_WRITEMASK,0,after);int disabled=!after[0]&&!after[1]&&!after[2]&&!after[3];
+ if(disabled)original(argument);set(0,before[0],before[1],before[2],before[3]);get(GL_COLOR_WRITEMASK,0,after);
+ if(memcmp(before,after,4)){cs_fault();return -1;}return disabled?1:0;
+}
+static int cs_action(uint64_t elapsed,uint32_t *id,uint64_t *time){
+ const uint32_t sequence[6]={CV_RIG_DRAW,CV_RIG_IDLE,CV_RIG_ATTACK,CV_RIG_ATTACK2,CV_RIG_HEAVY,CV_RIG_INSPECT};
+ for(unsigned i=0;i<6;i++){uint32_t duration=CvRigPlayerActionDuration(cs_player,sequence[i]);if(!duration)return 0;if(elapsed<duration){*id=sequence[i];*time=elapsed;return 1;}elapsed-=duration;}*id=CV_RIG_IDLE;*time=elapsed;return 1;
+}
+/* Passive high-bit reads only, gated to the qualified Knife draw, owned game
+ foreground and hidden, confined cursor. No hooks, message handling, low-bit
+ consumption, synthetic input, F1 changes or assumed inspect key. This is
+ cosmetic button intent, not proof of accepted SO2 attacks/cooldowns. */
+static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
+ CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
+ unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
+ if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
+ uint32_t buttons=0;if(allowed){if(GetAsyncKeyState(VK_LBUTTON)&0x8000)buttons|=CV_RIG_INTENT_LEFT;if(GetAsyncKeyState(VK_RBUTTON)&0x8000)buttons|=CV_RIG_INTENT_RIGHT;}
+ uint32_t durations[7]={0};for(unsigned i=1;i<=6;i++)durations[i]=CvRigPlayerActionDuration(cs_player,i);
+ return CvRigIntentSample(&cs_intent,owner->revision,now,allowed,buttons,durations,action,time);
+}
+typedef struct {ResetDraw *draw;CvDrawDispatch original;void *argument;CsPrepared owner;CvRigPlaybackReport render;CvSkinCompositeReport composite;int complete;} CsCall;
+static void cs_preview_original(void *value){
+ CsCall *call=value;CsPrepared *p=&call->owner;ResetContext *c=p->context;DWORD error=GetLastError();unsigned reason=30;
+ if(!cs_owner(p))goto original;
+ if(p->kind==2){int masked=cs_native_depth(p,call->original,call->argument);if(masked==1){SetLastError(error);return;}if(masked<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}goto original;}
+ if(!cs_player){
+  reason=31;if(cs_attempted)goto original;cs_attempted=1;
+  unsigned width=(unsigned)call->draw->request.facts.current_viewport[2],height=(unsigned)call->draw->request.facts.current_viewport[3];
+  if(!CvSkinDirectGlInit(reset_proc))goto original;
+  cs_player=CvRigPlayerCreate(reset_proc,CvCsKnifeActionData,CvCsKnifeActionBytes,width,height);if(!cs_player)goto original;
+  if(CvRigPlayerPartCount(cs_player)!=4||CvRigPlayerActionCount(cs_player)!=6)goto original;
+  cs_composite=CvSkinCompositeCreate(reset_proc);if(!cs_composite)goto original;
+  cs_context_handle=c->handle;cs_context_generation=p->identity.identity.context_generation;cs_width=width;cs_height=height;
+ }
+ reason=32;if(!cs_composite||cs_context_handle!=c->handle||cs_context_generation!=p->identity.identity.context_generation||cs_width!=(unsigned)call->draw->request.facts.current_viewport[2]||cs_height!=(unsigned)call->draw->request.facts.current_viewport[3]||!cs_owner(p))goto original;
+ float active[16],projection[16];for(unsigned i=0;i<4;i++){float column[16];for(unsigned j=0;j<16;j++)column[j]=NAN;c->gl.uniform_f(p->identity.identity.program,call->draw->request.locations[i],column);for(unsigned j=0;j<4;j++)active[i*4+j]=column[j];for(unsigned j=4;j<16;j++)if(!isnan(column[j]))goto original;}
+ reason=33;if(!CvRigCameraProjection(call->draw->request.facts.candidate_vp,active,.025f,20,projection))goto original;
+ uint64_t now=GetTickCount64();if(!cs_started)cs_started=now;if(now<cs_started)goto original;uint32_t action;uint64_t time;if(CvKnifePreviewIntent(p->deadline,p->revision)){reason=40;if(!cs_intent_action(p,now,&action,&time))goto original;}else if(!cs_action(now-cs_started,&action,&time))goto original;
+ /* Complete cold-start producer coverage + serialized owner + sticky refusal
+    of every query/conditional/list/image-alias entry establishes these flags.
+    The private target additionally checks actual active query/raster state. */
+ reason=34;CsRaster raster;if(!cs_raster_begin(c,&raster))goto original;
+ int rendered=CvRigPlayerRender(cs_player,action,time,projection,CV_SKIN_TARGET_SCOPE,&call->render);
+ int composited=0;if(rendered&&call->render.render.restored&&call->render.render.complete&&cs_owner(p))composited=CvRigPlayerCompositeChecked(cs_player,cs_composite,CV_SKIN_TARGET_SCOPE,&call->composite);
+ int restored=cs_raster_restore(c,&raster);
+ if(!restored||!call->render.render.restored||!call->composite.restored){cs_fault();CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
+ reason=35;if(!rendered||!composited||!call->composite.drawn||!call->composite.restored)goto original;
+ int native=cs_native_depth(p,call->original,call->argument);if(native<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
+ if(!native){cs_failed_revision=p->revision;reason=36;goto original;}
+ call->complete=1;CvKnifePreviewDrawInfo(GL_TRIANGLES,3939,GL_UNSIGNED_SHORT);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
+original:cs_committed.valid=0;if(p->kind==2)cs_failed_revision=p->revision;CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
+}
+static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+ if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
+ application_dispatch_core(d,cs_preview_original,&call,count);
+ if(call.owner.kind==1&&call.complete){
+  if(!InterlockedCompareExchange(&application_faulted,0,0)&&d->draw_restored&&d->training_applied&&cs_owner(&call.owner)){
+   if(!CvRigGroupCommit(&cs_committed,&d->executable,&d->request.facts,call.owner.digest,&call.render,&call.composite,call.owner.deadline,call.owner.revision,GetTickCount64())){cs_failed_revision=call.owner.revision;cs_committed.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
+  }else{cs_failed_revision=call.owner.revision;cs_committed.valid=0;}
+ }
+ return 1;
+}
+
+

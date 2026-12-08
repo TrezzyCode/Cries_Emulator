@@ -26,7 +26,10 @@ static void local_material_learn(const CvExecutableIdentity *identity,const CvTe
 #ifdef CV_TRAINING_PREVIEW
 extern void CvTrainingNote(const char *name);
 static _Thread_local const char *training_current_api;
-#ifdef CV_KNIFE_MODEL_PREVIEW
+#if defined(CV_KNIFE_MODEL_PREVIEW) || defined(CV_CS_KNIFE_RIG_PREVIEW)
+#if defined(CV_KNIFE_MODEL_PREVIEW) && defined(CV_CS_KNIFE_RIG_PREVIEW)
+#error Rigid knife and CS rig diagnostic renderers are mutually exclusive
+#endif
 static volatile LONG knife_async_unsafe;
 #endif
 #endif
@@ -215,8 +218,13 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  submission_enter();
  AcquireSRWLockExclusive(&gate);LONG simultaneous=InterlockedIncrement(&active_calls);
  report.calls++;call_seen(tag);
-#ifdef CV_KNIFE_MODEL_PREVIEW
+#if defined(CV_KNIFE_MODEL_PREVIEW) || defined(CV_CS_KNIFE_RIG_PREVIEW)
  if((!strncmp(name,"glBegin",7)&&(strstr(name,"Query")||strstr(name,"TransformFeedback")||strstr(name,"Perf")))||strstr(name,"ConditionalRender")||!strcmp(name,"glNewList")||!strncmp(name,"glCallList",10))InterlockedExchange(&knife_async_unsafe,1);
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+ /* The private render target must not acquire untracked image/view/bindless
+    aliases. Conservative history refusal, including before resource creation. */
+ if(!strcmp(name,"glTextureView")||strstr(name,"BindImageTexture")||strstr(name,"TextureHandle")||strstr(name,"ImageHandle")||strstr(name,"EGLImageTarget")||strstr(name,"BindTexImage"))InterlockedExchange(&knife_async_unsafe,1);
+#endif
 #endif
  HGLRC context=observer&&actual_current?actual_current():NULL;
 #ifdef CV_RENDER_TRIM_PREVIEW

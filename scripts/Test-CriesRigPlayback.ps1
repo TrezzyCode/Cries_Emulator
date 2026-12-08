@@ -5,6 +5,10 @@ $out=[IO.Path]::GetFullPath($OutputDirectory);if(Test-Path -LiteralPath $out){th
 New-Item -ItemType Directory -Path $out|Out-Null
 $n=Join-Path $root 'src\Cries.Viewmodel.Native';$zig=Join-Path $root '.tools\zig\zig-x86_64-windows-0.15.2\zig.exe'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $n $_}
+$intent=Join-Path $out 'rig-intent-tests.exe'
+& $zig cc -std=c11 -O2 -Wall -Wextra -Werror (Join-Path $n 'rig_intent.c') (Join-Path $n 'rig_intent_tests.c') -o $intent
+if($LASTEXITCODE-ne0){throw 'Cosmetic intent compilation failed'}
+& $intent|Tee-Object -FilePath (Join-Path $out 'intent.json');if($LASTEXITCODE-ne0){throw 'Cosmetic intent checks failed'}
 $scene=Join-Path $out 'rig-scene-tests.exe'
 & $zig cc -std=c11 -O2 -Wall -Wextra -Werror (Join-Path $n 'rig_scene.c') (Join-Path $n 'rig_scene_tests.c') (Join-Path $n 'skinned_preview.c') -lopengl32 -o $scene
 if($LASTEXITCODE-ne0){throw 'Rig scene compilation failed'}

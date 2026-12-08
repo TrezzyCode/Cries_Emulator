@@ -12,6 +12,10 @@ namespace Cries.FovTraining {
     using(var probe=Process.Start(info)){var ready=probe.StandardOutput.ReadLineAsync();Check(ready.Wait(5000)&&ready.Result=="ready");channel.Poll(args[1],GetTickCount64(),(uint)probe.Id);var record=new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Path.Combine(args[1],"knife-preview-last.json"))) as System.Collections.Generic.Dictionary<string,object>;Check(Convert.ToInt32(record["replaced"])==1&&Convert.ToBoolean(record["active"]));channel.Revoke();Check(!channel.Active&&view.ReadUInt64(16)==0&&view.ReadUInt32(36)==0);Check(probe.WaitForExit(5000)&&probe.ExitCode==0);}
     channel.Arm(now);Check(view.ReadUInt64(24)==2);channel.Poll(args[1],now+12501,0);Check(!channel.Active&&view.ReadUInt64(16)==0);
    }
+   using(var channel=new KnifePreviewChannel(name+"-cs",true,true))using(var map=MemoryMappedFile.OpenExisting(name+"-cs-knife-preview"))using(var view=map.CreateViewAccessor()){
+    channel.BindClient(Process.GetCurrentProcess().Id);channel.Arm(GetTickCount64(),true);Check(view.ReadUInt32(4)==2&&view.ReadUInt32(44)==2);channel.Revoke();Check(!channel.Active&&view.ReadUInt64(16)==0);channel.Arm(GetTickCount64());Check(view.ReadUInt32(44)==1);channel.Revoke();
+   }
+   using(var channel=new KnifePreviewChannel(name+"-rigid",true)){channel.BindClient(1);bool rejected=false;try{channel.Arm(GetTickCount64(),true);}catch(InvalidOperationException){rejected=true;}Check(rejected&&!channel.Active);}
    Console.WriteLine(new JavaScriptSerializer().Serialize(new{knifeManagedTransportChecks=checks,realNativeMapping=true,gameAccess=false}));return 0;
   }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
  }
