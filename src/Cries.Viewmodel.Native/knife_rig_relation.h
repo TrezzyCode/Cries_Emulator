@@ -1,0 +1,12 @@
+#ifndef CRIES_KNIFE_RIG_RELATION_H
+#define CRIES_KNIFE_RIG_RELATION_H
+#include "observer.h"
+/* READ-ONLY capture affinity. This token never grants draw suppression,
+   resource ownership, immutable geometry or a rig/action identity. */
+typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,request,deadline;unsigned valid;} CvKnifeRigCapture;
+int CvKnifeRigKnifePayload(const unsigned char digest[32]);
+int CvKnifeRigKnifeSource(const CvExecutableIdentity*);
+int CvKnifeRigArmSource(const CvExecutableIdentity*);
+int CvKnifeRigCaptureObserve(CvKnifeRigCapture*,const CvExecutableIdentity*,const CvFacts*,uint64_t request,uint64_t deadline,uint64_t now);
+int CvKnifeRigCaptureMatches(const CvKnifeRigCapture*,const CvExecutableIdentity*,const CvFacts*,uint64_t request,uint64_t deadline,uint64_t now);
+#endif

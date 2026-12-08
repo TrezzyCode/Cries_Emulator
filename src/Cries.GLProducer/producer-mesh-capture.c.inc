@@ -4,6 +4,12 @@
 #ifdef CV_KNIFE_MESH_DIAGNOSTIC
 #include "knife_mesh_policy.h"
 #endif
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+#include "knife_rig_relation.h"
+static CvKnifeRigCapture mesh_rig_anchor;
+static CvExecutableIdentity mesh_rig_knife;
+static unsigned mesh_rig_learned;
+#endif
 static uint64_t mesh_request_seen,mesh_finished;static unsigned mesh_descriptions;static CvMeshSet mesh_parts,mesh_seen;
 typedef struct {CvExecutableIdentity identity;uint64_t context,recursive,deadline,request;} MeshOwner;
 static int mesh_owner_valid(void *value){
@@ -14,11 +20,35 @@ static int mesh_owner_valid(void *value){
  ReleaseSRWLockExclusive(&gate);return okay;
 }
 static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
- uint64_t deadline=0,request=0;if(!CvMeshChannelRequest(&deadline,&request)||request==mesh_finished||!CvMeshChannelReady())return;
+ uint64_t deadline=0,request=0;if(!CvMeshChannelRequest(&deadline,&request)||request==mesh_finished
+#ifndef CV_KNIFE_RIG_DIAGNOSTIC
+ ||!CvMeshChannelReady()
+#endif
+)return;
  DWORD saved=GetLastError();uint64_t now=GetTickCount64();
- if(request!=mesh_request_seen){mesh_request_seen=request;memset(&mesh_parts,0,sizeof(mesh_parts));memset(&mesh_seen,0,sizeof(mesh_seen));mesh_descriptions=0;}
+ if(request!=mesh_request_seen){mesh_request_seen=request;memset(&mesh_parts,0,sizeof(mesh_parts));memset(&mesh_seen,0,sizeof(mesh_seen));mesh_descriptions=0;
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ memset(&mesh_rig_anchor,0,sizeof(mesh_rig_anchor));memset(&mesh_rig_knife,0,sizeof(mesh_rig_knife));mesh_rig_learned=0;
+#endif
+ }
  if(now>=deadline||deadline-now>15000){mesh_finished=request;goto done;}
- if(!draw||mode!=GL_TRIANGLES||count<=0||!draw->application_candidate||!draw->training_qualified||draw->request.facts.role!=CV_WEAPON||draw->request.facts.current_framebuffer||InterlockedCompareExchange(&application_faulted,0,0))goto done;
+ if(!draw||mode!=GL_TRIANGLES||count<=0||!draw->application_candidate||!draw->training_qualified||(draw->request.facts.role!=CV_WEAPON
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ &&draw->request.facts.role!=CV_ARMS
+#endif
+ )||draw->request.facts.current_framebuffer||InterlockedCompareExchange(&application_faulted,0,0))goto done;
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ int rig_arm=draw->request.facts.role==CV_ARMS;
+ if(rig_arm){if(!CvKnifeRigCaptureMatches(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,now))goto done;}
+ else{
+  if(!CvKnifeRigKnifeSource(&draw->executable)||count!=3939||type!=GL_UNSIGNED_SHORT||first)goto done;
+  /* Warm affinity refresh is metadata-only and READ-ONLY. The first knife
+     payload is fully hashed below. No immutable-buffer or render permission
+     is inferred across acknowledgements or pose/scene changes. */
+  if(mesh_rig_learned&&!memcmp(&mesh_rig_knife,&draw->executable,sizeof(mesh_rig_knife)))CvKnifeRigCaptureObserve(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,now);
+ }
+#endif
+ if(!CvMeshChannelReady())goto done;
  if(mesh_seen.count>=CV_MESH_PARTS||mesh_descriptions>=4096){mesh_finished=request;goto done;}mesh_descriptions++;
  ResetContext *c=reset_context(&draw->executable);if(!c||c->handle!=(uint64_t)(uintptr_t)actual_current()||c->caps.major<4||(c->caps.major==4&&c->caps.minor<5))goto done;
  if(c->gl.enabled(GL_DEBUG_OUTPUT)||c->gl.enabled(GL_DEBUG_OUTPUT_SYNCHRONOUS)){
@@ -27,7 +57,14 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
  MeshOwner owner={draw->executable,c->handle,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),deadline,request};if(!mesh_owner_valid(&owner))goto done;
  GLint location=c->gl.uniform_location(draw->executable.identity.program,"_MainTex"),unit=-1,texture=0;
  PFNGLGETUNIFORMIVPROC uniform=(PFNGLGETUNIFORMIVPROC)reset_proc("glGetUniformiv");if(location<0||!uniform)goto done;uniform(draw->executable.identity.program,location,&unit);if(unit!=0)goto done;c->gl.integer_i(GL_TEXTURE_BINDING_2D,0,&texture);if(texture<1)goto done;
- GLint transform_location=c->gl.uniform_location(draw->executable.identity.program,"_MainTex_ST");float transform[4]={NAN,NAN,NAN,NAN};if(transform_location<0)goto done;c->gl.uniform_f(draw->executable.identity.program,transform_location,transform);for(unsigned j=0;j<4;j++)if(!isfinite(transform[j])||fabsf(transform[j])>1000000.0f)goto done;
+ float transform[4]={1,1,0,0};
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ /* The exact reviewed arms vertex source passes in_TEXCOORD0.xy through
+    unchanged and declares no _MainTex_ST. Only that same-cohort source may
+    use identity UV; this is not a missing-uniform fallback for other sources. */
+ if(!rig_arm)
+#endif
+ {GLint transform_location=c->gl.uniform_location(draw->executable.identity.program,"_MainTex_ST");if(transform_location<0)goto done;c->gl.uniform_f(draw->executable.identity.program,transform_location,transform);for(unsigned j=0;j<4;j++)if(!isfinite(transform[j])||fabsf(transform[j])>1000000.0f)goto done;}
  PFNGLGETATTRIBLOCATIONPROC attribute=(PFNGLGETATTRIBLOCATIONPROC)reset_proc("glGetAttribLocation");if(!attribute)goto done;
  AcquireSRWLockExclusive(&gate);unsigned legacy=observer&&CvObserverHealthy(observer)&&CvObserverLegacyContext(observer,thread_id(),c->generation);ReleaseSRWLockExclusive(&gate);
  CvMeshRequest input={c->handle,draw->executable.identity.program,mode,(uint32_t)count,type,(uint64_t)(uintptr_t)indices,first,attribute(draw->executable.identity.program,"in_POSITION0"),attribute(draw->executable.identity.program,"in_TEXCOORD0"),mesh_owner_valid,&owner,legacy};
@@ -38,16 +75,27 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
  if(!CvMeshSetAdd(&mesh_seen,&key,0))goto done;
  CvTextureReadGl tex={c->gl.integer,(PFNGLGETTEXTURELEVELPARAMETERIVPROC)reset_proc("glGetTextureLevelParameteriv"),(PFNGLGETTEXTUREIMAGEPROC)reset_proc("glGetTextureImage")};if(!tex.level||!tex.image)goto done;
  CvTexturePreview preview;if(!CvRenderTextureRead(&tex,(GLuint)texture,&preview))goto done;preview.program=draw->executable.identity.program;preview.unit=0;
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+ int allowed=rig_arm?CvKnifeRigCaptureMatches(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,GetTickCount64()):CvKnifeMeshDiagnosticAllowed(&draw->executable,&preview);
+#else
  CvRenderTrim seed;CvTrimReset(&seed);int allowed=CvLocalMaterialSeed(&seed,&draw->executable,&preview,now);
 #ifdef CV_KNIFE_MESH_DIAGNOSTIC
  if(!allowed)allowed=CvKnifeMeshDiagnosticAllowed(&draw->executable,&preview);
 #endif
+#endif
  if(!allowed||!mesh_owner_valid(&owner))goto done;
  CvMeshPart part={0};part.ordinal=mesh_parts.count+1;part.scene=draw->request.facts.scene_sequence;part.reset=draw->request.facts.reset_sequence;part.draw=draw->request.facts.draw_sequence;
- for(unsigned i=0;i<4;i++){char name[80];snprintf(name,sizeof(name),"hlslcc_mtx4x4unity_ObjectToWorld[%u]",i);GLint at=c->gl.uniform_location(input.program,name);if(at<0)goto done;for(unsigned j=0;j<4;j++)part.object_to_world[i*4+j]=NAN;c->gl.uniform_f(input.program,at,part.object_to_world+i*4);}
+ for(unsigned i=0;i<4;i++){char name[80];snprintf(name,sizeof(name),"hlslcc_mtx4x4unity_ObjectToWorld[%u]",i);GLint at=c->gl.uniform_location(input.program,name);if(at<0)goto done;float value[16];for(unsigned j=0;j<16;j++)value[j]=NAN;c->gl.uniform_f(input.program,at,value);for(unsigned j=0;j<4;j++)part.object_to_world[i*4+j]=value[j];for(unsigned j=4;j<16;j++)if(!isnan(value[j]))goto done;}
  for(unsigned i=0;i<16;i++)if(!isfinite(part.object_to_world[i])||fabsf(part.object_to_world[i])>1000000.0f)goto done;
  CvMeshSnapshot result={0};CvMeshRead(&gl,&input,&result);
- if(mesh_owner_valid(&owner)&&CvMeshChannelPublish(deadline,request,&draw->executable,(uint32_t)texture,preview.digest,transform,&input,&result,&part))CvMeshSetAdd(&mesh_parts,&key,result.reason==CV_MESH_OK?result.vertex_bytes+result.index_bytes:0);
+ if(mesh_owner_valid(&owner)&&CvMeshChannelPublish(deadline,request,&draw->executable,(uint32_t)texture,preview.digest,transform,&input,&result,&part)){
+  CvMeshSetAdd(&mesh_parts,&key,result.reason==CV_MESH_OK?result.vertex_bytes+result.index_bytes:0);
+#ifdef CV_KNIFE_RIG_DIAGNOSTIC
+  if(!rig_arm&&result.reason==CV_MESH_OK&&result.vertex_count==898&&result.index_count==3939&&result.vertex_bytes==17960&&result.index_bytes==15756){
+   unsigned char digest[32];if(CvObserverHash(result.payload,33716,digest)&&CvKnifeRigKnifePayload(digest)){mesh_rig_knife=draw->executable;mesh_rig_learned=1;CvKnifeRigCaptureObserve(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,GetTickCount64());}
+  }
+#endif
+ }
  CvMeshFree(&result);
 done:SetLastError(saved);
 }
