@@ -88,12 +88,13 @@ static int cs_action(uint64_t elapsed,uint32_t *id,uint64_t *time){
 /* Passive high-bit reads only, gated to the qualified Knife draw, owned game
  foreground and hidden, confined cursor. No hooks, message handling, low-bit
  consumption, synthetic input, F1 changes or assumed inspect key. This is
- cosmetic button intent, not proof of accepted SO2 attacks/cooldowns. */
+ cosmetic left-button intent, not proof of accepted SO2 attacks/cooldowns.
+ SO2 has no right-button heavy knife attack. Right-button input is not read. */
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
- uint32_t buttons=0;if(allowed){if(GetAsyncKeyState(VK_LBUTTON)&0x8000)buttons|=CV_RIG_INTENT_LEFT;if(GetAsyncKeyState(VK_RBUTTON)&0x8000)buttons|=CV_RIG_INTENT_RIGHT;}
+ uint32_t buttons=0;if(allowed){if(GetAsyncKeyState(VK_LBUTTON)&0x8000)buttons|=CV_RIG_INTENT_LEFT;}
  uint32_t durations[7]={0};for(unsigned i=1;i<=6;i++)durations[i]=CvRigPlayerActionDuration(cs_player,i);
  return CvRigIntentSample(&cs_intent,owner->revision,now,allowed,buttons,durations,action,time);
 }

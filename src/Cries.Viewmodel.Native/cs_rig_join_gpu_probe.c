@@ -23,12 +23,12 @@ static int owned_identity(CvObserver *o,uint64_t thread,uint32_t program,void *o
 static int owned_legacy(CvObserver *o,uint64_t t,uint64_t g){(void)o;(void)t;(void)g;return 1;}
 static HWND owned_foreground(void){return (HWND)(uintptr_t)1;}
 static DWORD owned_foreground_pid(HWND window,DWORD *pid){(void)window;*pid=GetCurrentProcessId();return GetCurrentThreadId();}
-static unsigned intent_cursor_allowed=1,intent_buttons;
+static unsigned intent_cursor_allowed=1,intent_buttons,right_button_reads;
 static BOOL WINAPI owned_cursor(PCURSORINFO c){c->flags=intent_cursor_allowed?0:CURSOR_SHOWING;return TRUE;}
 static BOOL WINAPI owned_clip(LPRECT r){*r=(RECT){10,10,11,11};return TRUE;}
 static BOOL WINAPI owned_client(HWND h,LPRECT r){(void)h;*r=(RECT){0,0,64,64};return TRUE;}
 static BOOL WINAPI owned_screen(HWND h,LPPOINT p){(void)h;p->x=p->y=0;return TRUE;}
-static SHORT WINAPI owned_key(int key){return ((key==VK_LBUTTON&&(intent_buttons&1))||(key==VK_RBUTTON&&(intent_buttons&2)))?(SHORT)0x8000:0;}
+static SHORT WINAPI owned_key(int key){if(key==VK_RBUTTON)right_button_reads++;return ((key==VK_LBUTTON&&(intent_buttons&1))||(key==VK_RBUTTON&&(intent_buttons&2)))?(SHORT)0x8000:0;}
 static uint64_t zero_deadline(void){return 0;}
 typedef struct {uint64_t handle,generation;CvResetGl gl;CvResetCaps caps;} ResetContext;
 typedef struct {int application_ready,application_candidate,training_qualified,source,draw_restored,training_applied;ResetContext *context;CvExecutableIdentity executable;CvDrawRequest request;} ResetDraw;
@@ -113,8 +113,8 @@ int main(int argc,char **argv){
  *(uint32_t*)(control+4)=2;*(uint32_t*)(control+44)=2;*(uint64_t*)(control+24)=3;
  intent_cursor_allowed=0;frame(8,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual))&&!cs_intent.action);
  intent_cursor_allowed=1;frame(9,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_DRAW);
- cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=1;frame(10,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_ATTACK&&!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));
- intent_buttons=0;frame(11,1,actual,actual_depth);cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=2;frame(12,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_HEAVY);
+ cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=1;frame(10,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&(cs_intent.action==CV_RIG_ATTACK||cs_intent.action==CV_RIG_ATTACK2)&&!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));
+ intent_buttons=0;frame(11,1,actual,actual_depth);cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=2;frame(12,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_IDLE&&right_button_reads==0);
  intent_cursor_allowed=0;frame(13,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual))&&!cs_intent.action);
  *(uint64_t*)(control+16)=0;frame(14,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual)));
  *(uint32_t*)(control+4)=1;*(uint32_t*)(control+44)=0;*(uint64_t*)(control+24)=4;*(uint64_t*)(control+16)=GetTickCount64()+12500;
