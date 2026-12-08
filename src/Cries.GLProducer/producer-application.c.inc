@@ -153,9 +153,15 @@ static void application_dispatch_core(ResetDraw *d,CvDrawDispatch dispatch,void 
 #ifdef CV_FOREGROUND_POSE_SAMPLES
 #include "producer-pose-samples.c.inc"
 #endif
+#ifdef CV_KNIFE_MODEL_PREVIEW
+#include "producer-knife-preview.c.inc"
+#endif
 static void application_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
 #ifdef CV_RELEASE_VIEWMODEL
  render_texture_inspect(d);
+#endif
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ if(knife_preview_dispatch(d,dispatch,argument,count))return;
 #endif
 #ifdef CV_LOCAL_MATERIAL_PREVIEW
  if(local_material_dispatch(d,dispatch,argument,count))return;

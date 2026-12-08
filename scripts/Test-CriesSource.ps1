@@ -9,6 +9,8 @@ foreach($script in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1'){
 }
 $out=Join-Path $root 'build\source-check';New-Item -ItemType Directory -Path $out -Force|Out-Null
 $env:ZIG_GLOBAL_CACHE_DIR=Join-Path $out 'zig-cache';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $out 'zig-local'
+$generatorPython=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe';if(-not(Test-Path -LiteralPath $generatorPython)){$generatorPython=(Get-Command python -ErrorAction Stop).Source}
+& $generatorPython -X utf8 (Join-Path $PSScriptRoot 'Test-CriesProducerGenerated.py');if($LASTEXITCODE-ne0){throw 'Producer template parity failed'}
 $native=Join-Path $root 'src\Cries.Viewmodel.Native'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
 foreach($name in @('observer','catalog','session_snapshot','program_audit','mirror_transaction')){
@@ -35,6 +37,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesMaterialSamples.ps1') -OutputDirectory (Join-Path $out ('material-samples-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalMaterial.ps1') -OutputDirectory (Join-Path $out ('local-material-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesLocalSkinPack.ps1') -OutputDirectory (Join-Path $out ('local-skin-pack-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
+& (Join-Path $PSScriptRoot 'Test-CriesKnifePreview.ps1') -OutputDirectory (Join-Path $out ('knife-preview-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesKnifeMeshPolicy.ps1') -OutputDirectory (Join-Path $out ('knife-mesh-policy-'+[guid]::NewGuid().ToString('N')))
 & (Join-Path $PSScriptRoot 'Test-CriesMeshCapture.ps1') -OutputDirectory (Join-Path $out ('mesh-capture-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedPreview.ps1') -OutputDirectory (Join-Path $out ('skinned-preview-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu

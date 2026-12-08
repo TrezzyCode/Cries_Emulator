@@ -26,6 +26,9 @@ static void local_material_learn(const CvExecutableIdentity *identity,const CvTe
 #ifdef CV_TRAINING_PREVIEW
 extern void CvTrainingNote(const char *name);
 static _Thread_local const char *training_current_api;
+#ifdef CV_KNIFE_MODEL_PREVIEW
+static volatile LONG knife_async_unsafe;
+#endif
 #endif
 
 /* Default read-only resolver forwarders. No game input, error consumption,
@@ -211,7 +214,11 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
 #endif
  submission_enter();
  AcquireSRWLockExclusive(&gate);LONG simultaneous=InterlockedIncrement(&active_calls);
- report.calls++;call_seen(tag);HGLRC context=observer&&actual_current?actual_current():NULL;
+ report.calls++;call_seen(tag);
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ if((!strncmp(name,"glBegin",7)&&(strstr(name,"Query")||strstr(name,"TransformFeedback")||strstr(name,"Perf")))||strstr(name,"ConditionalRender")||!strcmp(name,"glNewList")||!strncmp(name,"glCallList",10))InterlockedExchange(&knife_async_unsafe,1);
+#endif
+ HGLRC context=observer&&actual_current?actual_current():NULL;
 #ifdef CV_RENDER_TRIM_PREVIEW
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
@@ -573,6 +580,12 @@ SetLastError(entry_error);
 #ifdef CV_WEAPON_MESH_CAPTURE
  weapon_mesh_inspect(&reset_draw,mode,count,0,NULL,first);
 #endif
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+ foreground_pose_inspect(&reset_draw,mode,count,0,NULL,first);
+#endif
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ knife_preview_prepare(&reset_draw,mode,count,0,NULL,first);
+#endif
  DrawArgs35 arguments={mode,first,count};application_dispatch(&reset_draw,dispatch35,&arguments,&arguments.count);
 #else
  ((Fn35)InterlockedCompareExchangePointer(&original35,NULL,NULL))(mode,first,count);
@@ -587,6 +600,7 @@ DWORD original_error=GetLastError();
 #else
  AcquireSRWLockExclusive(&gate);if(observer){draw_event();sync_health();}ReleaseSRWLockExclusive(&gate);
 #endif
+
 #ifdef CV_SUBMITTED_TRANSFORM_TRACE
  AcquireSRWLockExclusive(&gate);submitted_record_draw(mode,count,0);ReleaseSRWLockExclusive(&gate);
 #endif
@@ -602,6 +616,12 @@ SetLastError(entry_error);
 #ifdef CV_WEAPON_MESH_CAPTURE
  weapon_mesh_inspect(&reset_draw,mode,count,type,indices,0);
 #endif
+#ifdef CV_FOREGROUND_POSE_SAMPLES
+ foreground_pose_inspect(&reset_draw,mode,count,type,indices,0);
+#endif
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ knife_preview_prepare(&reset_draw,mode,count,type,indices,0);
+#endif
  DrawArgs36 arguments={mode,count,type,indices};application_dispatch(&reset_draw,dispatch36,&arguments,&arguments.count);
 #else
  ((Fn36)InterlockedCompareExchangePointer(&original36,NULL,NULL))(mode,count,type,indices);
@@ -616,6 +636,7 @@ DWORD original_error=GetLastError();
 #else
  AcquireSRWLockExclusive(&gate);if(observer){draw_event();sync_health();}ReleaseSRWLockExclusive(&gate);
 #endif
+
 #ifdef CV_SUBMITTED_TRANSFORM_TRACE
  AcquireSRWLockExclusive(&gate);submitted_record_draw(mode,count,1);ReleaseSRWLockExclusive(&gate);
 #endif

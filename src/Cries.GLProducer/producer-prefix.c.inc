@@ -26,6 +26,9 @@ static void local_material_learn(const CvExecutableIdentity *identity,const CvTe
 #ifdef CV_TRAINING_PREVIEW
 extern void CvTrainingNote(const char *name);
 static _Thread_local const char *training_current_api;
+#ifdef CV_KNIFE_MODEL_PREVIEW
+static volatile LONG knife_async_unsafe;
+#endif
 #endif
 
 /* Default read-only resolver forwarders. No game input, error consumption,
@@ -79,6 +82,28 @@ int CvProducerSubmissionGet(CvProducerSubmission *out,size_t bytes){
 }
 static CvObserver *observer;
 static CvProducerReport report;
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+static CvSubmittedRecorder submitted_recorder;
+static uint64_t submitted_draw_sequence;
+/* Called under gate; no GL getter and no disk/IPC operation. */
+static void submitted_record_poll(void){
+ if(submitted_recorder.report.status==CV_SUBMITTED_OFF)return;
+ unsigned before=submitted_recorder.report.status;
+ CvSubmittedRecordPoll(&submitted_recorder,GetTickCount64(),!report.history_lost&&!report.coverage_incomplete);
+ if(before==CV_SUBMITTED_ACTIVE&&submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)CvObserverSubmittedEnd(observer);
+}
+static void submitted_record_draw(unsigned mode,int count,int indexed){
+ if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)return;
+ submitted_record_poll();if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)return;
+ uint64_t now=GetTickCount64();CvSubmittedSnapshot snapshot;CvExecutableIdentity executable;
+ unsigned role=CvObserverCurrentRole(observer,GetCurrentThreadId());
+ int good=CvObserverSubmittedRead(observer,GetCurrentThreadId(),now,&snapshot)&&CvObserverExecutableIdentity(observer,GetCurrentThreadId(),0,&executable,sizeof(executable));
+ if(good&&(snapshot.key.context_generation!=executable.identity.context_generation||snapshot.key.share_group!=executable.identity.share_group||snapshot.key.program_generation!=executable.identity.program_generation||snapshot.key.link_generation!=executable.identity.link_generation||snapshot.key.program!=executable.identity.program))good=0;
+ if(submitted_draw_sequence==UINT64_MAX){CvSubmittedRecordPoll(&submitted_recorder,now,0);CvObserverSubmittedEnd(observer);return;}
+ CvSubmittedRecordObserve(&submitted_recorder,now,++submitted_draw_sequence,GetCurrentThreadId(),role,mode,count,indexed,good?executable.vertex:NULL,good?executable.fragment:NULL,good?&snapshot:NULL);
+ if(submitted_recorder.report.status!=CV_SUBMITTED_ACTIVE)CvObserverSubmittedEnd(observer);
+}
+#endif
 static volatile LONG active_calls;
 typedef HGLRC(WINAPI *CurrentFn)(void);
 static CurrentFn actual_current;
@@ -189,7 +214,11 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
 #endif
  submission_enter();
  AcquireSRWLockExclusive(&gate);LONG simultaneous=InterlockedIncrement(&active_calls);
- report.calls++;call_seen(tag);HGLRC context=observer&&actual_current?actual_current():NULL;
+ report.calls++;call_seen(tag);
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ if((!strncmp(name,"glBegin",7)&&(strstr(name,"Query")||strstr(name,"TransformFeedback")||strstr(name,"Perf")))||strstr(name,"ConditionalRender")||!strcmp(name,"glNewList")||!strncmp(name,"glCallList",10))InterlockedExchange(&knife_async_unsafe,1);
+#endif
+ HGLRC context=observer&&actual_current?actual_current():NULL;
 #ifdef CV_RENDER_TRIM_PREVIEW
  unsigned trim_op=tag<512?trim_operation_for_tag[tag]:CV_TRIM_UNSAFE;
  int trim_was_valid=render_trim.valid;
@@ -249,7 +278,11 @@ static unsigned call_begin_target(int check_context,const char *name,unsigned ta
  return index;
 }
 static unsigned call_begin(int check_context,const char *name,unsigned tag){return call_begin_target(check_context,name,tag,0);}
-static void call_end(unsigned index){AcquireSRWLockExclusive(&gate);if(index<64)memset(&active_records[index],0,sizeof(active_records[index]));InterlockedDecrement(&active_calls);ReleaseSRWLockExclusive(&gate);submission_leave();}
+static void call_end(unsigned index){AcquireSRWLockExclusive(&gate);
+#ifdef CV_SUBMITTED_TRANSFORM_TRACE
+ if(submitted_recorder.report.status==CV_SUBMITTED_ACTIVE)submitted_record_poll();
+#endif
+ if(index<64)memset(&active_records[index],0,sizeof(active_records[index]));InterlockedDecrement(&active_calls);ReleaseSRWLockExclusive(&gate);submission_leave();}
 static void cap_event(GLenum cap,int on){
  if(cap==GL_DEPTH_TEST)CvObserveState(observer,thread_id(),CV_STATE_DEPTH_TEST,on,0,0,0,0);
  else if(cap==GL_SCISSOR_TEST)CvObserveState(observer,thread_id(),CV_STATE_SCISSOR_TEST,on,0,0,0,0);

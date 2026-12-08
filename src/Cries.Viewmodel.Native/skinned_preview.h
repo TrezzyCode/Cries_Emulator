@@ -21,6 +21,10 @@ CvSkinPreview *CvSkinPreviewCreate(CvSkinResolve,const CvSkinVertex*,uint32_t,co
    UBO binding7/range and generic UBO binding. Restores those bindings exactly.
    Does NOT hide original geometry, clear depth, change FBO or alter raster state.
    No GPU readback or glGetError in these routines. */
+/* Checked callers must treat drawn && !restored as a state fault. It is not
+   safe to issue an original-render fallback after that partial transaction. */
+typedef struct {int drawn,restored;} CvSkinDrawReport;
+int CvSkinPreviewDrawChecked(CvSkinPreview*,const float*,const float projection[16],const float color[3],CvSkinDrawReport*);
 int CvSkinPreviewDraw(CvSkinPreview*,const float*,const float projection[16],const float color[3]);
 uint32_t CvSkinPreviewBones(const CvSkinPreview*);
 int CvSkinPreviewDestroy(CvSkinPreview*);

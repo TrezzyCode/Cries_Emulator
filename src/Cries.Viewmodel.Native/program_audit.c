@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include "program_audit.h"
 #include "training_policy.h"
+#ifdef CV_KNIFE_MODEL_PREVIEW
+#include "knife_preview_channel.h"
+#endif
 #ifdef CV_FOREGROUND_BATCH_TRACE
 #include "foreground_channel.h"
 #endif
@@ -27,6 +30,9 @@ static unsigned audit_relation(const float *a,const float *b,CvCameraRelation *r
 #define audit_relation CriesViewmodelForegroundRelation
 #endif
 void CvProgramAuditInitialize(const wchar_t *channel,uint32_t owner){
+#ifdef CV_KNIFE_MODEL_PREVIEW
+ CvKnifePreviewInitialize(channel,owner);
+#endif
 #ifdef CV_FOREGROUND_BATCH_TRACE
  CvForegroundChannelInitialize(channel,owner);
 #endif

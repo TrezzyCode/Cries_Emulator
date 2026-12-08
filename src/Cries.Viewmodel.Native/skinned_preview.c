@@ -56,12 +56,14 @@ missing:HeapFree(GetProcessHeap(),0,p);p=NULL;goto done;
 fail:CvSkinPreviewDestroy(p);p=NULL;
 done:SetLastError(saved);return p;
 }
-int CvSkinPreviewDraw(CvSkinPreview *p,const float *palette,const float projection[16],const float color[3]){
- DWORD saved=GetLastError();int okay=0;if(!p||p->context!=wglGetCurrentContext()||!CvSkinPoseValid(palette,p->bones,projection)||!finite_array(color,3,1))goto done;for(unsigned i=0;i<3;i++)if(color[i]<0)goto done;
+int CvSkinPreviewDrawChecked(CvSkinPreview *p,const float *palette,const float projection[16],const float color[3],CvSkinDrawReport *output){
+ DWORD saved=GetLastError();CvSkinDrawReport local={0};CvSkinDrawReport *report=output?output:&local;memset(report,0,sizeof(*report));int okay=0;if(!p||p->context!=wglGetCurrentContext()||!CvSkinPoseValid(palette,p->bones,projection)||!finite_array(color,3,1))goto done;for(unsigned i=0;i<3;i++)if(color[i]<0)goto done;
  GLint feedback=-1;glGetIntegerv(GL_TRANSFORM_FEEDBACK_ACTIVE,&feedback);if(feedback)goto done;
  GLint program=-1,vao=-1,generic=-1,indexed=-1;GLint64 start=-1,size=-1;glGetIntegerv(GL_CURRENT_PROGRAM,&program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);glGetIntegerv(GL_UNIFORM_BUFFER_BINDING,&generic);p->integer_i(GL_UNIFORM_BUFFER_BINDING,7,&indexed);p->integer64_i(GL_UNIFORM_BUFFER_START,7,&start);p->integer64_i(GL_UNIFORM_BUFFER_SIZE,7,&size);if(program<0||vao<0||generic<0||indexed<0||start<0||size<0||(size==0&&start!=0))goto done;
  p->buffer_subdata(p->palette,0,(GLsizeiptr)p->bones*64,palette);p->matrix(p->program,p->projection,1,GL_FALSE,projection);p->color3(p->program,p->color,1,color);
- p->use(p->program);p->bind_vao(p->vao);p->bind_base(GL_UNIFORM_BUFFER,7,p->palette);glDrawElements(GL_TRIANGLES,(GLsizei)p->indices,GL_UNSIGNED_INT,NULL);
- if(indexed&&size)p->bind_range(GL_UNIFORM_BUFFER,7,(GLuint)indexed,(GLintptr)start,(GLsizeiptr)size);else p->bind_base(GL_UNIFORM_BUFFER,7,(GLuint)indexed);p->bind_buffer(GL_UNIFORM_BUFFER,(GLuint)generic);p->bind_vao((GLuint)vao);p->use((GLuint)program);okay=1;
+ p->use(p->program);p->bind_vao(p->vao);p->bind_base(GL_UNIFORM_BUFFER,7,p->palette);glDrawElements(GL_TRIANGLES,(GLsizei)p->indices,GL_UNSIGNED_INT,NULL);report->drawn=1;
+ if(indexed&&size)p->bind_range(GL_UNIFORM_BUFFER,7,(GLuint)indexed,(GLintptr)start,(GLsizeiptr)size);else p->bind_base(GL_UNIFORM_BUFFER,7,(GLuint)indexed);p->bind_buffer(GL_UNIFORM_BUFFER,(GLuint)generic);p->bind_vao((GLuint)vao);p->use((GLuint)program);GLint actual_program=-1,actual_vao=-1,actual_generic=-1,actual_indexed=-1;GLint64 actual_start=-1,actual_size=-1;glGetIntegerv(GL_CURRENT_PROGRAM,&actual_program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&actual_vao);glGetIntegerv(GL_UNIFORM_BUFFER_BINDING,&actual_generic);p->integer_i(GL_UNIFORM_BUFFER_BINDING,7,&actual_indexed);p->integer64_i(GL_UNIFORM_BUFFER_START,7,&actual_start);p->integer64_i(GL_UNIFORM_BUFFER_SIZE,7,&actual_size);report->restored=actual_program==program&&actual_vao==vao&&actual_generic==generic&&actual_indexed==indexed&&actual_start==start&&actual_size==size;okay=report->restored;
 done:SetLastError(saved);return okay;
 }
+
+int CvSkinPreviewDraw(CvSkinPreview *p,const float *palette,const float projection[16],const float color[3]){return CvSkinPreviewDrawChecked(p,palette,projection,color,NULL);}
