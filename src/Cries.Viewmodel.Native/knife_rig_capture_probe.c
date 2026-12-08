@@ -13,8 +13,14 @@
 #include "mesh_channel.h"
 #include "knife_mesh_policy.h"
 #include "render_trim.h"
+#include "training_session.h"
 static unsigned checks,reads,published,last_ordinal,second_arm,missing_knife_st,arm_st_queries;
 #define CHECK(x) do{checks++;if(!(x)){fprintf(stderr,"FAIL %u line %d: %s\n",checks,__LINE__,#x);exit(1);}}while(0)
+static unsigned note_count,note_stages,note_details[32],arm_unit;
+static void owned_note(unsigned kind,unsigned program,uint64_t generation,unsigned stage,const CvFacts *facts,const CvTrainingCameraMetrics *metrics,unsigned applied,unsigned restored,unsigned detail){
+ CHECK(kind==3&&program&&generation&&facts&&stage>0&&stage<=17&&!metrics&&!applied&&!restored);
+ note_count++;note_stages|=1u<<stage;note_details[stage]=detail;
+}
 static unsigned char geometry[33716];static uint64_t tick=1000,request,deadline;static int ready=1;
 static uint64_t owned_clock(void){return tick;}
 typedef struct {uint64_t handle,generation;CvResetGl gl;CvResetCaps caps;} ResetContext;
@@ -40,7 +46,7 @@ static GLint APIENTRY location(GLuint program,const char *name){(void)program;if
 static void APIENTRY uniform(GLuint program,GLint at,GLfloat *out){(void)program;for(unsigned i=0;i<4;i++)out[i]=0;if(at==2){out[0]=out[1]=1;}else if(at>=10&&at<14)out[at-10]=1;}
 static GLboolean APIENTRY enabled(GLenum cap){(void)cap;return GL_FALSE;}
 static void APIENTRY indexed(GLenum pname,GLuint index,GLint *out){(void)pname;(void)index;*out=8;}
-static void APIENTRY sampler(GLuint program,GLint at,GLint *out){(void)program;(void)at;*out=0;}
+static void APIENTRY sampler(GLuint program,GLint at,GLint *out){(void)program;(void)at;*out=program==8?(GLint)arm_unit:0;}
 static GLint APIENTRY attribute(GLuint program,const char *name){(void)program;return !strcmp(name,"in_POSITION0")?0:2;}
 static void placeholder(void){}
 static void *reset_proc(const char *name){if(!strcmp(name,"glGetUniformiv"))return (void*)sampler;if(!strcmp(name,"glGetAttribLocation"))return (void*)attribute;return (void*)placeholder;}
@@ -51,6 +57,7 @@ static void *reset_proc(const char *name){if(!strcmp(name,"glGetUniformiv"))retu
 #define CvProgramAuditTextureDeadline no_deadline
 #define CvProgramAuditTrimDeadline no_deadline
 #define CvProgramAuditCensusDeadline no_deadline
+#define CvTrainingRecord owned_note
 #define CvMeshChannelRequest owned_request
 #define CvMeshChannelReady owned_ready
 #define CvMeshChannelPublish owned_publish
@@ -64,9 +71,9 @@ int main(int argc,char **argv){
  SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);if(argc>2)return 2;if(argc==2){FILE *f=fopen(argv[1],"rb");CHECK(f);CHECK(fread(geometry,1,sizeof(geometry),f)==sizeof(geometry)&&fgetc(f)==EOF);CHECK(!fclose(f));}
  context.handle=0x1234;context.generation=1;context.caps.major=4;context.caps.minor=5;context.gl.enabled=enabled;context.gl.integer_i=indexed;context.gl.uniform_location=location;context.gl.uniform_f=uniform;
  ResetDraw knife={0},arm={0};knife.application_candidate=arm.application_candidate=knife.training_qualified=arm.training_qualified=1;knife.executable.identity=(CvProgramIdentity){.share_group=4,.context_generation=1,.program_generation=2,.link_generation=3,.program=5};arm.executable.identity=(CvProgramIdentity){.share_group=4,.context_generation=1,.program_generation=6,.link_generation=7,.program=8};unhex("e2c56399fd01c336f54797e452ffd27e72374b65b8dbd3b2fc42d2982713ffcf",knife.executable.vertex);unhex("0c7150b96b6ba571935c2c5fca101ccfc78aa1ab7d69d6e4081f5a3a82e108b5",knife.executable.fragment);unhex("cf5d0ef13298b75573fac7c28ffe6631a2f98c6230de5978d4239ae6d6ac54a1",arm.executable.vertex);unhex("494ee46daee15de17844db1aee425bb371bd6e6e438005477b47b19014097596",arm.executable.fragment);facts(&knife,CV_WEAPON,10,20,25);facts(&arm,CV_ARMS,10,20,30);
- submit(&knife,3939);CHECK(!reads&&!published);request=1;deadline=2000;missing_knife_st=1;submit(&knife,3939);CHECK(!reads&&!published);missing_knife_st=0;submit(&arm,3);CHECK(!reads&&!published);submit(&knife,3939);CHECK(reads==1&&published==1&&!ready);submit(&arm,3);CHECK(reads==1&&published==1);
- facts(&knife,CV_WEAPON,100,110,115);submit(&knife,3939);CHECK(reads==1&&published==1);facts(&arm,CV_ARMS,100,110,120);ready=1;submit(&arm,3);
+ submit(&knife,3939);CHECK(!reads&&!published&&!note_count);request=1;deadline=2000;missing_knife_st=1;submit(&knife,3939);CHECK(!reads&&!published);missing_knife_st=0;submit(&arm,3);CHECK(!reads&&!published);submit(&knife,3939);CHECK(reads==1&&published==1&&!ready);submit(&arm,3);CHECK(reads==1&&published==1);
+ facts(&knife,CV_WEAPON,100,110,115);submit(&knife,3939);CHECK(reads==1&&published==1);facts(&arm,CV_ARMS,100,110,120);ready=1;arm_unit=1;submit(&arm,3);CHECK(reads==1&&published==1);if(argc==2)CHECK(note_details[7]==1);arm_unit=0;submit(&arm,3);
  if(argc==2){CHECK(reads==2&&published==2);ready=1;second_arm=1;arm.request.facts.draw_sequence=123;submit(&arm,6);CHECK(reads==3&&published==3);ready=1;arm.request.facts.scene_sequence=101;submit(&arm,6);CHECK(reads==3&&published==3);arm.request.facts.scene_sequence=100;arm.executable.identity.pending_delete=1;submit(&arm,6);CHECK(reads==3&&published==3);arm.executable.identity.pending_delete=0;}else CHECK(reads==1&&published==1);
- CHECK(!arm_st_queries);unsigned saved=reads;request=2;ready=1;last_ordinal=0;submit(&arm,3);CHECK(reads==saved);submit(&knife,3939);CHECK(reads==saved+1&&last_ordinal==1);tick=2000;ready=1;submit(&arm,3);CHECK(reads==saved+1);
+ CHECK(!arm_st_queries);unsigned saved=reads;request=2;ready=1;last_ordinal=0;submit(&arm,3);CHECK(reads==saved);submit(&knife,3939);CHECK(reads==saved+1&&last_ordinal==1);tick=2000;ready=1;unsigned prior_notes=note_count;submit(&arm,3);CHECK(reads==saved+1&&note_count==prior_notes);CHECK(note_count<35);if(argc==2)CHECK(note_stages&(1u<<17));
  printf("{\"knifeRigProducerMechanismChecks\":%u,\"privatePayloadPositiveBranch\":%s,\"ackBackpressureAndWarmFrameRefresh\":%s,\"captureOnlyNoSuppression\":true,\"scope\":\"Owned GL/metadata callbacks, not game admission\"}\n",checks,argc==2?"true":"false",argc==2?"true":"null");return 0;
 }
