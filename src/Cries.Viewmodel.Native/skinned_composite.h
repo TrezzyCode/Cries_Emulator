@@ -6,6 +6,8 @@
    depth and stencil. No original model suppression or live admission. */
 typedef struct CvSkinComposite CvSkinComposite;
 CvSkinComposite *CvSkinCompositeCreate(CvSkinResolve);
+typedef struct {int drawn,restored;} CvSkinCompositeReport;
+int CvSkinCompositeDrawChecked(CvSkinComposite*,CvSkinTarget*,unsigned flags,CvSkinCompositeReport*);
 int CvSkinCompositeDraw(CvSkinComposite*,CvSkinTarget*,unsigned flags);
 int CvSkinCompositeDestroy(CvSkinComposite*);
 #endif

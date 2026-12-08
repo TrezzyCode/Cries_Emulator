@@ -3,6 +3,7 @@
 #include "skinned_direct_gl.h"
 #endif
 #include <math.h>
+#include <string.h>
 typedef void(APIENTRY *CvSkinDrawArrays)(GLenum,GLint,GLsizei);
 struct CvSkinComposite {
  HGLRC context;GLuint program,vao,sampler;
@@ -35,8 +36,8 @@ missing:HeapFree(GetProcessHeap(),0,p);p=NULL;goto done;
 fail:CvSkinCompositeDestroy(p);p=NULL;
 done:SetLastError(error);return p;
 }
-int CvSkinCompositeDraw(CvSkinComposite *p,CvSkinTarget *target,unsigned flags){
- DWORD error=GetLastError();int okay=0;if(!owner(p)||!CvSkinTargetCanComposite(target,flags))goto done;
+int CvSkinCompositeDrawChecked(CvSkinComposite *p,CvSkinTarget *target,unsigned flags,CvSkinCompositeReport *out){
+ DWORD error=GetLastError();CvSkinCompositeReport local={0,1};CvSkinCompositeReport *report=out?out:&local;memset(report,0,sizeof(*report));report->restored=1;int okay=0;if(!owner(p)||!CvSkinTargetCanComposite(target,flags))goto done;
  GLuint texture=CvSkinTargetTexture(target);if(!texture)goto done;
  GLint destination=-1;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&destination);if(destination<0)goto done;
  GLint outputs=0;glGetIntegerv(GL_MAX_DRAW_BUFFERS,&outputs);if(outputs<1||outputs>32)goto done;
@@ -50,11 +51,17 @@ int CvSkinCompositeDraw(CvSkinComposite *p,CvSkinTarget *target,unsigned flags){
  glGetIntegerv(GL_CURRENT_PROGRAM,&program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);glGetIntegerv(GL_ACTIVE_TEXTURE,&active);p->integer_i(GL_SAMPLER_BINDING,7,&sampler);p->float_i(GL_VIEWPORT,0,viewport);p->boolean_i(GL_COLOR_WRITEMASK,0,mask);glGetBooleanv(GL_DEPTH_WRITEMASK,&depth_mask);
  const GLenum factors[]={GL_BLEND_SRC_RGB,GL_BLEND_DST_RGB,GL_BLEND_SRC_ALPHA,GL_BLEND_DST_ALPHA,GL_BLEND_EQUATION_RGB,GL_BLEND_EQUATION_ALPHA};for(unsigned i=0;i<6;i++)p->integer_i(factors[i],0,blend+i);
  if(program<0||vao<0||active<GL_TEXTURE0||sampler<0||viewport[2]<=0||viewport[3]<=0)goto done;for(unsigned i=0;i<4;i++)if(!isfinite(viewport[i]))goto done;
- p->active(GL_TEXTURE7);glGetIntegerv(GL_TEXTURE_BINDING_2D,&binding);p->active((GLenum)active);if(binding<0)goto done;
+ p->active(GL_TEXTURE7);glGetIntegerv(GL_TEXTURE_BINDING_2D,&binding);p->active((GLenum)active);GLint active_check=-1;glGetIntegerv(GL_ACTIVE_TEXTURE,&active_check);if(active_check!=active){report->restored=0;goto done;}if(binding<0)goto done;
  GLboolean depth=glIsEnabled(GL_DEPTH_TEST),scissor=p->enabled_i(GL_SCISSOR_TEST,0),enabled=p->enabled_i(GL_BLEND,0);
  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);p->disable_i(GL_SCISSOR_TEST,0);p->color_mask(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_FALSE);p->enable_i(GL_BLEND,0);p->blend_func(0,GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);p->blend_eq(0,GL_FUNC_ADD,GL_FUNC_ADD);
- p->active(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,texture);p->bind_sampler(7,p->sampler);p->active((GLenum)active);p->use(p->program);p->bind_vao(p->vao);p->draw(GL_TRIANGLES,0,3);
+ p->active(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,texture);p->bind_sampler(7,p->sampler);p->active((GLenum)active);p->use(p->program);p->bind_vao(p->vao);p->draw(GL_TRIANGLES,0,3);report->drawn=1;
  p->bind_vao((GLuint)vao);p->use((GLuint)program);p->active(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,(GLuint)binding);p->bind_sampler(7,(GLuint)sampler);p->active((GLenum)active);
- p->blend_func(0,(GLenum)blend[0],(GLenum)blend[1],(GLenum)blend[2],(GLenum)blend[3]);p->blend_eq(0,(GLenum)blend[4],(GLenum)blend[5]);if(enabled)p->enable_i(GL_BLEND,0);else p->disable_i(GL_BLEND,0);p->color_mask(0,mask[0],mask[1],mask[2],mask[3]);if(scissor)p->enable_i(GL_SCISSOR_TEST,0);else p->disable_i(GL_SCISSOR_TEST,0);glDepthMask(depth_mask);if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);okay=1;
+ p->blend_func(0,(GLenum)blend[0],(GLenum)blend[1],(GLenum)blend[2],(GLenum)blend[3]);p->blend_eq(0,(GLenum)blend[4],(GLenum)blend[5]);if(enabled)p->enable_i(GL_BLEND,0);else p->disable_i(GL_BLEND,0);p->color_mask(0,mask[0],mask[1],mask[2],mask[3]);if(scissor)p->enable_i(GL_SCISSOR_TEST,0);else p->disable_i(GL_SCISSOR_TEST,0);glDepthMask(depth_mask);if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);
+ GLint actual_program=-1,actual_vao=-1,actual_active=-1,actual_binding=-1,actual_sampler=-1,actual_blend[6]={0},actual_destination=-1;GLboolean actual_mask[4]={0},actual_depth_mask=0;GLfloat actual_viewport[4]={0};
+ glGetIntegerv(GL_CURRENT_PROGRAM,&actual_program);glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&actual_vao);glGetIntegerv(GL_ACTIVE_TEXTURE,&actual_active);glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&actual_destination);p->integer_i(GL_SAMPLER_BINDING,7,&actual_sampler);p->float_i(GL_VIEWPORT,0,actual_viewport);p->boolean_i(GL_COLOR_WRITEMASK,0,actual_mask);glGetBooleanv(GL_DEPTH_WRITEMASK,&actual_depth_mask);
+ for(unsigned i=0;i<6;i++)p->integer_i(factors[i],0,actual_blend+i);p->active(GL_TEXTURE7);glGetIntegerv(GL_TEXTURE_BINDING_2D,&actual_binding);p->active((GLenum)active);GLint final_active=-1;glGetIntegerv(GL_ACTIVE_TEXTURE,&final_active);
+ report->restored=actual_program==program&&actual_vao==vao&&actual_active==active&&final_active==active&&actual_binding==binding&&actual_sampler==sampler&&actual_destination==destination&&actual_depth_mask==depth_mask&&glIsEnabled(GL_DEPTH_TEST)==depth&&p->enabled_i(GL_SCISSOR_TEST,0)==scissor&&p->enabled_i(GL_BLEND,0)==enabled&&!memcmp(actual_mask,mask,sizeof(mask))&&!memcmp(actual_viewport,viewport,sizeof(viewport))&&!memcmp(actual_blend,blend,sizeof(blend));okay=report->drawn&&report->restored;
 done:SetLastError(error);return okay;
 }
+
+int CvSkinCompositeDraw(CvSkinComposite *p,CvSkinTarget *target,unsigned flags){return CvSkinCompositeDrawChecked(p,target,flags,NULL);}

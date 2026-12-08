@@ -44,6 +44,7 @@ foreach($name in @('observer','catalog','session_snapshot','program_audit','mirr
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedTarget.ps1') -OutputDirectory (Join-Path $out ('skinned-target-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedDirectGl.ps1') -OutputDirectory (Join-Path $out ('skinned-direct-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesSkinnedComposite.ps1') -OutputDirectory (Join-Path $out ('skinned-composite-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
+& (Join-Path $PSScriptRoot 'Test-CriesRigPlayback.ps1') -OutputDirectory (Join-Path $out ('rig-playback-'+[guid]::NewGuid().ToString('N'))) -Gpu:$Gpu
 & (Join-Path $PSScriptRoot 'Test-CriesRenderTrim.ps1')
 & (Join-Path $PSScriptRoot 'Test-CriesPlayerSubsystems.ps1') -OutputDirectory (Join-Path $out ('player-subsystems-'+[guid]::NewGuid().ToString('N')))
 $python=Get-Command python -ErrorAction SilentlyContinue;$pythonFallback=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
@@ -65,3 +66,4 @@ if($LASTEXITCODE-ne0){throw 'Offline prefix-only pose replay checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesTrimAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Frame-window analysis checks failed'}
 & (Join-Path $PSScriptRoot 'Build-CriesTrimBenchmark.ps1') -OutputDirectory (Join-Path $out ('trim-benchmark-'+[guid]::NewGuid().ToString('N')))
+

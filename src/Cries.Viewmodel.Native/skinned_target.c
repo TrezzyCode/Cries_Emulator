@@ -45,8 +45,8 @@ static int supported(CvSkinTarget *t,unsigned flags){
  GLint polygon[2]={0},origin=0,clip_depth=0;GLdouble range[2]={-1,-1};glGetIntegerv(GL_POLYGON_MODE,polygon);glGetIntegerv(GL_CLIP_ORIGIN,&origin);glGetIntegerv(GL_CLIP_DEPTH_MODE,&clip_depth);glGetDoublev(GL_DEPTH_RANGE,range);
  return polygon[0]==GL_FILL&&polygon[1]==GL_FILL&&origin==GL_LOWER_LEFT&&clip_depth==GL_NEGATIVE_ONE_TO_ONE&&range[0]==0&&range[1]==1;
 }
-int CvSkinTargetRender(CvSkinTarget *t,const CvSkinTargetPart *parts,unsigned count,const float projection[16],unsigned flags){
- DWORD error=GetLastError();int okay=0;if(!owner(t))goto done;t->ready=0;
+int CvSkinTargetRenderChecked(CvSkinTarget *t,const CvSkinTargetPart *parts,unsigned count,const float projection[16],unsigned flags,CvSkinTargetDrawReport *out){
+ DWORD error=GetLastError();CvSkinTargetDrawReport local={0,1,0};CvSkinTargetDrawReport *report=out?out:&local;memset(report,0,sizeof(*report));report->restored=1;int okay=0;if(!owner(t))goto done;t->ready=0;
  if(!parts||!count||count>8||!supported(t,flags))goto done;
  for(unsigned i=0;i<count;i++){if(!parts[i].mesh||parts[i].bones!=CvSkinPreviewBones(parts[i].mesh)||!CvSkinPoseValid(parts[i].palette,parts[i].bones,projection))goto done;for(unsigned k=0;k<3;k++)if(!isfinite(parts[i].color[k])||parts[i].color[k]<0||parts[i].color[k]>1)goto done;}
  GLint draw=-1,depth_func=-1;GLboolean depth_mask=GL_FALSE,mask[4]={0};GLfloat viewport[4]={0};
@@ -54,9 +54,18 @@ int CvSkinTargetRender(CvSkinTarget *t,const CvSkinTargetPart *parts,unsigned co
  GLboolean depth=glIsEnabled(GL_DEPTH_TEST),scissor=t->enabled_i(GL_SCISSOR_TEST,0);if(draw<0||depth_func<GL_NEVER||depth_func>GL_ALWAYS)goto done;
  t->bind(GL_DRAW_FRAMEBUFFER,t->framebuffer);t->viewport(0,0,0,(GLfloat)t->width,(GLfloat)t->height);t->disable_i(GL_SCISSOR_TEST,0);t->color_mask(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);
  const GLfloat clear[4]={0,0,0,0},one=1;t->clear(t->framebuffer,GL_COLOR,0,clear);t->clear(t->framebuffer,GL_DEPTH,0,&one);
- okay=1;for(unsigned i=0;i<count;i++)if(!CvSkinPreviewDraw(parts[i].mesh,parts[i].palette,projection,parts[i].color)){okay=0;break;}
- if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);glDepthFunc((GLenum)depth_func);glDepthMask(depth_mask);t->color_mask(0,mask[0],mask[1],mask[2],mask[3]);if(scissor)t->enable_i(GL_SCISSOR_TEST,0);else t->disable_i(GL_SCISSOR_TEST,0);t->viewport(0,viewport[0],viewport[1],viewport[2],viewport[3]);t->bind(GL_DRAW_FRAMEBUFFER,(GLuint)draw);t->ready=(unsigned)okay;
+ okay=1;for(unsigned i=0;i<count;i++){
+  CvSkinDrawReport part={0};int result=CvSkinPreviewDrawChecked(parts[i].mesh,parts[i].palette,projection,parts[i].color,&part);
+  if(part.drawn)report->drawn_parts|=1u<<i;if(part.drawn&&!part.restored)report->restored=0;
+  if(!result||!part.drawn||!part.restored){okay=0;break;}
+ }
+ if(depth)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);glDepthFunc((GLenum)depth_func);glDepthMask(depth_mask);t->color_mask(0,mask[0],mask[1],mask[2],mask[3]);if(scissor)t->enable_i(GL_SCISSOR_TEST,0);else t->disable_i(GL_SCISSOR_TEST,0);t->viewport(0,viewport[0],viewport[1],viewport[2],viewport[3]);t->bind(GL_DRAW_FRAMEBUFFER,(GLuint)draw);
+ GLint actual_draw=-1,actual_depth_func=-1;GLboolean actual_depth_mask=GL_FALSE,actual_mask[4]={0};GLfloat actual_viewport[4]={0};
+ glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&actual_draw);glGetIntegerv(GL_DEPTH_FUNC,&actual_depth_func);glGetBooleanv(GL_DEPTH_WRITEMASK,&actual_depth_mask);t->get_bool_i(GL_COLOR_WRITEMASK,0,actual_mask);t->get_float_i(GL_VIEWPORT,0,actual_viewport);
+ report->restored=report->restored&&actual_draw==draw&&actual_depth_func==depth_func&&actual_depth_mask==depth_mask&&glIsEnabled(GL_DEPTH_TEST)==depth&&t->enabled_i(GL_SCISSOR_TEST,0)==scissor&&!memcmp(actual_mask,mask,sizeof(mask))&&!memcmp(actual_viewport,viewport,sizeof(viewport));
+ report->complete=okay&&report->restored&&report->drawn_parts==((1u<<count)-1);t->ready=(unsigned)report->complete;okay=report->complete;
 done:SetLastError(error);return okay;
 }
+int CvSkinTargetRender(CvSkinTarget *t,const CvSkinTargetPart *parts,unsigned count,const float projection[16],unsigned flags){return CvSkinTargetRenderChecked(t,parts,count,projection,flags,NULL);}
 unsigned CvSkinTargetTexture(CvSkinTarget *t){return owner(t)&&t->ready?t->color:0;}
 int CvSkinTargetCanComposite(CvSkinTarget *t,unsigned flags){return owner(t)&&t->ready&&supported(t,flags);}

@@ -11,6 +11,11 @@ CvSkinTarget *CvSkinTargetCreate(CvSkinResolve,unsigned width,unsigned height);
 /* flags are assertions by an owned fixture with complete event history, NOT
    something that can be blindly set in a game. Known active queries, transform
    feedback, noncanonical/unsupported raster/clip states still refuse. */
+typedef struct {unsigned drawn_parts;int restored,complete;} CvSkinTargetDrawReport;
+/* A private target becomes READY only after the complete requested group and
+   read-back verification of every changed caller state. Partial private draws
+   never grant permission to composite or hide the original. */
+int CvSkinTargetRenderChecked(CvSkinTarget*,const CvSkinTargetPart*,unsigned count,const float projection[16],unsigned flags,CvSkinTargetDrawReport*);
 int CvSkinTargetRender(CvSkinTarget*,const CvSkinTargetPart*,unsigned count,const float projection[16],unsigned flags);
 /* Exposes only a fully drawn private target in the owning current context. */
 unsigned CvSkinTargetTexture(CvSkinTarget*);
