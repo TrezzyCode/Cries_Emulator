@@ -14,6 +14,10 @@ $mount=Join-Path $out 'knife-mount-tests.exe'
 & $zig cc -std=c11 -O2 -Wall -Wextra -Werror (Join-Path $native 'knife_mount.c') (Join-Path $native 'knife_mount_tests.c') -o $mount
 if($LASTEXITCODE-ne0){throw 'Knife mount compilation failed'}
 & $mount | Tee-Object -FilePath (Join-Path $out 'mount.json');if($LASTEXITCODE-ne0){throw 'Knife mount checks failed'}
+$camera=Join-Path $out 'rig-camera-tests.exe'
+& $zig cc -std=c11 -O2 -Wall -Wextra -Werror (Join-Path $native 'rig_camera.c') (Join-Path $native 'rig_camera_tests.c') -o $camera
+if($LASTEXITCODE-ne0){throw 'Rig camera compilation failed'}
+& $camera | Tee-Object -FilePath (Join-Path $out 'camera.json');if($LASTEXITCODE-ne0){throw 'Rig camera checks failed'}
 $files=@('knife_mount.c','skinned_preview.c','skinned_target.c','skinned_composite.c','skinned_direct_gl.c')|ForEach-Object {Join-Path $native $_}
 $dll=Join-Path $out 'direct-link.dll'
 & $zig cc -std=c11 -O2 -Wall -Wextra -Werror -DCV_SKIN_DIRECT_GL -shared @files (Join-Path $native 'skinned_direct_link_probe.c') -o $dll
