@@ -19,4 +19,37 @@ namespace Cries.FovTraining {
   }
   public void Dispose(){if(disposed)return;Revoke();disposed=true;if(view!=null)view.Dispose();if(mapping!=null)mapping.Dispose();}
  }
+ // Near-miss signature channel. The producer publishes the shape it saw when a
+ // weapon draw cleared every entry condition but matched no reviewed identity.
+ // Records are only persisted while an explicit learning request is active, and
+ // nothing here can grant replacement on its own.
+ internal sealed class KnifeSignatureChannel:IDisposable {
+  readonly MemoryMappedFile mapping;readonly MemoryMappedViewAccessor view;readonly string file;uint seen;
+  internal KnifeSignatureChannel(string name,bool enabled){
+   if(!enabled)return;
+   mapping=MemoryMappedFile.CreateNew(name+"-signature",256);view=mapping.CreateViewAccessor();
+   view.Write(0,0x47534b43u);view.Write(4,1u);view.Write(8,(uint)Process.GetCurrentProcess().Id);view.Write(12,256u);
+   file=Process.GetCurrentProcess().Id+"-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ")+".jsonl";
+  }
+  internal bool Drain(string inspect,bool persist){
+   if(view==null)return false;
+   int before=view.ReadInt32(16);if(before<=0||(before&1)!=0)return false;Thread.MemoryBarrier();
+   uint stage=view.ReadUInt32(20),vertexCount=view.ReadUInt32(24),indexCount=view.ReadUInt32(28),vertexBytes=view.ReadUInt32(32),indexBytes=view.ReadUInt32(36),records=view.ReadUInt32(56);
+   byte[] digest=new byte[stage==21?32:16],vertexShader=new byte[16],fragmentShader=new byte[16];
+   view.ReadArray(40,digest,0,digest.Length);view.ReadArray(64,vertexShader,0,vertexShader.Length);view.ReadArray(80,fragmentShader,0,fragmentShader.Length);Thread.MemoryBarrier();
+   if(before!=view.ReadInt32(16))return false;
+   if(records==seen)return false;
+   seen=records;
+   if(!persist)return true;
+   string dir=Path.Combine(inspect,"cs-knife-signatures");Directory.CreateDirectory(dir);
+   var record=new{schema=1,utc=DateTime.UtcNow.ToString("o"),controllerPid=Process.GetCurrentProcess().Id,records=records,stage=stage,
+    vertexCount=vertexCount,indexCount=indexCount,vertexBytes=vertexBytes,indexBytes=indexBytes,
+    payloadPrefix=BitConverter.ToString(digest).Replace("-","").ToLowerInvariant(),
+    vertexShaderPrefix=BitConverter.ToString(vertexShader).Replace("-","").ToLowerInvariant(),
+    fragmentShaderPrefix=BitConverter.ToString(fragmentShader).Replace("-","").ToLowerInvariant(),reviewed=false};
+   File.AppendAllText(Path.Combine(dir,file),new JavaScriptSerializer().Serialize(record)+"\n");
+   return true;
+  }
+  public void Dispose(){if(view!=null)view.Dispose();if(mapping!=null)mapping.Dispose();}
+ }
 }

@@ -5,6 +5,9 @@
 #error Application join requires reset evidence and relevant submission scope
 #endif
 #include <stdio.h>
+#if defined(CV_CS_KNIFE_RIG_PREVIEW) || defined(CV_KNIFE_MODEL_PREVIEW)
+#include "knife_rig_relation.h"
+#endif
 #ifdef CV_RELEASE_VIEWMODEL
 #include "producer-render-inspect.c.inc"
 #endif
@@ -50,7 +53,18 @@ static int application_observe(ResetDraw *d){
 #ifdef CV_TRAINING_PREVIEW
  int armed=CvTrainingRefresh();
 #endif
- unsigned role=CvObserverCurrentRole(observer,thread_id());if(role!=CV_WEAPON&&role!=CV_ARMS)return 0;
+ unsigned role=CvObserverCurrentRole(observer,thread_id());
+#if defined(CV_CS_KNIFE_RIG_PREVIEW) || defined(CV_KNIFE_MODEL_PREVIEW)
+ /* The CS rig carries its own reviewed identity table. A weapon skin whose
+    material shader is absent from the FOV catalog is still a legitimate
+    viewmodel draw for the rig, so resolve it here; otherwise the candidate and
+    ready flags never become true and the whole CS path stays dormant. */
+ if(role!=CV_WEAPON&&role!=CV_ARMS){
+  if(CvKnifeRigKnifeSource(&d->executable))role=CV_WEAPON;
+  else if(CvKnifeRigArmSource(&d->executable))role=CV_ARMS;
+ }
+#endif
+ if(role!=CV_WEAPON&&role!=CV_ARMS)return 0;
  d->application_candidate=1;InterlockedIncrement64(&application_observed);CvProfileSnapshot profile;CvResult result;float output[16];
  if(!CvProfileRead(&profile,sizeof(profile)))return 1;d->request.settings=profile.settings;
 #ifdef CV_TRAINING_PREVIEW

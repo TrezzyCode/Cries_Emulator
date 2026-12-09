@@ -7,6 +7,7 @@
 #include "training_policy.h"
 #if defined(CV_KNIFE_MODEL_PREVIEW) || defined(CV_CS_KNIFE_RIG_PREVIEW)
 #include "knife_preview_channel.h"
+#include "knife_signature.h"
 #endif
 #ifdef CV_FOREGROUND_BATCH_TRACE
 #include "foreground_channel.h"
@@ -31,7 +32,7 @@ static unsigned audit_relation(const float *a,const float *b,CvCameraRelation *r
 #endif
 void CvProgramAuditInitialize(const wchar_t *channel,uint32_t owner){
 #if defined(CV_KNIFE_MODEL_PREVIEW) || defined(CV_CS_KNIFE_RIG_PREVIEW)
- CvKnifePreviewInitialize(channel,owner);
+ CvKnifePreviewInitialize(channel,owner);CvKnifeSignatureInitialize(channel,owner);
 #endif
 #ifdef CV_FOREGROUND_BATCH_TRACE
  CvForegroundChannelInitialize(channel,owner);

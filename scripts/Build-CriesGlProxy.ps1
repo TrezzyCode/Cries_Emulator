@@ -76,7 +76,7 @@ try{
    $diagnosticSources+=$generatedResource
   }
   if($CsKnifeRigPreview){
-   $flags+=@('-DCV_CS_KNIFE_RIG_PREVIEW','-DCV_SKIN_DIRECT_GL');foreach($file in @('knife_preview_channel.c','rig_scene.c','rig_action_pack.c','rig_intent.c','rig_player.c','rig_group_policy.c','rig_camera.c','skinned_direct_gl.c','skinned_preview.c','skinned_target.c','skinned_composite.c')){$diagnosticSources+=Join-Path $native $file}
+   $flags+=@('-DCV_CS_KNIFE_RIG_PREVIEW','-DCV_SKIN_DIRECT_GL');foreach($file in @('knife_preview_channel.c','knife_signature.c','rig_scene.c','rig_action_pack.c','rig_intent.c','rig_player.c','rig_group_policy.c','rig_camera.c','skinned_direct_gl.c','skinned_preview.c','skinned_target.c','skinned_composite.c')){$diagnosticSources+=Join-Path $native $file}
    $embedding=& (Join-Path $PSScriptRoot 'Build-CriesRigResource.ps1') -Resource $CsKnifeActionPack -Sha256 $CsKnifeActionPackSha256 -OutputDirectory (Join-Path $out 'cs-rig-resource')
    $diagnosticSources+=$embedding.assembly;Copy-Item -LiteralPath $embedding.resource -Destination (Join-Path $out 'cs-knife-actions.bin')
   }

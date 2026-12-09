@@ -1,5 +1,5 @@
 /* GENERATED from profiles/viewmodel/knife-identity.json - do not edit.
-   Source sha256 9B3BCDB8A3BCD2C9B53871045862F1AD794C0F1721D2417377A756DEDF4853D1
+   Source sha256 4DADA1284836EFFD29A440BA19BEB30CDEC9622D614723AE957FB9891A9DA0FA
    Regenerate with scripts/Generate-CriesKnifeIdentities.py; the source
    profile is the authority, this header is only its compile-time form. */
 #ifndef CRIES_KNIFE_IDENTITIES_H

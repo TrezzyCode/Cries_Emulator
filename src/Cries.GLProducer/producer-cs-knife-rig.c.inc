@@ -3,6 +3,7 @@
    original depth behavior. No game files/input/logic are changed. GPU readback
    here is deliberately diagnostic; this is not a production performance path. */
 #include "knife_preview_channel.h"
+#include "knife_signature.h"
 #include "knife_rig_relation.h"
 #include "rig_group_policy.h"
 #include "rig_camera.h"
@@ -40,7 +41,27 @@ static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum 
  if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));}
  /* Observing any other submitted weapon invalidates the old Knife evidence,
     even if that other draw is not eligible for viewmodel application. */
- if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||count!=3939||type!=GL_UNSIGNED_SHORT)){cs_held.original.valid=0;cs_committed.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
+/* Resolve the role from the CS identity table on every candidate draw. The
+ dispatch hook runs BEFORE the application observer, so the role/candidate
+ fields still carry the previous draw's values; trusting them made a freshly
+ skinned weapon stay unresolved forever. */
+ if(d&&!d->request.facts.current_framebuffer){
+  if(CvKnifeRigKnifeSource(&d->executable))d->request.facts.role=CV_WEAPON;
+  else if(CvKnifeRigArmSource(&d->executable))d->request.facts.role=CV_ARMS;
+ }
+if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
+  /* The CS rig carries its own reviewed identity table; a draw the FOV catalog
+     left unclassified is resolved here instead of being dropped, so weapon
+     skins whose material shader changed still reach the rig. */
+  CvKnifeSignatureRecord(25,(unsigned)count,(unsigned)mode,(unsigned)type,0,NULL,d->executable.vertex,d->executable.fragment);
+ }
+ if(d&&mode==GL_TRIANGLES&&count>=500&&!d->request.facts.current_framebuffer){
+  /* Diagnostic: every viewmodel-scale triangle batch, with the qualification
+     bits packed so one live run shows exactly which gate stops a weapon skin. */
+  unsigned packed=(d->request.facts.role&255u)|((d->application_candidate?1u:0u)<<8)|((d->training_qualified?1u:0u)<<9)|((d->application_ready?1u:0u)<<10)|((d->source?1u:0u)<<11);
+  CvKnifeSignatureRecord(26,(unsigned)count,(unsigned)mode,(unsigned)type,packed,NULL,d->executable.vertex,d->executable.fragment);
+ }
+ if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=0;cs_committed.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
  if(cs_failed_revision==revision||!d||!d->application_candidate||!d->training_qualified||!d->application_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS)return;
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
@@ -56,7 +77,7 @@ static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum 
  CsPrepared prepared={d->executable,c,deadline,revision,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),client,resume?3u:0u,0,{0}};
  if(!cs_mesh(&prepared,d,mode,count,type,indices,first,&mesh))goto done;
  if(role==CV_WEAPON){
-  reason=21;if(!CvObserverHash(mesh.payload,33716,prepared.digest)||!CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes)){cs_held.original.valid=0;goto done;}
+  reason=21;if(!CvObserverHash(mesh.payload,33716,prepared.digest)||!CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes)){CvKnifeSignatureShape(mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes,mesh.payload);cs_held.original.valid=0;goto done;}
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
   reason=22;prepared.arm_kind=CvRigNativeArmKind(mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count);if(!prepared.arm_kind)goto done;prepared.kind=3;
