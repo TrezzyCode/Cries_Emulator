@@ -5,7 +5,7 @@
 /* Specific default-Knife diagnostic policy. A commit requires the real checked
    four-part CS render/composite results and exact original knife proof. It
    does not grant ownership of native buffers or recognize input/game actions. */
-typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,deadline,revision;uint32_t seen;unsigned valid;} CvRigGroup;
+typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,deadline,revision;uint32_t seen;unsigned valid,continuation;} CvRigGroup;
 int CvRigGroupCommit(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const unsigned char knife_digest[32],
  const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);
 int CvRigGroupSameCohort(const CvRigGroup*,const CvFacts*,uint64_t deadline,uint64_t revision,uint64_t now);
@@ -14,4 +14,13 @@ int CvRigGroupSameCohort(const CvRigGroup*,const CvFacts*,uint64_t deadline,uint
 unsigned CvRigNativeArmKind(const void*,size_t,uint32_t vertices,uint32_t indices);
 int CvRigGroupAcceptArm(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const void*,size_t,
  uint32_t vertices,uint32_t indices,uint64_t deadline,uint64_t revision,uint64_t now);
+/* Limited fixed-default-Knife training continuity. A real complete group is
+   required; continuations never extend this 750 ms original-proof budget.
+   Current arm source/camera/topology and original shader lifetime must still
+   be checked by the caller. This is not current weapon/action recognition. */
+typedef struct {CvRigGroup original;uint64_t verified;int32_t viewport[4];} CvRigHeld;
+int CvRigHeldConfirm(CvRigHeld*,const CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,uint64_t now);
+int CvRigHeldCanResume(const CvRigHeld*,const CvExecutableIdentity*,const CvFacts*,uint64_t deadline,uint64_t revision,uint64_t now);
+int CvRigHeldResume(CvRigGroup*,const CvRigHeld*,const CvExecutableIdentity*,const CvFacts*,unsigned freshly_checked_arm_kind,
+ const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);
 #endif

@@ -10,5 +10,8 @@ int CvKnifePreviewLease(uint64_t,uint64_t);
 /* Schema 2 explicitly selects cosmetic intent; schema 1 remains demo only. */
 int CvKnifePreviewIntent(uint64_t,uint64_t);
 void CvKnifePreviewDrawInfo(uint32_t,uint32_t,uint32_t);
+/* Diagnostic only: publishes the cosmetic action id in the top four bits of the
+   existing draw-info word so a live trial can prove which clip was drawn. */
+void CvKnifePreviewDrawAction(uint32_t);
 void CvKnifePreviewRecord(uint64_t,uint64_t,uint32_t,int);
 #endif

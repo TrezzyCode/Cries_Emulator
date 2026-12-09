@@ -16,6 +16,11 @@ namespace Cries.FovTraining {
     channel.BindClient(Process.GetCurrentProcess().Id);channel.Arm(GetTickCount64(),true);Check(view.ReadUInt32(4)==2&&view.ReadUInt32(44)==2);channel.Revoke();Check(!channel.Active&&view.ReadUInt64(16)==0);channel.Arm(GetTickCount64());Check(view.ReadUInt32(44)==1);channel.Revoke();
    }
    using(var channel=new KnifePreviewChannel(name+"-rigid",true)){channel.BindClient(1);bool rejected=false;try{channel.Arm(GetTickCount64(),true);}catch(InvalidOperationException){rejected=true;}Check(rejected&&!channel.Active);}
+   using(var channel=new KnifePreviewChannel(name+"-long",true,true))using(var map=MemoryMappedFile.OpenExisting(name+"-long-knife-preview"))using(var view=map.CreateViewAccessor()){
+    channel.BindClient(Process.GetCurrentProcess().Id);ulong now=GetTickCount64();channel.Arm(now,true,true);Check(channel.Active&&view.ReadUInt64(16)==now+60000&&view.ReadUInt32(44)==2);channel.Poll(args[1],now+12501,0);Check(channel.Active);channel.Poll(args[1],now+60000,0);Check(!channel.Active&&view.ReadUInt64(16)==0);
+    bool failed=false;try{channel.Arm(ulong.MaxValue-100,true,true);}catch(InvalidOperationException){failed=true;}Check(failed&&!channel.Active);failed=false;try{channel.Arm(now,false,true);}catch(InvalidOperationException){failed=true;}Check(failed&&!channel.Active);
+   }
+   using(var channel=new KnifePreviewChannel(name+"-short-only",true)){channel.BindClient(1);bool failed=false;try{channel.Arm(GetTickCount64(),true,true);}catch(InvalidOperationException){failed=true;}Check(failed&&!channel.Active);}
    Console.WriteLine(new JavaScriptSerializer().Serialize(new{knifeManagedTransportChecks=checks,realNativeMapping=true,gameAccess=false}));return 0;
   }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
  }

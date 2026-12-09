@@ -7,8 +7,9 @@ namespace Cries.FovTraining {
   internal bool Active{get{return deadline!=0;}}
   internal void BindClient(int pid){if(pid<=0)throw new ArgumentOutOfRangeException("pid");client=(uint)pid;}
   internal void Arm(ulong now){Arm(now,false);}
-  internal void Arm(ulong now,bool intent){if(intent&&!csRig)throw new InvalidOperationException("Cosmetic input intent requires grouped CS trial");mode=intent?2u:1u;ArmCore(now);}
-  void ArmCore(ulong now){if(view==null||disposed||client==0||Active||revision==ulong.MaxValue||sequence>int.MaxValue-4)throw new InvalidOperationException("Knife preview unavailable");revision++;deadline=now+12500;Write(true);lastSave=0;}
+  internal void Arm(ulong now,bool intent){Arm(now,intent,false);}
+  internal void Arm(ulong now,bool intent,bool extended){if((intent&&!csRig)||(extended&&(!csRig||!intent)))throw new InvalidOperationException("Extended cosmetic input requires grouped CS intent trial");mode=intent?2u:1u;ArmCore(now,extended?60000UL:12500UL);}
+  void ArmCore(ulong now,ulong duration){if(view==null||disposed||client==0||Active||revision==ulong.MaxValue||sequence>int.MaxValue-4||now>ulong.MaxValue-duration)throw new InvalidOperationException("Knife preview unavailable");revision++;deadline=now+duration;Write(true);lastSave=0;}
   void Write(bool enabled){if(view==null||disposed)return;view.Write(32,++sequence);Thread.MemoryBarrier();view.Write(16,enabled?deadline:0UL);view.Write(24,revision);view.Write(36,enabled?1u:0u);view.Write(40,client);view.Write(44,csRig?mode:0u);Thread.MemoryBarrier();view.Write(32,++sequence);}
   internal void Revoke(){if(view==null||disposed)return;deadline=0;Write(false);}
   internal void Poll(string inspect,ulong now,uint native){if(view==null||disposed||revision==0)return;bool ended=deadline!=0&&now>=deadline;if(ended)Revoke();if(!ended&&now-lastSave<1000)return;lastSave=now;

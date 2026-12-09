@@ -21,5 +21,6 @@ int CvSkinTargetRender(CvSkinTarget*,const CvSkinTargetPart*,unsigned count,cons
 unsigned CvSkinTargetTexture(CvSkinTarget*);
 /* Fixture compositor preflight only; caller scope assertions remain required. */
 int CvSkinTargetCanComposite(CvSkinTarget*,unsigned flags);
+unsigned CvSkinTargetLastRefusal(CvSkinTarget*);
 int CvSkinTargetDestroy(CvSkinTarget*);
 #endif

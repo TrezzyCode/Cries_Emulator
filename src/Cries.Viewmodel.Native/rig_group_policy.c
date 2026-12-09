@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 static int hex(const unsigned char *value,const char *h){static const char d[]="0123456789abcdef";for(unsigned i=0;i<32;i++)if(h[2*i]!=d[value[i]>>4]||h[2*i+1]!=d[value[i]&15])return 0;return 1;}
-static int lease(uint64_t deadline,uint64_t revision,uint64_t now){return revision&&deadline>now&&deadline-now<=12500;}
+static int lease(uint64_t deadline,uint64_t revision,uint64_t now){return revision&&deadline>now&&deadline-now<=60000;}
 static int facts(const CvExecutableIdentity *e,const CvFacts *f,unsigned role){
  return e&&f&&e->identity.share_group&&e->identity.context_generation&&e->identity.program_generation&&e->identity.link_generation&&e->identity.program&&!e->identity.pending_delete&&f->role==role&&(f->verified_flags&127u)==127u&&CvTrainingCameraCandidate(f,e);
 }
@@ -36,4 +36,18 @@ int CvRigGroupAcceptArm(CvRigGroup *g,const CvExecutableIdentity *e,const CvFact
  if(CvRigGroupSameCohort(g,f,deadline,revision,now)&&CvKnifeRigArmSource(e)&&facts(e,f,CV_ARMS)&&e->identity.share_group==g->knife.identity.share_group)kind=CvRigNativeArmKind(data,bytes,vertices,indices);
  if(!kind||(g->seen&(1u<<(kind-1)))){g->valid=0;return 0;}
  g->seen|=1u<<(kind-1);return 1;
+}
+
+int CvRigHeldConfirm(CvRigHeld *h,const CvRigGroup *g,const CvExecutableIdentity *e,const CvFacts *f,uint64_t now){
+ if(!h||!g||!g->valid||g->continuation||g->seen!=3||!e||!f||!CvKnifeRigKnifeSource(&g->knife)||!CvKnifeRigArmSource(e)||!facts(e,f,CV_ARMS)||e->identity.share_group!=g->knife.identity.share_group||!CvRigGroupSameCohort(g,f,g->deadline,g->revision,now))return 0;
+ h->original=*g;h->verified=now;memcpy(h->viewport,f->current_viewport,sizeof(h->viewport));return 1;
+}
+int CvRigHeldCanResume(const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){
+ if(!h||!h->original.valid||h->original.continuation||h->original.seen!=3||h->original.knife.identity.pending_delete||!h->original.knife.identity.program||!h->original.knife.identity.program_generation||!h->original.knife.identity.link_generation||now<h->verified||now-h->verified>750||!lease(deadline,revision,now)||deadline!=h->original.deadline||revision!=h->original.revision||!CvKnifeRigKnifeSource(&h->original.knife)||!CvKnifeRigArmSource(e)||!facts(e,f,CV_ARMS)||e->identity.share_group!=h->original.knife.identity.share_group||e->identity.context_generation!=h->original.knife.identity.context_generation||memcmp(h->viewport,f->current_viewport,sizeof(h->viewport))||f->scene_sequence<=h->original.scene||f->reset_sequence<=h->original.reset||f->draw_sequence<=h->original.draw||(f->verified_flags&(CV_COLOR_ONLY_PASS|CV_LESS_DEPTH_TEST|CV_DEPTH_ONLY_PASS)))return 0;
+ return 1;
+}
+int CvRigHeldResume(CvRigGroup *g,const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,unsigned kind,const CvRigPlaybackReport *r,const CvSkinCompositeReport *c,uint64_t deadline,uint64_t revision,uint64_t now){
+ if(!g||(h&&g==&h->original))return 0;memset(g,0,sizeof(*g));
+ if(!CvRigHeldCanResume(h,e,f,deadline,revision,now)||kind<1||kind>2||!r||r->action<1||r->action>6||r->frame>=CV_RIG_FRAMES||r->visibility!=15||r->render.drawn_parts!=15||r->render.complete!=1||r->render.restored!=1||!c||c->drawn!=1||c->restored!=1)return 0;
+ *g=h->original;g->scene=f->scene_sequence;g->reset=f->reset_sequence;g->draw=f->draw_sequence;g->seen=1u<<(kind-1);g->continuation=1;return 1;
 }

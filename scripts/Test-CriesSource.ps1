@@ -11,6 +11,7 @@ $out=Join-Path $root 'build\source-check';New-Item -ItemType Directory -Path $ou
 $env:ZIG_GLOBAL_CACHE_DIR=Join-Path $out 'zig-cache';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $out 'zig-local'
 $generatorPython=Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe';if(-not(Test-Path -LiteralPath $generatorPython)){$generatorPython=(Get-Command python -ErrorAction Stop).Source}
 & $generatorPython -X utf8 (Join-Path $PSScriptRoot 'Test-CriesProducerGenerated.py');if($LASTEXITCODE-ne0){throw 'Producer template parity failed'}
+& $generatorPython -X utf8 (Join-Path $PSScriptRoot 'Test-CriesKnifeIdentity.py');if($LASTEXITCODE-ne0){throw 'Knife identity table parity failed'}
 $native=Join-Path $root 'src\Cries.Viewmodel.Native'
 $common=@('observer.c','viewmodel.c','reset_packet.c','program_gate.c')|ForEach-Object {Join-Path $native $_}
 foreach($name in @('observer','catalog','session_snapshot','program_audit','mirror_transaction')){

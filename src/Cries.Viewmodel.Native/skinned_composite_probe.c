@@ -8,6 +8,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* GL 2.0 stencil entry points are not exported by opengl32.dll; resolve them
+   through the same wglGetProcAddress path the fixture already uses. */
+static PFNGLSTENCILFUNCSEPARATEPROC cvStencilFunc;
+static PFNGLSTENCILOPSEPARATEPROC cvStencilOp;
+static PFNGLSTENCILMASKSEPARATEPROC cvStencilMask;
+static void stencil_abi(void){
+ cvStencilFunc=(PFNGLSTENCILFUNCSEPARATEPROC)(void*)wglGetProcAddress("glStencilFuncSeparate");
+ cvStencilOp=(PFNGLSTENCILOPSEPARATEPROC)(void*)wglGetProcAddress("glStencilOpSeparate");
+ cvStencilMask=(PFNGLSTENCILMASKSEPARATEPROC)(void*)wglGetProcAddress("glStencilMaskSeparate");
+ if(!cvStencilFunc||!cvStencilOp||!cvStencilMask){fprintf(stderr,"missing stencil entry points\n");exit(1);}
+}
+#define glStencilFuncSeparate cvStencilFunc
+#define glStencilOpSeparate cvStencilOp
+#define glStencilMaskSeparate cvStencilMask
 #define CHECK(x) do{checks++;if(!(x)){fprintf(stderr,"FAIL %u line %d: %s\n",checks,__LINE__,#x);exit(1);}}while(0)
 static unsigned checks;
 static void *resolve(const char *name){PROC p=wglGetProcAddress(name);if(!p||p==(PROC)1||p==(PROC)2||p==(PROC)3||p==(PROC)-1)p=GetProcAddress(GetModuleHandleW(L"opengl32.dll"),name);return (void*)p;}
@@ -87,7 +101,7 @@ int main(int argc,char **argv){
 #ifdef CV_SKIN_DIRECT_GL
  CHECK(CvSkinDirectGlInit(resolve));
 #endif
- WNDCLASSA wc={0};wc.lpfnWndProc=DefWindowProcA;wc.hInstance=GetModuleHandleA(NULL);wc.lpszClassName="CriesOwnedModelTarget";CHECK(RegisterClassA(&wc));HWND w=CreateWindowExA(0,wc.lpszClassName,"Owned model target",WS_POPUP,-32000,-32000,64,64,NULL,NULL,wc.hInstance,NULL);CHECK(w);HDC dc=GetDC(w);CHECK(dc);PIXELFORMATDESCRIPTOR pf={0};pf.nSize=sizeof(pf);pf.nVersion=1;pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;int pixel=ChoosePixelFormat(dc,&pf);CHECK(pixel&&SetPixelFormat(dc,pixel,&pf));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));
+ WNDCLASSA wc={0};wc.lpfnWndProc=DefWindowProcA;wc.hInstance=GetModuleHandleA(NULL);wc.lpszClassName="CriesOwnedModelTarget";CHECK(RegisterClassA(&wc));HWND w=CreateWindowExA(0,wc.lpszClassName,"Owned model target",WS_POPUP,-32000,-32000,64,64,NULL,NULL,wc.hInstance,NULL);CHECK(w);HDC dc=GetDC(w);CHECK(dc);PIXELFORMATDESCRIPTOR pf={0};pf.nSize=sizeof(pf);pf.nVersion=1;pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;int pixel=ChoosePixelFormat(dc,&pf);CHECK(pixel&&SetPixelFormat(dc,pixel,&pf));HGLRC context=wglCreateContext(dc);CHECK(context&&wglMakeCurrent(dc,context));stencil_abi();
  GET(PFNGLCREATEFRAMEBUFFERSPROC,CreateFramebuffers);GET(PFNGLCREATETEXTURESPROC,CreateTextures);GET(PFNGLTEXTURESTORAGE2DPROC,TextureStorage2D);GET(PFNGLNAMEDFRAMEBUFFERTEXTUREPROC,NamedFramebufferTexture);GET(PFNGLCHECKNAMEDFRAMEBUFFERSTATUSPROC,CheckNamedFramebufferStatus);GET(PFNGLBINDFRAMEBUFFERPROC,BindFramebuffer);GET(PFNGLCLEARNAMEDFRAMEBUFFERFVPROC,ClearNamedFramebufferfv);GET(PFNGLCLEARNAMEDFRAMEBUFFERFIPROC,ClearNamedFramebufferfi);GET(PFNGLGETTEXTUREIMAGEPROC,GetTextureImage);GET(PFNGLVIEWPORTINDEXEDFPROC,ViewportIndexedf);GET(PFNGLSCISSORINDEXEDPROC,ScissorIndexed);GET(PFNGLENABLEIPROC,Enablei);GET(PFNGLDISABLEIPROC,Disablei);GET(PFNGLCOLORMASKIPROC,ColorMaski);GET(PFNGLCREATEBUFFERSPROC,CreateBuffers);GET(PFNGLNAMEDBUFFERDATAPROC,NamedBufferData);GET(PFNGLBINDBUFFERRANGEPROC,BindBufferRange);GET(PFNGLBINDBUFFERPROC,BindBuffer);GET(PFNGLCREATEVERTEXARRAYSPROC,CreateVertexArrays);GET(PFNGLBINDVERTEXARRAYPROC,BindVertexArray);GET(PFNGLGENQUERIESPROC,GenQueries);GET(PFNGLBEGINQUERYPROC,BeginQuery);GET(PFNGLENDQUERYPROC,EndQuery);GET(PFNGLGETQUERYOBJECTUIVPROC,GetQueryObjectuiv);GET(PFNGLCLIPCONTROLPROC,ClipControl);
  GLuint host_fbo=0,read_fbo=0,textures[3]={0};CreateFramebuffers(1,&host_fbo);CreateFramebuffers(1,&read_fbo);CreateTextures(GL_TEXTURE_2D,3,textures);CHECK(host_fbo&&read_fbo&&textures[0]&&textures[1]&&textures[2]);TextureStorage2D(textures[0],1,GL_RGBA8,64,64);TextureStorage2D(textures[1],1,GL_DEPTH24_STENCIL8,64,64);TextureStorage2D(textures[2],1,GL_RGBA8,64,64);NamedFramebufferTexture(host_fbo,GL_COLOR_ATTACHMENT0,textures[0],0);NamedFramebufferTexture(host_fbo,GL_DEPTH_STENCIL_ATTACHMENT,textures[1],0);NamedFramebufferTexture(read_fbo,GL_COLOR_ATTACHMENT0,textures[2],0);CHECK(CheckNamedFramebufferStatus(host_fbo,GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE&&CheckNamedFramebufferStatus(read_fbo,GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
  glDisable(GL_MULTISAMPLE);glDisable(GL_DITHER);const GLfloat color[4]={.12f,.34f,.56f,.78f};ClearNamedFramebufferfv(host_fbo,GL_COLOR,0,color);ClearNamedFramebufferfi(host_fbo,GL_DEPTH_STENCIL,0,.375f,0x35);BindFramebuffer(GL_DRAW_FRAMEBUFFER,host_fbo);BindFramebuffer(GL_READ_FRAMEBUFFER,read_fbo);
@@ -138,8 +152,21 @@ int main(int argc,char **argv){
  /* Restore the fixture's original image for the remaining target-only checks. */
  Disablei(GL_SCISSOR_TEST,0);ColorMaski(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);ClearNamedFramebufferfv(host_fbo,GL_COLOR,0,color);ColorMaski(0,GL_TRUE,GL_FALSE,GL_TRUE,GL_FALSE);Enablei(GL_SCISSOR_TEST,0);GetTextureImage(textures[0],0,GL_RGBA,GL_UNSIGNED_BYTE,sizeof(host_color),host_color);state(&before);
  for(unsigned flags=0;flags<3;flags++){CHECK(!CvSkinTargetRender(target,parts,2,identity,flags));CHECK(!CvSkinTargetTexture(target));state(&after);CHECK(!memcmp(&before,&after,sizeof(before)));}
- const GLenum modes[]={GL_STENCIL_TEST,GL_CULL_FACE,GL_RASTERIZER_DISCARD,GL_FRAMEBUFFER_SRGB,GL_MULTISAMPLE,GL_SAMPLE_MASK,GL_PRIMITIVE_RESTART,GL_PRIMITIVE_RESTART_FIXED_INDEX,GL_CLIP_DISTANCE0};
+ const GLenum modes[]={GL_CULL_FACE,GL_RASTERIZER_DISCARD,GL_FRAMEBUFFER_SRGB,GL_MULTISAMPLE,GL_SAMPLE_MASK,GL_PRIMITIVE_RESTART,GL_PRIMITIVE_RESTART_FIXED_INDEX,GL_CLIP_DISTANCE0};
  for(unsigned i=0;i<sizeof(modes)/sizeof(*modes);i++){glEnable(modes[i]);State enabled;state(&enabled);CHECK(!CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));state(&after);CHECK(!memcmp(&enabled,&after,sizeof(enabled)));glDisable(modes[i]);CHECK(!CvSkinTargetTexture(target));}
+ /* Stencil is captured and restored instead of refused: a live game pass with a
+    non-default stencil state must neither change the private image nor leak
+    back into the caller's state. */
+ glEnable(GL_STENCIL_TEST);glStencilFuncSeparate(GL_FRONT,GL_EQUAL,0x2a,0x0f);glStencilFuncSeparate(GL_BACK,GL_LEQUAL,0x2b,0xf0);glStencilOpSeparate(GL_FRONT,GL_KEEP,GL_KEEP,GL_INCR);glStencilOpSeparate(GL_BACK,GL_KEEP,GL_DECR,GL_KEEP);glStencilMaskSeparate(GL_FRONT,0x0f);glStencilMaskSeparate(GL_BACK,0xf0);
+ CHECK(CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));CHECK(CvSkinTargetTexture(target));
+ {GLint sf=-1,sb=-1,rf=-1,rb=-1,vf=-1,vb=-1,wf=-1,wb=-1,ff=-1,fz=-1,fp=-1,bf=-1,bz=-1,bp=-1;
+  glGetIntegerv(GL_STENCIL_FUNC,&sf);glGetIntegerv(GL_STENCIL_BACK_FUNC,&sb);glGetIntegerv(GL_STENCIL_REF,&rf);glGetIntegerv(GL_STENCIL_BACK_REF,&rb);
+  glGetIntegerv(GL_STENCIL_VALUE_MASK,&vf);glGetIntegerv(GL_STENCIL_BACK_VALUE_MASK,&vb);glGetIntegerv(GL_STENCIL_WRITEMASK,&wf);glGetIntegerv(GL_STENCIL_BACK_WRITEMASK,&wb);
+  glGetIntegerv(GL_STENCIL_FAIL,&ff);glGetIntegerv(GL_STENCIL_PASS_DEPTH_FAIL,&fz);glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS,&fp);
+  glGetIntegerv(GL_STENCIL_BACK_FAIL,&bf);glGetIntegerv(GL_STENCIL_BACK_PASS_DEPTH_FAIL,&bz);glGetIntegerv(GL_STENCIL_BACK_PASS_DEPTH_PASS,&bp);
+  CHECK(glIsEnabled(GL_STENCIL_TEST)&&sf==GL_EQUAL&&sb==GL_LEQUAL&&rf==0x2a&&rb==0x2b&&vf==0x0f&&vb==0xf0&&wf==0x0f&&wb==0xf0);
+  CHECK(ff==GL_KEEP&&fz==GL_KEEP&&fp==GL_INCR&&bf==GL_KEEP&&bz==GL_DECR&&bp==GL_KEEP);}
+ glStencilFuncSeparate(GL_FRONT,GL_ALWAYS,0,0xff);glStencilFuncSeparate(GL_BACK,GL_ALWAYS,0,0xff);glStencilOpSeparate(GL_FRONT,GL_KEEP,GL_KEEP,GL_KEEP);glStencilOpSeparate(GL_BACK,GL_KEEP,GL_KEEP,GL_KEEP);glStencilMaskSeparate(GL_FRONT,0xff);glStencilMaskSeparate(GL_BACK,0xff);glDisable(GL_STENCIL_TEST);CHECK(CvSkinTargetTexture(target));CHECK(glGetError()==GL_NO_ERROR);
  Enablei(GL_BLEND,0);CHECK(!CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));Disablei(GL_BLEND,0);
  ClipControl(GL_UPPER_LEFT,GL_NEGATIVE_ONE_TO_ONE);CHECK(!CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));ClipControl(GL_LOWER_LEFT,GL_NEGATIVE_ONE_TO_ONE);glDepthRange(.1,.9);CHECK(!CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));glDepthRange(0,1);
  GLuint query=0;GenQueries(1,&query);CHECK(query);BeginQuery(GL_SAMPLES_PASSED,query);CHECK(!CvSkinTargetRender(target,parts,2,identity,CV_SKIN_TARGET_SCOPE));EndQuery(GL_SAMPLES_PASSED);GLuint samples=1;GetQueryObjectuiv(query,GL_QUERY_RESULT,&samples);CHECK(samples==0);

@@ -37,3 +37,5 @@ int CvRigPlayerCompositeChecked(CvRigPlayer *p,CvSkinComposite *composite,unsign
 unsigned CvRigPlayerPartCount(CvRigPlayer *p){return owner(p)?p->pack.actions[0].scene.count:0;}
 unsigned CvRigPlayerActionCount(CvRigPlayer *p){return owner(p)?p->pack.count:0;}
 uint32_t CvRigPlayerActionDuration(CvRigPlayer *p,uint32_t id){const CvRigAction *a=owner(p)?CvRigActionFind(&p->pack,id):NULL;return a?a->duration_ms:0;}
+
+unsigned CvRigPlayerLastRefusal(CvRigPlayer *p){return owner(p)?CvSkinTargetLastRefusal(p->target):0xffff;}

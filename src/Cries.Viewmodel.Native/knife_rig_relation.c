@@ -1,10 +1,33 @@
 #include "knife_rig_relation.h"
+#include "knife_identities.h"
 #include <string.h>
 static int hash(const unsigned char *v,const char *hex){static const char digits[]="0123456789abcdef";for(unsigned i=0;i<32;i++)if(hex[2*i]!=digits[v[i]>>4]||hex[2*i+1]!=digits[v[i]&15])return 0;return 1;}
-int CvKnifeRigKnifePayload(const unsigned char digest[32]){return digest&&hash(digest,"a94b50025f43c680c9fab5d899c8d4b412f35027958030a441144f4ef8dc77fa");}
+/* Reviewed identities come from profiles/viewmodel/knife-identity.json via the
+   generated table, so adding a weaponskin never touches this file again. */
+int CvKnifeRigKnifePayload(const unsigned char digest[32]){
+ if(!digest)return 0;
+ for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++)if(hash(digest,cries_knife_identities[i].payload))return 1;
+ return 0;
+}
+int CvKnifeRigKnifeCounts(const unsigned char digest[32],unsigned vertex_count,unsigned index_count,unsigned vertex_bytes,unsigned index_bytes){
+ if(!digest||!vertex_count||!index_count||!vertex_bytes||!index_bytes)return 0;
+ for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++){const CriesKnifeIdentity *r=cries_knife_identities+i;
+  if(hash(digest,r->payload)&&vertex_count==r->vertex_count&&index_count==r->index_count&&vertex_bytes==r->vertex_bytes&&index_bytes==r->index_bytes)return 1;}
+ return 0;
+}
 static int executable(const CvExecutableIdentity *e){return e&&e->identity.context_generation&&e->identity.share_group&&e->identity.program_generation&&e->identity.link_generation&&e->identity.program&&!e->identity.pending_delete;}
-int CvKnifeRigKnifeSource(const CvExecutableIdentity *e){return executable(e)&&hash(e->vertex,"e2c56399fd01c336f54797e452ffd27e72374b65b8dbd3b2fc42d2982713ffcf")&&hash(e->fragment,"0c7150b96b6ba571935c2c5fca101ccfc78aa1ab7d69d6e4081f5a3a82e108b5");}
-int CvKnifeRigArmSource(const CvExecutableIdentity *e){return executable(e)&&hash(e->vertex,"cf5d0ef13298b75573fac7c28ffe6631a2f98c6230de5978d4239ae6d6ac54a1")&&hash(e->fragment,"494ee46daee15de17844db1aee425bb371bd6e6e438005477b47b19014097596");}
+int CvKnifeRigKnifeSource(const CvExecutableIdentity *e){
+ if(!executable(e))return 0;
+ for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++){const CriesKnifeIdentity *r=cries_knife_identities+i;
+  if(hash(e->vertex,r->vertex)&&hash(e->fragment,r->fragment))return 1;}
+ return 0;
+}
+int CvKnifeRigArmSource(const CvExecutableIdentity *e){
+ if(!executable(e))return 0;
+ for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++){const CriesKnifeIdentity *r=cries_knife_identities+i;
+  if(hash(e->vertex,r->arm_vertex)&&hash(e->fragment,r->arm_fragment))return 1;}
+ return 0;
+}
 static int facts(const CvExecutableIdentity *e,const CvFacts *f,unsigned role){return executable(e)&&f&&f->role==role&&f->context_generation==e->identity.context_generation&&f->program_generation==e->identity.program_generation&&f->link_generation==e->identity.link_generation&&f->scene_sequence&&f->reset_sequence>f->scene_sequence&&f->draw_sequence>f->reset_sequence&&!f->scene_framebuffer&&!f->current_framebuffer&&(f->verified_flags&(CV_FULL_DEPTH_RESET|CV_CONTEXT))==(CV_FULL_DEPTH_RESET|CV_CONTEXT);}
 static int lease(uint64_t request,uint64_t deadline,uint64_t now){return request&&deadline&&now<deadline&&deadline-now<=15000;}
 int CvKnifeRigCaptureObserve(CvKnifeRigCapture *s,const CvExecutableIdentity *e,const CvFacts *f,uint64_t request,uint64_t deadline,uint64_t now){

@@ -15,5 +15,16 @@ int main(void){
  for(unsigned variant=0;variant<6;variant++){CvExecutableIdentity bad=arm;switch(variant){case 0:bad.identity.context_generation++;break;case 1:bad.identity.share_group++;break;case 2:bad.identity.program_generation=0;break;case 3:bad.identity.link_generation=0;break;case 4:bad.identity.program=0;break;default:bad.identity.pending_delete=1;break;}CHECK(!CvKnifeRigCaptureMatches(&state,&bad,&a,1,2000,1000));}
  CHECK(!CvKnifeRigCaptureMatches(&state,&arm,&a,2,2000,1000));CHECK(!CvKnifeRigCaptureMatches(&state,&arm,&a,1,2001,1000));CHECK(!CvKnifeRigCaptureMatches(&state,&arm,&a,1,2000,2000));CHECK(!CvKnifeRigCaptureMatches(&state,&arm,&a,1,2000,2001));CHECK(!CvKnifeRigCaptureObserve(NULL,&knife,&k,1,2000,1000));
  k.scene_sequence=100;k.reset_sequence=110;k.draw_sequence=115;CHECK(CvKnifeRigCaptureObserve(&state,&knife,&k,1,2000,1001));CHECK(!CvKnifeRigCaptureMatches(&state,&arm,&a,1,2000,1001));a.scene_sequence=100;a.reset_sequence=110;a.draw_sequence=120;CHECK(CvKnifeRigCaptureMatches(&state,&arm,&a,1,2000,1001));CHECK(!CvKnifeRigCaptureObserve(&state,&knife,&k,1,17001,1000)&&!state.valid);CHECK(CvKnifeRigCaptureObserve(&state,&knife,&k,2,3000,2000));CHECK(CvKnifeRigCaptureMatches(&state,&arm,&a,2,3000,2000));
- printf("{\"knifeRigReadRelationChecks\":%u,\"suppressionPermission\":false,\"gameAccess\":false}\n",checks);return 0;
+ /* The identity table is data, so prove both directions: the reviewed shape is
+    accepted, and any deviation in payload or shape is refused. */
+ CHECK(CvKnifeRigKnifeCounts(digest,898,3939,17960,15756));
+ CHECK(!CvKnifeRigKnifeCounts(digest,897,3939,17960,15756));
+ CHECK(!CvKnifeRigKnifeCounts(digest,898,3938,17960,15756));
+ CHECK(!CvKnifeRigKnifeCounts(digest,898,3939,17959,15756));
+ CHECK(!CvKnifeRigKnifeCounts(digest,898,3939,17960,15755));
+ CHECK(!CvKnifeRigKnifeCounts(digest,0,0,0,0));
+ CHECK(!CvKnifeRigKnifeCounts(NULL,898,3939,17960,15756));
+ {unsigned char other[32];memcpy(other,digest,32);other[0]^=0x80;CHECK(!CvKnifeRigKnifeCounts(other,898,3939,17960,15756));}
+ /* Unknown-but-plausible shapes stay refused: no implicit widening. */
+ CHECK(!CvKnifeRigKnifeCounts(digest,1024,4096,20480,16384)); printf("{\"knifeRigReadRelationChecks\":%u,\"suppressionPermission\":false,\"gameAccess\":false}\n",checks);return 0;
 }

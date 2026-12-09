@@ -14,6 +14,7 @@ unsigned CvRigPlayerTexture(CvRigPlayer*);
 unsigned CvRigPlayerPartCount(CvRigPlayer*);
 unsigned CvRigPlayerActionCount(CvRigPlayer*);
 uint32_t CvRigPlayerActionDuration(CvRigPlayer*,uint32_t action);
+unsigned CvRigPlayerLastRefusal(CvRigPlayer*);
 int CvRigPlayerCompositeChecked(CvRigPlayer*,CvSkinComposite*,unsigned scope_flags,CvSkinCompositeReport*);
 int CvRigPlayerComposite(CvRigPlayer*,CvSkinComposite*,unsigned scope_flags);
 int CvRigPlayerDestroy(CvRigPlayer*);
