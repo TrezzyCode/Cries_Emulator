@@ -56,6 +56,9 @@ typedef struct {
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
 static int application_observe(ResetDraw *d);
 static void application_prepare(ResetDraw *d);
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+static void cs_rig_locations(ResetDraw *d);
+#endif
 #endif
 static ResetContext reset_contexts[RESET_CONTEXTS];static ResetProgram reset_programs[64];
 static CvResetCache *reset_cache;static uint64_t reset_binding_serial;
@@ -220,6 +223,9 @@ static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type
  if(!d->source){
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
   if(d->application_ready)application_prepare(d);
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+  else if(d->application_candidate)cs_rig_locations(d);
+#endif
 #endif
  }
 #ifdef CV_CS_KNIFE_RIG_PREVIEW

@@ -203,6 +203,7 @@ static void cs_preview_original(void *value){
   cs_context_handle=c->handle;cs_context_generation=p->identity.identity.context_generation;cs_width=width;cs_height=height;
  }
  reason=32;if(!cs_composite||cs_context_handle!=c->handle||cs_context_generation!=p->identity.identity.context_generation||cs_width!=(unsigned)call->draw->request.facts.current_viewport[2]||cs_height!=(unsigned)call->draw->request.facts.current_viewport[3]||!cs_owner(p))goto original;
+ reason=44;for(unsigned i=0;i<4;i++){if(call->draw->request.locations[i]<0)goto original;for(unsigned j=0;j<i;j++)if(call->draw->request.locations[j]==call->draw->request.locations[i])goto original;}
  float active[16],projection[16];for(unsigned i=0;i<4;i++){float column[16];for(unsigned j=0;j<16;j++)column[j]=NAN;c->gl.uniform_f(p->identity.identity.program,call->draw->request.locations[i],column);for(unsigned j=0;j<4;j++)active[i*4+j]=column[j];for(unsigned j=4;j<16;j++)if(!isnan(column[j]))goto original;}
  reason=33;if(!CvRigCameraProjection(call->draw->request.facts.candidate_vp,active,.025f,20,projection)){
   /* Publish WHY the camera was refused (stage + a few facts) on the final

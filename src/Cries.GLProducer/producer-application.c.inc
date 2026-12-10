@@ -128,6 +128,21 @@ static int application_state(ResetContext *c,const CvFacts *facts){
  return drawable_contains(g->draw_dc(),viewport);
 }
 /* Raw driver queries, outside metadata gate, inside the actual outer scope. */
+#if defined(CV_CS_KNIFE_RIG_PREVIEW)
+/* The CS rig only needs the four MatrixVP uniform locations to read the live VP.
+   A skin whose shader is not catalog-confirmed never reaches application_prepare
+   (application_ready stays false), so its request.locations used to stay zero and
+   all four uniform reads hit location 0. Resolve them here with the same strict
+   interface check, WITHOUT any FOV-application state check. Unresolved locations
+   are poisoned (-1) so the rig refuses instead of reading the wrong uniform. */
+static void cs_rig_locations(ResetDraw *d){
+ ResetContext *c=reset_context(&d->executable);CvProgramGate *resource=c?reset_program(&d->executable):NULL;ResetProgram *program=NULL;
+ for(unsigned i=0;i<4;i++)d->request.locations[i]=-1;
+ if(resource)for(unsigned i=0;i<64;i++)if(reset_programs[i].gate==resource){program=&reset_programs[i];break;}
+ if(!c||!program||!application_interface(c,program,d->executable.identity.program))return;
+ memcpy(d->request.locations,program->locations,sizeof(program->locations));
+}
+#endif
 static void application_prepare(ResetDraw *d){
  ResetContext *c=reset_context(&d->executable);CvProgramGate *resource=c?reset_program(&d->executable):NULL;ResetProgram *program=NULL;
  if(resource)for(unsigned i=0;i<64;i++)if(reset_programs[i].gate==resource){program=&reset_programs[i];break;}
