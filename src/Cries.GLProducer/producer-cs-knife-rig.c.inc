@@ -1,4 +1,5 @@
-﻿/* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
+﻿static int cs_skin_structural; /* weapon admitted structurally (non-catalog skin): the reviewed-knife arms group handshake does not apply */
+/* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
    Native held geometry is still submitted with color disabled, retaining its
    original depth behavior. No game files/input/logic are changed. GPU readback
    here is deliberately diagnostic; this is not a production performance path. */
@@ -94,12 +95,14 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
       frames with the same shader pair and index count, which is what makes a
       skinned weapon reachable without a hand-authored hash. */
    int identified=CvObserverHash(mesh.payload,33716,prepared.digest)&&CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes);
+   int by_hash=identified;
    if(!identified){
     if(cs_streak&&cs_streak_count==(unsigned)mesh.index_count&&!memcmp(cs_streak_vertex,d->executable.vertex,32)&&!memcmp(cs_streak_fragment,d->executable.fragment,32))cs_streak++;
     else{cs_streak=1;cs_streak_count=(unsigned)mesh.index_count;memcpy(cs_streak_vertex,d->executable.vertex,32);memcpy(cs_streak_fragment,d->executable.fragment,32);}
     identified=cs_streak>=8;
    }
    if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
+   cs_skin_structural=by_hash?0:1;
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
   reason=22;prepared.arm_kind=CvRigNativeArmKind(mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count);if(!prepared.arm_kind)goto done;prepared.kind=3;
@@ -250,7 +253,8 @@ static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *arg
  if(call.complete){
   if(!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->application_ready||(d->draw_restored&&d->training_applied))&&cs_owner(&call.owner)){
    int committed=1;uint64_t now=GetTickCount64();
-   if(call.owner.kind==1)committed=CvRigGroupCommit(&cs_committed,&d->executable,&d->request.facts,call.owner.digest,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
+   if(call.owner.kind==1&&cs_skin_structural)committed=1;
+   else if(call.owner.kind==1)committed=CvRigGroupCommit(&cs_committed,&d->executable,&d->request.facts,call.owner.digest,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==3)committed=CvRigHeldResume(&cs_committed,&cs_held,&d->executable,&d->request.facts,call.owner.arm_kind,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==2&&cs_committed.seen==3&&!cs_committed.continuation)committed=CvRigHeldConfirm(&cs_held,&cs_committed,&d->executable,&d->request.facts,now);
    if(!committed){cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
