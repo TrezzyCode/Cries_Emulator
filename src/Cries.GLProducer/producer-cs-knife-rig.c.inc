@@ -37,7 +37,7 @@ static int cs_mesh(CsPrepared *owner,ResetDraw *d,GLenum mode,GLsizei count,GLen
  return CvMeshRead(&gl,&request,mesh)&&mesh->reason==CV_MESH_OK&&cs_owner(owner);
 }
 static unsigned cs_streak;static unsigned cs_streak_count;static unsigned char cs_streak_vertex[32],cs_streak_fragment[32];
-static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
+static void knife_preview_prepare_inner(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
  memset(&cs_prepared,0,sizeof(cs_prepared));uint64_t deadline=0,revision=0;uint32_t client=0;
  if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
  if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));}
@@ -247,7 +247,7 @@ original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
  if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
 }
-static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
  if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
  application_dispatch_core(d,cs_preview_original,&call,count);
  if(call.complete){
@@ -266,6 +266,39 @@ static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *arg
  return 1;
 }
 
-
-
-
+/* Access-violation guard. Three host renderer crashes (c0000005 inside the PGA render thread,
+   last call a weapon draw) happened while this preview was active, with no address recorded.
+   A vectored handler publishes where the fault is and, when it is inside this module, unwinds
+   back to the guarded entry point, permanently disables the preview and lets the game's own
+   draw proceed instead of letting the exception kill the guest application thread.
+   Faults in other modules are published and then passed on unchanged.
+   Published: 0xBB000000 (in this module) / 0xBC000000 (elsewhere) | access<<21 (0 read, 1 write, 3 execute) | offset in the faulting module (21 bits). */
+static volatile LONG cs_disabled;static volatile LONG cs_guard_active;static volatile DWORD cs_guard_thread;static void *cs_guard_buffer[5];static PVOID cs_guard_handler;static HMODULE cs_guard_module;
+static LONG CALLBACK cs_guard_filter(PEXCEPTION_POINTERS info){
+ if(!info||!info->ExceptionRecord||info->ExceptionRecord->ExceptionCode!=0xC0000005u||!InterlockedCompareExchange(&cs_guard_active,0,0)||GetCurrentThreadId()!=cs_guard_thread)return EXCEPTION_CONTINUE_SEARCH;
+ uintptr_t address=(uintptr_t)info->ExceptionRecord->ExceptionAddress;HMODULE where=NULL;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)address,&where);
+ int ours=where&&where==cs_guard_module;ULONG_PTR kind=info->ExceptionRecord->NumberParameters?info->ExceptionRecord->ExceptionInformation[0]:0;unsigned access=kind==8?3u:(kind==1?1u:0u);
+ uint64_t deadline=0,revision=0;uint32_t client=0;CvKnifePreviewRequest(&deadline,&revision,&client);
+ CvKnifePreviewRecord(deadline,revision?revision:1,(ours?0xBB000000u:0xBC000000u)|(access<<21)|(unsigned)((address-(uintptr_t)where)&0x1FFFFFu),0);
+ if(!ours)return EXCEPTION_CONTINUE_SEARCH;
+ InterlockedExchange(&cs_disabled,1);InterlockedExchange(&cs_guard_active,0);__builtin_longjmp(cs_guard_buffer,1);
+ return EXCEPTION_CONTINUE_SEARCH;
+}
+static int cs_guard_enter(void){
+ if(!cs_guard_handler){cs_guard_module=NULL;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)(uintptr_t)&cs_guard_enter,&cs_guard_module);cs_guard_handler=AddVectoredExceptionHandler(1,cs_guard_filter);}
+ if(!cs_guard_handler||!cs_guard_module)return 0;
+ cs_guard_thread=GetCurrentThreadId();InterlockedExchange(&cs_guard_active,1);return 1;
+}
+static void cs_guard_leave(void){InterlockedExchange(&cs_guard_active,0);}
+static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
+ if(InterlockedCompareExchange(&cs_disabled,0,0)){memset(&cs_prepared,0,sizeof(cs_prepared));return;}
+ if(!cs_guard_enter()){knife_preview_prepare_inner(d,mode,count,type,indices,first);return;}
+ if(!__builtin_setjmp(cs_guard_buffer)){knife_preview_prepare_inner(d,mode,count,type,indices,first);cs_guard_leave();return;}
+ memset(&cs_prepared,0,sizeof(cs_prepared));
+}
+static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
+ if(InterlockedCompareExchange(&cs_disabled,0,0)){cs_prepared.kind=0;return 0;}
+ if(!cs_guard_enter())return knife_preview_dispatch_inner(d,dispatch,argument,count);
+ if(!__builtin_setjmp(cs_guard_buffer)){int handled=knife_preview_dispatch_inner(d,dispatch,argument,count);cs_guard_leave();return handled;}
+ cs_prepared.kind=0;cs_committed.valid=cs_held.original.valid=0;return 0;
+}

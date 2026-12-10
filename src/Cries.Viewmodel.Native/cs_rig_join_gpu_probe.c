@@ -104,6 +104,12 @@ static void load_part(unsigned ordinal,const char *path){
  CvFacts *facts=&p->facts;facts->context_generation=1;facts->program_generation=p->executable.identity.program_generation;facts->link_generation=p->executable.identity.link_generation;facts->role=ordinal?CV_ARMS:CV_WEAPON;facts->verified_flags=127;facts->current_viewport[2]=facts->current_viewport[3]=facts->scene_viewport[2]=facts->scene_viewport[3]=64;projection(facts->scene_vp,60);projection(facts->candidate_vp,40);
 }
 static void original(void *value){NativePart *p=value;GLboolean mask[4]={0};((PFNGLGETBOOLEANI_VPROC)reset_proc("glGetBooleani_v"))(GL_COLOR_WRITEMASK,0,mask);original_draws++;if(mask[0]||mask[1]||mask[2]||mask[3])color_draws++;else depth_draws++;glDrawElements(GL_TRIANGLES,p->count,p->type,NULL);}
+/* Deliberate fault inside a guarded region, isolated in a small frame so builtin setjmp is reliable. */
+static __attribute__((noinline)) int guard_probe_fault(volatile int *target){
+ if(!cs_guard_enter())return -1;
+ if(!__builtin_setjmp(cs_guard_buffer)){*target=1;cs_guard_leave();return 0;}
+ return 1;
+}
 static void execute_part(unsigned ordinal,unsigned frame,int preview){
  NativePart *p=native_parts+ordinal;identity=p->executable;((PFNGLUSEPROGRAMPROC)reset_proc("glUseProgram"))(identity.identity.program);host_vao=p->vao;((PFNGLBINDVERTEXARRAYPROC)(void*)wglGetProcAddress("glBindVertexArray"))(p->vao);
  ResetDraw d={0};d.application_ready=d.application_candidate=d.training_qualified=1;d.executable=identity;d.request.facts=p->facts;d.request.facts.scene_sequence=10+(uint64_t)frame*100;d.request.facts.reset_sequence=20+(uint64_t)frame*100;d.request.facts.draw_sequence=25+(uint64_t)frame*100+ordinal*5;
@@ -134,6 +140,8 @@ int main(int argc,char **argv){
   glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);original_draws=0;CHECK(cs_native_depth(&owner,original,np)==0&&!original_draws&&(cs_native_why&4)&&((cs_native_why>>4)&15u)==0);
   glColorMask(GL_TRUE,GL_FALSE,GL_TRUE,GL_TRUE);original_draws=0;CHECK(cs_native_depth(&owner,original,np)==0&&!original_draws&&(cs_native_why&4)&&((cs_native_why>>4)&15u)==13u);glGetBooleanv(GL_COLOR_WRITEMASK,seen);CHECK(seen[0]&&!seen[1]&&seen[2]&&seen[3]);
   glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);}
+ CHECK(!cs_disabled);{int faulted=guard_probe_fault((volatile int*)0);CHECK(faulted==1&&cs_disabled==1);uint32_t published=*(volatile uint32_t*)(control+120);CHECK((published>>24)==0xBBu&&((published>>21)&3u)==1u);
+  cs_prepared.kind=1;ResetDraw empty={0};CHECK(knife_preview_dispatch(&empty,original,NULL,NULL)==0&&cs_prepared.kind==0);cs_disabled=0;}
  if(argc==1){*(uint64_t*)(control+16)=GetTickCount64()+12500;frame(2,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!cs_player&&!cs_committed.valid&&!memcmp(baseline,actual,sizeof(actual))&&!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));printf("{\"csRigJoinGpuChecks\":%u,\"realPrivateGeometryInputs\":false,\"authoredWrongGeometryRefused\":true,\"defaultAndArmedOriginalPixelsExact\":true,\"runtimeInstalled\":false,\"gameAdmissionVerified\":false}\n",checks);return 0;}
  *(uint64_t*)(control+16)=GetTickCount64()+12500;frame(2,1,actual,actual_depth);CHECK(!application_faulted&&healthy&&color_draws==0&&depth_draws==3&&cs_committed.valid&&cs_committed.seen==3);CHECK(memcmp(baseline,actual,sizeof(actual)));CHECK(!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));for(unsigned i=3;i<sizeof(actual);i+=4)CHECK(actual[i]==baseline[i]);
  frame(3,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&!application_faulted&&cs_committed.seen==3);*(uint64_t*)(control+16)=0;frame(4,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual))&&!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));
