@@ -1,5 +1,6 @@
 #include "rig_camera.h"
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 static double dot(const double *a,const double *b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 static void cross(const double *a,const double *b,double *c){c[0]=a[1]*b[2]-a[2]*b[1];c[1]=a[2]*b[0]-a[0]*b[2];c[2]=a[0]*b[1]-a[1]*b[0];}
@@ -54,4 +55,9 @@ unsigned CvRigCameraProjectionDiagnose(const float original[16],const float acti
  for(unsigned i=0;i<16;i++){float r=(float)projected[i];if(!isfinite(projected[i])||fabs(projected[i])>1000000||!isfinite(r))DIAG(9);}
  return 0;
 #undef DIAG
+}
+
+unsigned CvRigCameraDumpWord(const float original[16],const float active[16],const float scene[16],unsigned index){
+ index%=48;const float *m=index<16?original:index<32?active:scene;float f=m?m[index&15]:0.0f;uint32_t u;memcpy(&u,&f,sizeof(u));
+ if((u&0x7F800000u)!=0x7F800000u)u+=0x8000u;u>>=16;return 0xAB000000u|(index<<18)|((u&0xFFFFu)<<2);
 }

@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #define CHECK(x) do{checks++;if(!(x)){fprintf(stderr,"FAIL %u line %d: %s\n",checks,__LINE__,#x);exit(1);}}while(0)
 static unsigned checks;
@@ -36,6 +37,9 @@ int main(void){
   {float skew[16],other[16];memcpy(skew,native_projection,64);skew[4]=.6f;memcpy(other,native_projection,64);unsigned why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>8)&15u)<15u&&((why>>4)&15u)==0u);
    memcpy(skew,native_projection,64);memcpy(other,native_projection,64);other[3]+=.5f;other[7]+=.5f;why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>4)&15u)>0u&&((why>>8)&15u)<15u);
    memcpy(other,native_projection,64);memset(skew,0,64);why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>4)&15u)==15u);}
+  {float o[16],a[16],s[16];for(unsigned i=0;i<16;i++){o[i]=1.0f+i;a[i]=-100.5f*i-3.25f;s[i]=.001f*(i+1);}
+   for(unsigned i=0;i<48;i++){unsigned w=CvRigCameraDumpWord(o,a,s,i);CHECK((w>>24)==0xABu&&((w>>18)&63u)==i);uint32_t bits=((w>>2)&0xFFFFu)<<16;float f;memcpy(&f,&bits,4);const float *m=i<16?o:i<32?a:s;float expect=m[i&15];CHECK(fabsf(f-expect)<=fabsf(expect)*.01f+1e-9f);}
+   CHECK((CvRigCameraDumpWord(o,a,s,48)>>18&63u)==0);CHECK(((CvRigCameraDumpWord(o,a,s,5)>>24)&15u)>10u);}
   CHECK((CvRigCameraProjectionDiagnose(NULL,act,.025f,20)>>20)==1);}
  printf("{\"rigCameraChecks\":%u,\"hostClipXYAndHandednessRetained\":true,\"privateRigDepthOnly\":true,\"runtimeInstalled\":false}\n",checks);return 0;
 }

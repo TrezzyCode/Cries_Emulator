@@ -22,4 +22,9 @@ int CvRigCameraProjection(const float original_vp[16],const float active_vp[16],
    the digest-chunk index range (0..10) so the two encodings never collide. */
 unsigned CvRigCameraProjectionDiagnose(const float original_vp[16],const float active_vp[16],
  float near_plane,float far_plane);
+/* Matrix dump word for the refusal diagnostic: one bfloat16 element of the
+   observed, active or scene matrix per call. index 0..15 original, 16..31 active,
+   32..47 scene (wraps). Layout: 0xAB000000 | index<<18 | bfloat16<<2. Top-byte low
+   nibble 11 is outside the digest-chunk index range, so no collision. */
+unsigned CvRigCameraDumpWord(const float original_vp[16],const float active_vp[16],const float scene_vp[16],unsigned index);
 #endif

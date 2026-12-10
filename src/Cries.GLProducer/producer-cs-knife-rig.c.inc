@@ -182,7 +182,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
 }
 typedef struct {ResetDraw *draw;CvDrawDispatch original;void *argument;CsPrepared owner;CvRigPlaybackReport render;CvSkinCompositeReport composite;int complete;} CsCall;
 static void cs_preview_original(void *value){
- CsCall *call=value;CsPrepared *p=&call->owner;ResetContext *c=p->context;DWORD error=GetLastError();unsigned reason=30;
+ CsCall *call=value;CsPrepared *p=&call->owner;ResetContext *c=p->context;DWORD error=GetLastError();unsigned reason=30;int camera_diag=0;
  reason=40;if(!cs_owner(p))goto original;
  if(p->kind==2){int masked=cs_native_depth(p,call->original,call->argument);if(masked==1){call->complete=1;SetLastError(error);return;}if(masked<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}goto original;}
  if(!cs_player){
@@ -207,7 +207,12 @@ static void cs_preview_original(void *value){
  reason=33;if(!CvRigCameraProjection(call->draw->request.facts.candidate_vp,active,.025f,20,projection)){
   /* Publish WHY the camera was refused (stage + a few facts) on the final
      reason field itself; see CvRigCameraProjectionDiagnose for the layout. */
-  reason=0xAC000000u|(CvRigCameraProjectionDiagnose(call->draw->request.facts.candidate_vp,active,.025f,20)&0xFFFFFFu);goto original;}
+  /* Diagnostic rotation: 48 matrix elements (observed, active, scene) then the
+     analysis word. Camera refusals are not latched below so the cycle can run. */
+  {static unsigned camera_page;unsigned page=camera_page++%49u;
+   if(page<48)reason=CvRigCameraDumpWord(call->draw->request.facts.candidate_vp,active,call->draw->request.facts.scene_vp,page);
+   else reason=0xAC000000u|(CvRigCameraProjectionDiagnose(call->draw->request.facts.candidate_vp,active,.025f,20)&0xFFFFFFu);
+   camera_diag=1;goto original;}}
  uint64_t now=GetTickCount64();if(!cs_started)cs_started=now;if(now<cs_started)goto original;uint32_t action;uint64_t time;if(CvKnifePreviewIntent(p->deadline,p->revision)){reason=40;if(!cs_intent_action(p,now,&action,&time))goto original;}else if(!cs_action(now-cs_started,&action,&time))goto original;
  /* Complete cold-start producer coverage + serialized owner + sticky refusal
     of every query/conditional/list/image-alias entry establishes these flags.
@@ -222,8 +227,8 @@ static void cs_preview_original(void *value){
  if(!native){cs_failed_revision=p->revision;reason=36;goto original;}
  call->complete=1;CvKnifePreviewDrawInfo(GL_TRIANGLES,3939,GL_UNSIGNED_SHORT);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
 original:cs_committed.valid=0;
- if((p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
- if(p->kind==2||call->composite.drawn){cs_failed_revision=p->revision;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
+ if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
+ if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
 }
 static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
  if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
