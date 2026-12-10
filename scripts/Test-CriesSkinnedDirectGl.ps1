@@ -29,7 +29,9 @@ $probe=Join-Path $out 'direct-composite-probe.exe'
 if($LASTEXITCODE-ne0){throw 'Direct GPU compositor compilation failed'}
 # The owned window/context provider intentionally links system OpenGL. This is
 # a negative import fixture: unlike the renderer DLL it MUST be rejected.
+$previousPreference=$ErrorActionPreference;$ErrorActionPreference='Continue'
 & $python (Join-Path $PSScriptRoot 'Check-CriesRendererImports.py') $probe *> (Join-Path $out 'negative-import.txt')
+$negativeExit=$LASTEXITCODE;$ErrorActionPreference=$previousPreference;$global:LASTEXITCODE=$negativeExit
 if($LASTEXITCODE-ne1){throw 'Graphics import negative fixture not rejected'}
 $global:LASTEXITCODE=0
 if($Gpu){& $probe | Tee-Object -FilePath (Join-Path $out 'direct-gpu.json');if($LASTEXITCODE-ne0){throw 'Direct GPU compositor checks failed'}}else{'{"compiled":true,"gpuExecution":"not-run","runtimeInstalled":false}'|Set-Content -LiteralPath (Join-Path $out 'direct-gpu.json')}

@@ -17,7 +17,7 @@ $managed=Join-Path $out 'mesh-channel-tests.exe';$csc=Join-Path $env:WINDIR 'Mic
 & $csc /nologo /target:exe /optimize+ "/out:$managed" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\MeshCaptureChannel.cs') (Join-Path $root 'src\Cries.FovTraining\MeshCaptureTests.cs')
 if($LASTEXITCODE-ne0){throw 'Mesh capture managed transport compilation failed'}
 & $managed $probe (Join-Path $out 'transport') | Tee-Object -FilePath (Join-Path $out 'mesh-transport-report.json');if($LASTEXITCODE-ne0){throw 'Mesh capture transport checks failed'}
-$failureOutput=(& $managed --verify-failure-output 2>&1 | Out-String);if($LASTEXITCODE-ne1-or$failureOutput-notmatch'Owned fixture failure-path check'){throw 'Mesh fixture failure must exit through console handling'}
+$previousPreference=$ErrorActionPreference;$ErrorActionPreference='Continue';$failureOutput=(& $managed --verify-failure-output 2>&1 | Out-String);$ErrorActionPreference=$previousPreference;if($LASTEXITCODE-ne1-or$failureOutput-notmatch'Owned fixture failure-path check'){throw 'Mesh fixture failure must exit through console handling'}
 Write-Output '{"handledFixtureFailure":true}'
 $capture=Get-ChildItem -LiteralPath (Join-Path $out 'transport') -Directory -Recurse | Where-Object {Test-Path -LiteralPath (Join-Path $_.FullName 'geometry.bin')} | Select-Object -First 1
 if(-not$capture){throw 'Native mesh fixture did not export geometry'}

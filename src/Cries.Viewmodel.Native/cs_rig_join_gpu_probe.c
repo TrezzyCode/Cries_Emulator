@@ -32,7 +32,7 @@ static BOOL WINAPI owned_screen(HWND h,LPPOINT p){(void)h;p->x=p->y=0;return TRU
 static SHORT WINAPI owned_key(int key){if(key==VK_RBUTTON)right_button_reads++;return ((key==VK_LBUTTON&&(intent_buttons&1))||(key==VK_RBUTTON&&(intent_buttons&2)))?(SHORT)0x8000:0;}
 static uint64_t zero_deadline(void){return 0;}
 typedef struct {uint64_t handle,generation;CvResetGl gl;CvResetCaps caps;} ResetContext;
-typedef struct {int application_ready,application_candidate,training_qualified,source,draw_restored,training_applied;ResetContext *context;CvExecutableIdentity executable;CvDrawRequest request;} ResetDraw;
+typedef struct {int application_ready,application_candidate,training_qualified,source,draw_restored,training_applied,camera_reason;ResetContext *context;CvExecutableIdentity executable;CvDrawRequest request;} ResetDraw;
 static SRWLOCK gate=SRWLOCK_INIT;static CvObserver *observer=(CvObserver*)(uintptr_t)1;static unsigned submission_depth=1;
 static volatile LONG active_calls=1,application_faulted,knife_async_unsafe;static volatile LONG64 submission_recursive;
 static struct {unsigned active;} context_factory;static struct {unsigned unwrapped_symbols,pointer_conflicts,context_mismatches;} report;
