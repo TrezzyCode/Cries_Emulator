@@ -122,11 +122,18 @@ static int cs_raster_begin(ResetContext *c,CsRaster *s){
 }
 /* Returns -1 after a restore fault, 0 before submission, 1 after one original
    depth-preserving submission. Changes only color mask 0 and verifies it. */
+/* Why the last cs_native_depth call returned 0, for the published reason:
+   bit0 owner gate failed, bit1 GL entry points missing, bit2 colour writes were not
+   all enabled before the call (bits 4..7 = the mask read), bit3 the disable did not
+   take (bits 8..11 = the mask read back). Diagnostic only. */
+static unsigned cs_native_why;
 static int cs_native_depth(CsPrepared *p,CvDrawDispatch original,void *argument){
- if(!cs_owner(p))return 0;
- PFNGLGETBOOLEANI_VPROC get=(PFNGLGETBOOLEANI_VPROC)reset_proc("glGetBooleani_v");PFNGLCOLORMASKIPROC set=(PFNGLCOLORMASKIPROC)reset_proc("glColorMaski");if(!get||!set)return 0;
- GLboolean before[4]={0},after[4]={0};get(GL_COLOR_WRITEMASK,0,before);for(unsigned i=0;i<4;i++)if(before[i]!=GL_TRUE)return 0;
+ cs_native_why=0;
+ if(!cs_owner(p)){cs_native_why=1;return 0;}
+ PFNGLGETBOOLEANI_VPROC get=(PFNGLGETBOOLEANI_VPROC)reset_proc("glGetBooleani_v");PFNGLCOLORMASKIPROC set=(PFNGLCOLORMASKIPROC)reset_proc("glColorMaski");if(!get||!set){cs_native_why=2;return 0;}
+ GLboolean before[4]={0},after[4]={0};get(GL_COLOR_WRITEMASK,0,before);for(unsigned i=0;i<4;i++)if(before[i]!=GL_TRUE){cs_native_why=4|((before[0]?1u:0u)|(before[1]?2u:0u)|(before[2]?4u:0u)|(before[3]?8u:0u))<<4;return 0;}
  set(0,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);get(GL_COLOR_WRITEMASK,0,after);int disabled=!after[0]&&!after[1]&&!after[2]&&!after[3];
+ if(!disabled)cs_native_why=8|((after[0]?1u:0u)|(after[1]?2u:0u)|(after[2]?4u:0u)|(after[3]?8u:0u))<<8;
  if(disabled)original(argument);set(0,before[0],before[1],before[2],before[3]);get(GL_COLOR_WRITEMASK,0,after);
  if(memcmp(before,after,4)){cs_fault();return -1;}return disabled?1:0;
 }
@@ -225,7 +232,7 @@ static void cs_preview_original(void *value){
  if(!restored||!call->render.render.restored||!call->composite.restored){cs_fault();CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
  reason=35;if(!rendered||!composited||!call->composite.drawn||!call->composite.restored){reason=0x23000000u|((p->kind&3u)<<20)|((rendered?1u:0u)<<19)|((composited?1u:0u)<<18)|((cs_owner(p)?1u:0u)<<17)|(CvRigPlayerLastRefusal(cs_player)&0xffffu);goto original;}
  int native=cs_native_depth(p,call->original,call->argument);if(native<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
- if(!native){cs_failed_revision=p->revision;reason=36;goto original;}
+ if(!native){cs_failed_revision=p->revision;reason=0xAD000000u|(cs_native_why&0xFFFFu);goto original;}
  call->complete=1;CvKnifePreviewDrawInfo(GL_TRIANGLES,3939,GL_UNSIGNED_SHORT);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
 original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
