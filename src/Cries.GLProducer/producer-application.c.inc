@@ -70,6 +70,23 @@ static int application_observe(ResetDraw *d){
 #ifdef CV_TRAINING_PREVIEW
  (void)output;d->training_revision=CvTrainingRevision();
  d->camera_reason=CvObserveCandidateFacts(observer,thread_id(),&d->request.facts,&result)?CvTrainingCameraReason(&d->request.facts,&d->executable,&d->camera_metrics):9;
+#if defined(CV_CS_KNIFE_RIG_PREVIEW) || defined(CV_KNIFE_MODEL_PREVIEW)
+ /* A skin whose material shader is absent from the FOV catalog is never
+    "confirmed", so CvObserveCandidateFacts zeroes every fact (viewport and
+    candidate VP included) and the rig would build its player at width 0.
+    Backfill ONLY the observed geometry/camera facts from the catalog-independent
+    diagnostic snapshot. Role is kept from the reviewed CS table; verified flags
+    stay 0 and camera_reason/training_qualified keep reporting the refusal, so
+    FOV application never admits this draw. */
+ if(d->camera_reason==9){
+  CvProgramDiagnostic fallback;
+  if(CvObserverDiagnosticProgram(observer,thread_id(),&fallback,sizeof(fallback))&&(fallback.flags&4)&&fallback.facts.current_viewport[2]>0&&fallback.facts.current_viewport[3]>0){
+   unsigned keep=d->request.facts.role?d->request.facts.role:role;
+   d->request.facts=fallback.facts;d->request.facts.role=keep;d->request.facts.verified_flags=0;
+   d->request.settings=profile.settings;
+  }
+ }
+#endif
  d->training_qualified=d->camera_reason==0;
  d->application_ready=armed&&profile.settings.enabled&&d->training_qualified&&!InterlockedCompareExchange(&application_faulted,0,0);
 #else
