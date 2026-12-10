@@ -248,13 +248,13 @@ static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *arg
  if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
  application_dispatch_core(d,cs_preview_original,&call,count);
  if(call.complete){
-  if(!InterlockedCompareExchange(&application_faulted,0,0)&&d->draw_restored&&d->training_applied&&cs_owner(&call.owner)){
+  if(!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->application_ready||(d->draw_restored&&d->training_applied))&&cs_owner(&call.owner)){
    int committed=1;uint64_t now=GetTickCount64();
    if(call.owner.kind==1)committed=CvRigGroupCommit(&cs_committed,&d->executable,&d->request.facts,call.owner.digest,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==3)committed=CvRigHeldResume(&cs_committed,&cs_held,&d->executable,&d->request.facts,call.owner.arm_kind,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==2&&cs_committed.seen==3&&!cs_committed.continuation)committed=CvRigHeldConfirm(&cs_held,&cs_committed,&d->executable,&d->request.facts,now);
    if(!committed){cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
-  }else{unsigned why=(InterlockedCompareExchange(&application_faulted,0,0)?1u:0u)|(d->draw_restored?0u:2u)|(d->training_applied?0u:4u)|(cs_owner(&call.owner)?0u:8u);
+  }else{unsigned why=(InterlockedCompareExchange(&application_faulted,0,0)?1u:0u)|((!d->application_ready||d->draw_restored)?0u:2u)|((!d->application_ready||d->training_applied)?0u:4u)|(cs_owner(&call.owner)?0u:8u);
    /* Silent latch used to hide this: 0xAF000000 | 1 faulted, 2 draw not restored, 4 not applied, 8 owner lost. */
    cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xAF000000u|why,0);}
  }
