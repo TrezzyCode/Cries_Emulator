@@ -25,5 +25,14 @@ int main(void){
  memcpy(original,native_projection,64);original[3]=original[7]=original[11]=0;original[15]=1;CHECK(!CvRigCameraProjection(original,native_projection,.025f,20,actual));
  memcpy(original,native_projection,64);original[4]=.6f;CHECK(!CvRigCameraProjection(original,native_projection,.025f,20,actual));
  CHECK(!CvRigCameraProjection(native_projection,native_projection,0,20,actual));CHECK(!CvRigCameraProjection(native_projection,native_projection,.5f,.1f,actual));
+
+ /* The classifier must agree with the projection function on every case. */
+ {float cases[8][16],act[16],out[16];for(unsigned k=0;k<8;k++)memcpy(cases[k],native_projection,64);
+  cases[1][3]=cases[1][7]=cases[1][11]=0;cases[1][15]=1;cases[2][4]=.6f;memset(cases[3],0,64);cases[4][2]=NAN;cases[5][0]*=3;cases[6][12]=5e6f;cases[7][5]=-cases[7][5];
+  for(unsigned k=0;k<8;k++){memcpy(act,native_projection,64);int ok=CvRigCameraProjection(cases[k],act,.025f,20,out);unsigned why=CvRigCameraProjectionDiagnose(cases[k],act,.025f,20);CHECK((why==0)==(ok!=0));if(!ok)CHECK((why>>20)>=1&&(why>>20)<=9);}
+  memcpy(act,native_projection,64);CHECK(CvRigCameraProjectionDiagnose(act,act,.025f,20)==0);
+  memset(cases[3],0,64);{unsigned why=CvRigCameraProjectionDiagnose(cases[3],act,.025f,20);CHECK((why>>20)==4&&(why&(1u<<18)));}
+  memcpy(cases[2],native_projection,64);cases[2][4]=.6f;{unsigned why=CvRigCameraProjectionDiagnose(cases[2],act,.025f,20);CHECK((why>>20)==6);}
+  CHECK((CvRigCameraProjectionDiagnose(NULL,act,.025f,20)>>20)==1);}
  printf("{\"rigCameraChecks\":%u,\"hostClipXYAndHandednessRetained\":true,\"privateRigDepthOnly\":true,\"runtimeInstalled\":false}\n",checks);return 0;
 }

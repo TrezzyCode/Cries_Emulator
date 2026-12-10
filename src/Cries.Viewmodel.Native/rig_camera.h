@@ -7,4 +7,15 @@
    No GL queries, camera writes, admission, action detection or game integration. */
 int CvRigCameraProjection(const float original_vp[16],const float active_vp[16],
  float near_plane,float far_plane,float projection[16]);
+/* Failure classifier for CvRigCameraProjection, mirroring its checks in order.
+   Returns 0 when the projection would succeed, otherwise 24 packed bits:
+   [23:20] failing stage (1 args,2 original unbounded,3 active unbounded,4 w-row
+   degenerate,5 axis degenerate,6 non-orthogonal basis,7 determinant,8 perspective
+   row/scale,9 non-finite result), [19] original==active, [18] original all zero,
+   [17] active all zero, [16] original w-row x/y non-zero, [15:12] orthogonality
+   exponent (-log10 of worst error, clamped 0..15; 0 if not reached). Diagnostic only.
+   The producer publishes it as 0xAC000000|bits; top-byte low nibble 12 is outside
+   the digest-chunk index range (0..10) so the two encodings never collide. */
+unsigned CvRigCameraProjectionDiagnose(const float original_vp[16],const float active_vp[16],
+ float near_plane,float far_plane);
 #endif
