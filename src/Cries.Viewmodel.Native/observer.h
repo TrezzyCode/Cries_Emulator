@@ -83,6 +83,19 @@ CV_API unsigned CvObserverCurrentRole(CvObserver *o,uint64_t thread);
    ticks, changes a phase, assigns a role or grants planner permission. */
 typedef struct {CvExecutableIdentity executable;CvFacts facts;uint32_t flags,raw_known;int depth_test,depth_function,depth_write,color[4],scissor;} CvProgramDiagnostic;
 CV_API int CvObserverDiagnosticProgram(CvObserver *o,uint64_t thread,CvProgramDiagnostic *out,size_t bytes);
+/* Snapshot the prospective observe_draw early failure, without consuming a draw.
+   code: 0 early checks ready (NOT eligibility), 1 lost/sequence overflow,
+   2 no context, 3 no program, 4 not catalog-confirmed, 5 bad interface,
+   6 incomplete matrix. No tick, phase/clear mutation, GL read or permission.
+   Identity is observed metadata; unconfirmed programs may have real generations.
+   Returns 1 for a valid output buffer, including a failure code for NULL/lost o. */
+typedef struct {
+ CvExecutableIdentity executable;
+ uint32_t code,matrix_mask,location_mask,interface_known,confirmed;
+ int32_t link_status;
+ uint32_t linked_sources,interface_bad;
+} CvCandidateDiagnostic;
+CV_API int CvObserverCandidateDiagnostic(CvObserver *o,uint64_t thread,CvCandidateDiagnostic *out,size_t bytes);
 /* Fresh observed contexts have default draw target0 even without an explicit
    bind. Diagnostic only; does not populate FOV/reset known-state flags. */
 CV_API int CvObserverFramebuffer(CvObserver *o,uint64_t thread,uint32_t *framebuffer);

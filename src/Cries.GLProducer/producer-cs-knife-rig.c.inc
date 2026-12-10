@@ -1,4 +1,4 @@
-/* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
+﻿/* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
    Native held geometry is still submitted with color disabled, retaining its
    original depth behavior. No game files/input/logic are changed. GPU readback
    here is deliberately diagnostic; this is not a production performance path. */
@@ -17,7 +17,7 @@ static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
 static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;
-static unsigned cs_attempted,cs_width,cs_height;
+static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
 static int cs_owner(void *value){
  CsPrepared *p=value;if(!p||!p->context||!CvKnifePreviewLease(p->deadline,p->revision)||(uint64_t)(uintptr_t)actual_current()!=p->context->handle||CvProgramAuditTextureDeadline()||CvProgramAuditTrimDeadline()||CvProgramAuditCensusDeadline()||InterlockedCompareExchange(&knife_async_unsafe,0,0)||InterlockedCompareExchange(&application_faulted,0,0))return 0;
@@ -35,6 +35,7 @@ static int cs_mesh(CsPrepared *owner,ResetDraw *d,GLenum mode,GLsizei count,GLen
  CvMeshGl gl={actual_current,c->gl.integer,c->gl.enabled,(PFNGLGETVERTEXATTRIBIVPROC)reset_proc("glGetVertexAttribiv"),(PFNGLGETINTEGERI_VPROC)reset_proc("glGetIntegeri_v"),(PFNGLGETINTEGER64I_VPROC)reset_proc("glGetInteger64i_v"),(PFNGLGETNAMEDBUFFERPARAMETERIVPROC)reset_proc("glGetNamedBufferParameteriv"),(PFNGLGETNAMEDBUFFERPARAMETERI64VPROC)reset_proc("glGetNamedBufferParameteri64v"),(PFNGLGETNAMEDBUFFERSUBDATAPROC)reset_proc("glGetNamedBufferSubData")};
  return CvMeshRead(&gl,&request,mesh)&&mesh->reason==CV_MESH_OK&&cs_owner(owner);
 }
+static unsigned cs_streak;static unsigned cs_streak_count;static unsigned char cs_streak_vertex[32],cs_streak_fragment[32];
 static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
  memset(&cs_prepared,0,sizeof(cs_prepared));uint64_t deadline=0,revision=0;uint32_t client=0;
  if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
@@ -58,11 +59,19 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  if(d&&mode==GL_TRIANGLES&&count>=500&&!d->request.facts.current_framebuffer){
   /* Diagnostic: every viewmodel-scale triangle batch, with the qualification
      bits packed so one live run shows exactly which gate stops a weapon skin. */
-  unsigned packed=(d->request.facts.role&255u)|((d->application_candidate?1u:0u)<<8)|((d->training_qualified?1u:0u)<<9)|((d->application_ready?1u:0u)<<10)|((d->source?1u:0u)<<11);
+  unsigned packed=(d->request.facts.role&255u)|((d->application_candidate?1u:0u)<<8)|((d->training_qualified?1u:0u)<<9)|((d->application_ready?1u:0u)<<10)|((d->source?1u:0u)<<11)|(((unsigned)(d->camera_reason?d->camera_reason:0)&15u)<<12);
   CvKnifeSignatureRecord(26,(unsigned)count,(unsigned)mode,(unsigned)type,packed,NULL,d->executable.vertex,d->executable.fragment);
  }
  if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=0;cs_committed.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
- if(cs_failed_revision==revision||!d||!d->application_candidate||!d->training_qualified||!d->application_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
+ /* The foreground-relation gate exists to protect FOV application (it proves the
+   candidate VP belongs to the same camera as the scene). The CS rig does not
+   need that relation: it only needs a trustworthy camera VP, and it validates
+   the matrix itself in CvRigCameraProjection. A relation-only refusal
+   (reason 4..15) on an identity-matched weapon draw is therefore accepted here
+   while FOV application stays refused. */
+ int cs_relation_only=d->camera_reason>=4&&d->camera_reason<=15&&CvKnifeRigKnifeSource(&d->executable);
+ int cs_ready=d->training_qualified&&d->application_ready;if(!cs_ready&&cs_relation_only&&d->application_candidate)cs_ready=1;
+ if(cs_failed_revision==revision||!d||!d->application_candidate||!cs_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS)return;
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
  if(role==CV_WEAPON){
@@ -77,7 +86,20 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  CsPrepared prepared={d->executable,c,deadline,revision,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),client,resume?3u:0u,0,{0}};
  if(!cs_mesh(&prepared,d,mode,count,type,indices,first,&mesh))goto done;
  if(role==CV_WEAPON){
-  reason=21;if(!CvObserverHash(mesh.payload,33716,prepared.digest)||!CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes)){CvKnifeSignatureShape(mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes,mesh.payload);cs_held.original.valid=0;goto done;}
+  /* Stage 29 proves the weapon branch is entered even when nothing else writes. */
+  CvKnifeSignatureRecord(29,(unsigned)count,(unsigned)mode,(unsigned)type,0,NULL,NULL,NULL);
+  reason=21;
+   /* Identity by hash stays the strong path (reviewed default weapon). A draw
+      the table does not know is accepted structurally after eight consecutive
+      frames with the same shader pair and index count, which is what makes a
+      skinned weapon reachable without a hand-authored hash. */
+   int identified=CvObserverHash(mesh.payload,33716,prepared.digest)&&CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes);
+   if(!identified){
+    if(cs_streak&&cs_streak_count==(unsigned)mesh.index_count&&!memcmp(cs_streak_vertex,d->executable.vertex,32)&&!memcmp(cs_streak_fragment,d->executable.fragment,32))cs_streak++;
+    else{cs_streak=1;cs_streak_count=(unsigned)mesh.index_count;memcpy(cs_streak_vertex,d->executable.vertex,32);memcpy(cs_streak_fragment,d->executable.fragment,32);}
+    identified=cs_streak>=8;
+   }
+   if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
   reason=22;prepared.arm_kind=CvRigNativeArmKind(mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count);if(!prepared.arm_kind)goto done;prepared.kind=3;
@@ -161,14 +183,22 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
 typedef struct {ResetDraw *draw;CvDrawDispatch original;void *argument;CsPrepared owner;CvRigPlaybackReport render;CvSkinCompositeReport composite;int complete;} CsCall;
 static void cs_preview_original(void *value){
  CsCall *call=value;CsPrepared *p=&call->owner;ResetContext *c=p->context;DWORD error=GetLastError();unsigned reason=30;
- if(!cs_owner(p))goto original;
+ reason=40;if(!cs_owner(p))goto original;
  if(p->kind==2){int masked=cs_native_depth(p,call->original,call->argument);if(masked==1){call->complete=1;SetLastError(error);return;}if(masked<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}goto original;}
  if(!cs_player){
-  reason=31;if(cs_attempted)goto original;cs_attempted=1;
+  /* The one-attempt latch used to survive the whole session, so every frame
+   after the first was refused with 31 and the real downstream reason stayed
+   invisible. Reset it per scene so each frame attempts once and reports why. */
+/* Attempt on every submitted draw. The old one-shot latch never reset because
+    facts.scene_sequence stays constant in this game, so every frame after the
+    first was refused with 31 and the real downstream reason stayed hidden. */
+ cs_attempted=1;
   unsigned width=(unsigned)call->draw->request.facts.current_viewport[2],height=(unsigned)call->draw->request.facts.current_viewport[3];
-  if(!CvSkinDirectGlInit(reset_proc))goto original;
+  reason=41;if(!CvSkinDirectGlInit(reset_proc))goto original;
+  /* Creation inputs ride the published reason: 0x90000000 | bytes<<12 | width. */
+  {unsigned ab=(unsigned)CvCsKnifeActionBytes;reason=0x90000000u|((ab&0x7FFFu)<<12)|(width&0xFFFu);}
   cs_player=CvRigPlayerCreate(reset_proc,CvCsKnifeActionData,CvCsKnifeActionBytes,width,height);if(!cs_player)goto original;
-  if(CvRigPlayerPartCount(cs_player)!=4||CvRigPlayerActionCount(cs_player)!=6)goto original;
+  reason=43;if(CvRigPlayerPartCount(cs_player)!=4||CvRigPlayerActionCount(cs_player)!=6)goto original;
   cs_composite=CvSkinCompositeCreate(reset_proc);if(!cs_composite)goto original;
   cs_context_handle=c->handle;cs_context_generation=p->identity.identity.context_generation;cs_width=width;cs_height=height;
  }
@@ -207,5 +237,7 @@ static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *arg
 
  return 1;
 }
+
+
 
 

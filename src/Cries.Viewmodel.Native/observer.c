@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "observer.h"
+#if defined(CV_CS_KNIFE_RIG_PREVIEW)
+#include "knife_signature.h"
+#endif
 #include "reset_reader.h"
 #if defined(CV_OWNED_CAMERA_CACHE) && !defined(CV_RELEASE_VIEWMODEL)
 /* Never-deploy GPU fixture exercises the same observer cache without enabling
@@ -538,13 +541,29 @@ int CvObserveSceneReference(CvObserver *o,uint64_t thread){
  opaque_camera_record(c,p,sequence);memcpy(c->scene,p->matrix,sizeof(c->scene));c->scene_sequence=sequence;c->pending_clear=0;return 1;
 }
 unsigned CvObserverSceneRefusal(CvObserver *o,uint64_t thread){Context *c=current(o,thread);return c?c->last_scene_refusal:0;}
+static unsigned candidate_failure(int sequence_ok,const Context *c,const Program *p){
+ return !sequence_ok?1u:!c?2u:!p?3u:!p->confirmed?4u:p->interface_bad?5u:p->matrix_mask!=15?6u:0u;
+}
+int CvObserverCandidateDiagnostic(CvObserver *o,uint64_t thread,CvCandidateDiagnostic *out,size_t bytes){
+ if(!out||bytes!=sizeof(*out))return 0;memset(out,0,sizeof(*out));
+ Context *c=current(o,thread);Program *p=active(o,c);
+ out->code=candidate_failure(o&&!o->lost&&o->sequence!=UINT64_MAX,c,p);
+ if(p){
+  out->matrix_mask=(uint32_t)p->matrix_mask;out->location_mask=(uint32_t)p->location_mask;
+  out->interface_known=(uint32_t)p->interface_known;out->confirmed=(uint32_t)p->confirmed;
+  out->link_status=p->link_status;out->linked_sources=(uint32_t)p->linked_sources;out->interface_bad=(uint32_t)p->interface_bad;
+  CvProgramDiagnostic diagnostic;if(CvObserverDiagnosticProgram(o,thread,&diagnostic,sizeof(diagnostic)))out->executable=diagnostic.executable;
+ }
+ return 1;
+}
 static int observe_draw(CvObserver *o,uint64_t thread,const CvSettings *settings,float output[16],CvResult *result,CvFacts *facts,int diagnostic_only){
  uint64_t sequence=tick(o);if(!facts||!result||!output||!settings)return 0;
  memset(facts,0,sizeof(*facts));memset(output,0,16*sizeof(float));Context *c=current(o,thread);Program *p=active(o,c);
  if(c)c->pending_clear=0;
- if(!sequence||!c||!p||!p->confirmed||p->interface_bad||p->matrix_mask!=15){
+ unsigned failure=candidate_failure(sequence!=0,c,p);
+ if(failure){
   memset(result,0,sizeof(*result));
-  result->reason=!sequence||!c||!p||!p->confirmed?CV_BAD_IDENTITY:p->interface_bad?CV_BAD_INTERFACE:CV_BAD_CAMERA;
+  result->reason=failure<=4?CV_BAD_IDENTITY:failure==5?CV_BAD_INTERFACE:CV_BAD_CAMERA;
   phase(c);return 0;
  }
  facts->context_generation=c->generation;facts->program_generation=p->generation;facts->link_generation=p->link;

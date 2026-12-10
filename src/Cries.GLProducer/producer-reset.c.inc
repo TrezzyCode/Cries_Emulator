@@ -10,6 +10,9 @@
 #include <math.h>
 #include <stdio.h>
 #include "reset_reader.h"
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+#include "knife_signature.h"
+#endif
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
 #include "runtime_profile.h"
 #endif
@@ -179,6 +182,22 @@ static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type
 #ifdef CV_TRAINING_PREVIEW
  ReleaseSRWLockExclusive(&gate);if(known&&!d->source)training_matrix_readback(&d->executable);AcquireSRWLockExclusive(&gate);healthy=healthy&&observer&&CvObserverHealthy(observer);
 #endif
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+ /* Observe only linked, default-target indexed triangle batches. Keep the
+    prerequisite snapshot ahead of application_observe's prefix mutations. */
+ uint32_t signature_fbo;
+ int signature_draw=healthy&&known&&mode==GL_TRIANGLES&&type&&count>=500&&
+   CvKnifeSignatureRequested()&&CvObserverFramebuffer(observer,thread_id(),&signature_fbo)&&signature_fbo==0;
+ if(signature_draw){
+  CvCandidateDiagnostic diagnostic;
+  if(CvObserverCandidateDiagnostic(observer,thread_id(),&diagnostic,sizeof(diagnostic))){
+   unsigned flags=diagnostic.interface_known|(diagnostic.confirmed<<1)|
+     (diagnostic.linked_sources<<2)|(diagnostic.interface_bad<<3)|((unsigned)d->source<<4);
+   CvKnifeSignatureRecord(28,diagnostic.code,diagnostic.matrix_mask,diagnostic.location_mask,flags,
+     NULL,d->executable.vertex,d->executable.fragment);
+  }
+ }
+#endif
  if(healthy&&!d->source){
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
   if(!known||!application_observe(d)){
@@ -202,8 +221,16 @@ static void reset_draw_before(ResetDraw *d,GLenum mode,GLsizei count,GLenum type
 #ifdef CV_HOST_VIEWMODEL_APPLICATION
   if(d->application_ready)application_prepare(d);
 #endif
-  return;
  }
+#ifdef CV_CS_KNIFE_RIG_PREVIEW
+ if(signature_draw){
+  unsigned packed=(d->request.facts.role&255u)|((unsigned)d->application_candidate<<8)|
+    ((unsigned)d->training_qualified<<9)|((unsigned)d->application_ready<<10)|
+    ((unsigned)d->source<<11)|((d->camera_reason&15u)<<12);
+  CvKnifeSignatureRecord(26,(unsigned)count,(unsigned)mode,(unsigned)type,packed,NULL,d->executable.vertex,d->executable.fragment);
+ }
+#endif
+ if(!d->source)return;
  InterlockedIncrement64(&reset_source_draws);d->recursive=(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0);
  InterlockedExchange(&reset_reject_stage,1);
  ResetContext *c=reset_context(&d->executable);CvProgramGate *program=c?reset_program(&d->executable):NULL;
