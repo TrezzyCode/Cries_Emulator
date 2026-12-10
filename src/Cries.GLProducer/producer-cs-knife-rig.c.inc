@@ -254,7 +254,9 @@ static int knife_preview_dispatch(ResetDraw *d,CvDrawDispatch dispatch,void *arg
    else if(call.owner.kind==3)committed=CvRigHeldResume(&cs_committed,&cs_held,&d->executable,&d->request.facts,call.owner.arm_kind,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==2&&cs_committed.seen==3&&!cs_committed.continuation)committed=CvRigHeldConfirm(&cs_held,&cs_committed,&d->executable,&d->request.facts,now);
    if(!committed){cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
-  }else{cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;}
+  }else{unsigned why=(InterlockedCompareExchange(&application_faulted,0,0)?1u:0u)|(d->draw_restored?0u:2u)|(d->training_applied?0u:4u)|(cs_owner(&call.owner)?0u:8u);
+   /* Silent latch used to hide this: 0xAF000000 | 1 faulted, 2 draw not restored, 4 not applied, 8 owner lost. */
+   cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xAF000000u|why,0);}
  }
 
  return 1;
