@@ -33,6 +33,9 @@ int main(void){
   memcpy(act,native_projection,64);CHECK(CvRigCameraProjectionDiagnose(act,act,.025f,20)==0);
   memset(cases[3],0,64);{unsigned why=CvRigCameraProjectionDiagnose(cases[3],act,.025f,20);CHECK((why>>20)==4&&(why&(1u<<18)));}
   memcpy(cases[2],native_projection,64);cases[2][4]=.6f;{unsigned why=CvRigCameraProjectionDiagnose(cases[2],act,.025f,20);CHECK((why>>20)==6);}
+  {float skew[16],other[16];memcpy(skew,native_projection,64);skew[4]=.6f;memcpy(other,native_projection,64);unsigned why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>8)&15u)<15u&&((why>>4)&15u)==0u);
+   memcpy(skew,native_projection,64);memcpy(other,native_projection,64);other[3]+=.5f;other[7]+=.5f;why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>4)&15u)>0u&&((why>>8)&15u)<15u);
+   memcpy(other,native_projection,64);memset(skew,0,64);why=CvRigCameraProjectionDiagnose(skew,other,.025f,20);CHECK(((why>>4)&15u)==15u);}
   CHECK((CvRigCameraProjectionDiagnose(NULL,act,.025f,20)>>20)==1);}
  printf("{\"rigCameraChecks\":%u,\"hostClipXYAndHandednessRetained\":true,\"privateRigDepthOnly\":true,\"runtimeInstalled\":false}\n",checks);return 0;
 }

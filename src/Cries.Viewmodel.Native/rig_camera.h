@@ -13,7 +13,11 @@ int CvRigCameraProjection(const float original_vp[16],const float active_vp[16],
    degenerate,5 axis degenerate,6 non-orthogonal basis,7 determinant,8 perspective
    row/scale,9 non-finite result), [19] original==active, [18] original all zero,
    [17] active all zero, [16] original w-row x/y non-zero, [15:12] orthogonality
-   exponent (-log10 of worst error, clamped 0..15; 0 if not reached). Diagnostic only.
+   exponent (-log10 of worst error, clamped 0..15; 0 if not reached), [11:8] relative
+   difference exponent between the two matrices (15 = identical), [7:4] angle in
+   degrees between their view axes (15 = 15 or more), [3:0] stage-8 perspective
+   residual exponent after projecting active through the original's frame, plus one
+   (0 = not reached or scale invalid). Diagnostic only.
    The producer publishes it as 0xAC000000|bits; top-byte low nibble 12 is outside
    the digest-chunk index range (0..10) so the two encodings never collide. */
 unsigned CvRigCameraProjectionDiagnose(const float original_vp[16],const float active_vp[16],
