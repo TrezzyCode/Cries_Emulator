@@ -123,15 +123,17 @@ static int cs_raster_begin(ResetContext *c,CsRaster *s){
 /* Returns -1 after a restore fault, 0 before submission, 1 after one original
    depth-preserving submission. Changes only color mask 0 and verifies it. */
 /* Why the last cs_native_depth call returned 0, for the published reason:
-   bit0 owner gate failed, bit1 GL entry points missing, bit2 colour writes were not
-   all enabled before the call (bits 4..7 = the mask read), bit3 the disable did not
+   bit0 owner gate failed, bit1 GL entry points missing, bit2 an RGB colour write was
+   disabled before the call (bits 4..7 = the mask read; alpha may be off: the real
+   skin-knife pass is RGB-only and the whole mask, alpha included, is restored and
+   read back), bit3 the disable did not
    take (bits 8..11 = the mask read back). Diagnostic only. */
 static unsigned cs_native_why;
 static int cs_native_depth(CsPrepared *p,CvDrawDispatch original,void *argument){
  cs_native_why=0;
  if(!cs_owner(p)){cs_native_why=1;return 0;}
  PFNGLGETBOOLEANI_VPROC get=(PFNGLGETBOOLEANI_VPROC)reset_proc("glGetBooleani_v");PFNGLCOLORMASKIPROC set=(PFNGLCOLORMASKIPROC)reset_proc("glColorMaski");if(!get||!set){cs_native_why=2;return 0;}
- GLboolean before[4]={0},after[4]={0};get(GL_COLOR_WRITEMASK,0,before);for(unsigned i=0;i<4;i++)if(before[i]!=GL_TRUE){cs_native_why=4|((before[0]?1u:0u)|(before[1]?2u:0u)|(before[2]?4u:0u)|(before[3]?8u:0u))<<4;return 0;}
+ GLboolean before[4]={0},after[4]={0};get(GL_COLOR_WRITEMASK,0,before);for(unsigned i=0;i<3;i++)if(before[i]!=GL_TRUE){cs_native_why=4|((before[0]?1u:0u)|(before[1]?2u:0u)|(before[2]?4u:0u)|(before[3]?8u:0u))<<4;return 0;}
  set(0,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);get(GL_COLOR_WRITEMASK,0,after);int disabled=!after[0]&&!after[1]&&!after[2]&&!after[3];
  if(!disabled)cs_native_why=8|((after[0]?1u:0u)|(after[1]?2u:0u)|(after[2]?4u:0u)|(after[3]?8u:0u))<<8;
  if(disabled)original(argument);set(0,before[0],before[1],before[2],before[3]);get(GL_COLOR_WRITEMASK,0,after);
