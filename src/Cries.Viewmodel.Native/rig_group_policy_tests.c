@@ -31,6 +31,11 @@ int main(int argc,char **argv){
   idx[2]=3;memcpy(mesh+60,idx,12);CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,d3));
   CHECK(!CvRigNativeArmSignature(NULL,sizeof(mesh),3,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh)-1,3,3,d1));CHECK(!CvRigNativeArmSignature(mesh+1,sizeof(mesh),3,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),0,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,NULL));
   CHECK(!CvRigNativeArmKind(mesh,sizeof(mesh),3,3));
+  idx[2]=2;memcpy(mesh+60,idx,12);
+  {unsigned why=99;CHECK(CvRigNativeArmSignatureWhy(mesh,sizeof(mesh),3,3,d1,&why)&&why==0);
+   CHECK(!CvRigNativeArmSignatureWhy(NULL,sizeof(mesh),3,3,d1,&why)&&why==1);CHECK(!CvRigNativeArmSignatureWhy(mesh+1,sizeof(mesh),3,3,d1,&why)&&why==2);CHECK(!CvRigNativeArmSignatureWhy(mesh,sizeof(mesh),0,3,d1,&why)&&why==3);CHECK(!CvRigNativeArmSignatureWhy(mesh,sizeof(mesh)-4,3,3,d1,&why)&&why==4);
+   {unsigned char bad[sizeof(mesh)];_Alignas(4) unsigned char copy[sizeof(mesh)];memcpy(copy,mesh,sizeof(mesh));float huge=100.0f;memcpy(copy+12,&huge,4);CHECK(!CvRigNativeArmSignatureWhy(copy,sizeof(copy),3,3,d1,&why)&&why==5);(void)bad;}
+   {_Alignas(4) unsigned char copy[sizeof(mesh)];memcpy(copy,mesh,sizeof(mesh));uint32_t out=9;memcpy(copy+60,&out,4);CHECK(!CvRigNativeArmSignatureWhy(copy,sizeof(copy),3,3,d1,&why)&&why==6);}}
  }
  CvExecutableIdentity badk=k;CvFacts badf=fk;CvRigPlaybackReport badr=render;
  badk.vertex[0]^=1;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));badk=k;badk.fragment[31]^=1;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));badk=k;

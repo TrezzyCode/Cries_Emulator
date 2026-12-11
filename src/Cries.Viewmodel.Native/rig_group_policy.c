@@ -26,18 +26,24 @@ int CvRigGroupSameCohort(const CvRigGroup *g,const CvFacts *f,uint64_t deadline,
  return g&&g->valid&&f&&lease(deadline,revision,now)&&g->deadline==deadline&&g->revision==revision&&f->context_generation==g->knife.identity.context_generation&&(g->skin||(f->scene_sequence==g->scene&&f->reset_sequence==g->reset))&&f->draw_sequence>g->draw&&f->draw_sequence-g->draw<=128&&!f->scene_framebuffer&&!f->current_framebuffer;
 }
 /* Shape signature of an arm mesh (UVs plus indices, positions excluded). Returns 1 and fills digest only for a structurally valid, aligned mesh. Used both to recognise reviewed arm meshes and to publish the signature of an unrecognised one for review. */
-int CvRigNativeArmSignature(const void *value,size_t bytes,uint32_t vertices,uint32_t indices,unsigned char digest[32]){
- if(!value||!digest||((uintptr_t)value&3)||!vertices||!indices||vertices>(1u<<20)||indices>(1u<<21)||bytes!=(size_t)vertices*20+(size_t)indices*4)return 0;const unsigned char *data=value;
- size_t signature_bytes=8+(size_t)vertices*8+(size_t)indices*4;unsigned char *signature=HeapAlloc(GetProcessHeap(),0,signature_bytes);if(!signature)return 0;
- memcpy(signature,&vertices,4);memcpy(signature+4,&indices,4);int valid=1;
- for(uint32_t i=0;i<vertices;i++){
-  float vertex[5];memcpy(vertex,data+(size_t)i*20,20);for(unsigned j=0;j<5;j++)if(!isfinite(vertex[j])||fabsf(vertex[j])>(j<3?1000000.0f:16.0f)){valid=0;break;}
-  if(!valid)break;memcpy(signature+8+(size_t)i*8,data+(size_t)i*20+12,8);
+/* why: 0 valid, 1 null/args, 2 misaligned, 3 counts out of range, 4 byte count mismatch, 5 non-finite or out-of-range vertex value, 6 index out of range, 7 hash failure. */
+int CvRigNativeArmSignatureWhy(const void *value,size_t bytes,uint32_t vertices,uint32_t indices,unsigned char digest[32],unsigned *why){
+ unsigned code=0;if(why)*why=0;
+ if(!value||!digest)code=1;else if((uintptr_t)value&3)code=2;else if(!vertices||!indices||vertices>(1u<<20)||indices>(1u<<21))code=3;else if(bytes!=(size_t)vertices*20+(size_t)indices*4)code=4;
+ if(code){if(why)*why=code;return 0;}
+ const unsigned char *data=value;
+ size_t signature_bytes=8+(size_t)vertices*8+(size_t)indices*4;unsigned char *signature=HeapAlloc(GetProcessHeap(),0,signature_bytes);if(!signature){if(why)*why=7;return 0;}
+ memcpy(signature,&vertices,4);memcpy(signature+4,&indices,4);
+ for(uint32_t i=0;!code&&i<vertices;i++){
+  float vertex[5];memcpy(vertex,data+(size_t)i*20,20);for(unsigned j=0;j<5;j++)if(!isfinite(vertex[j])||fabsf(vertex[j])>(j<3?1000000.0f:16.0f)){code=5;break;}
+  if(!code)memcpy(signature+8+(size_t)i*8,data+(size_t)i*20+12,8);
  }
- for(uint32_t i=0;valid&&i<indices;i++){uint32_t index;memcpy(&index,data+(size_t)vertices*20+(size_t)i*4,4);if(index>=vertices)valid=0;}
- if(valid)memcpy(signature+8+(size_t)vertices*8,data+(size_t)vertices*20,(size_t)indices*4);
- valid=valid&&CvObserverHash(signature,signature_bytes,digest);HeapFree(GetProcessHeap(),0,signature);return valid;
+ for(uint32_t i=0;!code&&i<indices;i++){uint32_t index;memcpy(&index,data+(size_t)vertices*20+(size_t)i*4,4);if(index>=vertices)code=6;}
+ if(!code)memcpy(signature+8+(size_t)vertices*8,data+(size_t)vertices*20,(size_t)indices*4);
+ if(!code&&!CvObserverHash(signature,signature_bytes,digest))code=7;
+ HeapFree(GetProcessHeap(),0,signature);if(why)*why=code;return code==0;
 }
+int CvRigNativeArmSignature(const void *value,size_t bytes,uint32_t vertices,uint32_t indices,unsigned char digest[32]){return CvRigNativeArmSignatureWhy(value,bytes,vertices,indices,digest,NULL);}
 unsigned CvRigNativeArmKind(const void *value,size_t bytes,uint32_t vertices,uint32_t indices){
  const char *expected=NULL;unsigned kind=0;
  if(vertices==4572&&indices==23946){expected="6dd45442a730ef2c3d3c6a428cac275f8cfc679f83f0e210657d7ff774768f3a";kind=1;}
