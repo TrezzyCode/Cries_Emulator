@@ -148,11 +148,11 @@ int main(int argc,char **argv){
  *(uint64_t*)(control+24)=2;*(uint64_t*)(control+16)=GetTickCount64()+12500;InterlockedExchange(&knife_async_unsafe,1);frame(5,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual)));InterlockedExchange(&knife_async_unsafe,0);
  /* New schema is explicit; old schema reserved words remain rejected. */
  *(uint32_t*)(control+4)=2;*(uint32_t*)(control+44)=2;*(uint64_t*)(control+24)=3;
- intent_cursor_allowed=0;frame(8,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual))&&!cs_intent.action);
+ intent_cursor_allowed=0;frame(8,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&!cs_intent.action); /* released cursor keeps the CS model (idle), it no longer reverts to the original skin */
  intent_cursor_allowed=1;frame(9,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_DRAW);
  cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=1;frame(10,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&(cs_intent.action==CV_RIG_ATTACK||cs_intent.action==CV_RIG_ATTACK2)&&!memcmp(baseline_depth,actual_depth,sizeof(actual_depth)));
  intent_buttons=0;frame(11,1,actual,actual_depth);cs_intent.action=CV_RIG_IDLE;cs_intent.started=cs_intent.last=GetTickCount64();intent_buttons=2;frame(12,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&cs_intent.action==CV_RIG_IDLE&&right_button_reads==0);
- intent_cursor_allowed=0;frame(13,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual))&&!cs_intent.action);
+ intent_cursor_allowed=0;frame(13,1,actual,actual_depth);CHECK(!color_draws&&depth_draws==3&&!cs_intent.action);
  *(uint64_t*)(control+16)=0;frame(14,1,actual,actual_depth);CHECK(color_draws==3&&!depth_draws&&!memcmp(baseline,actual,sizeof(actual)));
  /* Regression: absent native Knife submission must not expose original arms
     inside the limited fixed-Knife window; continuations cannot renew it. */

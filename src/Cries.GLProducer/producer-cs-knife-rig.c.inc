@@ -22,7 +22,7 @@ static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
 static int cs_owner(void *value){
  CsPrepared *p=value;if(!p||!p->context||!CvKnifePreviewLease(p->deadline,p->revision)||(uint64_t)(uintptr_t)actual_current()!=p->context->handle||CvProgramAuditTextureDeadline()||CvProgramAuditTrimDeadline()||CvProgramAuditCensusDeadline()||InterlockedCompareExchange(&knife_async_unsafe,0,0)||InterlockedCompareExchange(&application_faulted,0,0))return 0;
- DWORD foreground=0;GetWindowThreadProcessId(GetForegroundWindow(),&foreground);if(foreground!=GetCurrentProcessId()&&foreground!=p->client)return 0;
+ /* Foreground is deliberately NOT part of ownership: with another window in front the CS model keeps drawing. Reading mouse buttons still requires the game/client to be in front (cs_intent_action), and otherwise the last action keeps advancing. */
  AcquireSRWLockExclusive(&gate);CvExecutableIdentity current;int okay=observer&&CvObserverHealthy(observer)&&submission_depth==1&&InterlockedCompareExchange(&active_calls,0,0)==1&&!context_factory.active&&!report.unwrapped_symbols&&!report.pointer_conflicts&&!report.context_mismatches&&p->recursive==(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0)&&CvObserverExecutableIdentity(observer,thread_id(),0,&current,sizeof(current))&&!memcmp(&current,&p->identity,sizeof(current));if(okay&&(p->kind==3||(p->kind==2&&cs_committed.continuation))){CvExecutableIdentity previous;okay=cs_held.original.valid&&CvObserverExecutableIdentity(observer,thread_id(),cs_held.original.knife.identity.program,&previous,sizeof(previous))&&!memcmp(&previous,&cs_held.original.knife,sizeof(previous));}
  ReleaseSRWLockExclusive(&gate);return okay;
 }
@@ -176,7 +176,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
  if(!allowed){
   CvRigIntentDoubleTap(&cs_slot_tap,now,0,350);
-  if(!cs_hold_valid||cs_hold_revision!=owner->revision)return 0;
+  /* No held action yet (input released before any action ran): keep looping idle so the CS model does not flip back to the original skin. */  if(!cs_hold_valid||cs_hold_revision!=owner->revision){uint32_t idle_len=CvRigPlayerActionDuration(cs_player,CV_RIG_IDLE);*action=CV_RIG_IDLE;*time=idle_len&&now>=cs_started?(now-cs_started)%idle_len:0;return 1;}
   /* Advance the held action instead of freezing it, so a long clip (inspect)
      keeps playing while the cursor is released; a finished swing falls back to
      the looping idle rather than snapping to the original skin. */
