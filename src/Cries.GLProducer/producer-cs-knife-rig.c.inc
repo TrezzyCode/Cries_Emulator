@@ -1,4 +1,4 @@
-﻿static int cs_skin_structural; /* weapon admitted structurally (non-catalog skin): the reviewed-knife arms group handshake does not apply */
+﻿static int cs_skin_structural;static uint64_t cs_hash_revision; /* weapon admitted structurally (non-catalog skin): the reviewed-knife arms group handshake does not apply */
 /* Bounded default-Knife diagnostic: one CS arms/karambit action timeline.
    Native held geometry is still submitted with color disabled, retaining its
    original depth behavior. No game files/input/logic are changed. GPU readback
@@ -103,11 +103,12 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
       frames with the same shader pair and index count, which is what makes a
       skinned weapon reachable without a hand-authored hash. */
    int identified=(size_t)mesh.vertex_bytes+mesh.index_bytes>=33716&&CvObserverHash(mesh.payload,33716,prepared.digest)&&CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes);
-   int by_hash=identified;
+   int by_hash=identified;if(by_hash)cs_hash_revision=revision;
    if(!identified){
     if(cs_streak&&cs_streak_count==(unsigned)mesh.index_count&&!memcmp(cs_streak_vertex,d->executable.vertex,32)&&!memcmp(cs_streak_fragment,d->executable.fragment,32))cs_streak++;
     else{cs_streak=1;cs_streak_count=(unsigned)mesh.index_count;memcpy(cs_streak_vertex,d->executable.vertex,32);memcpy(cs_streak_fragment,d->executable.fragment,32);}
-    identified=cs_streak>=8;
+    /* Live (default knife equipped): a second weapon-role mesh of 3000 indices was admitted structurally and its cohort made the real, reviewed knife draw be skipped, leaving the original black knife visible next to the CS model. Once a reviewed knife has been identified by hash in this lease, nothing is admitted structurally. */
+    identified=cs_streak>=8&&cs_hash_revision!=revision;
    }
    if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
    cs_skin_structural=by_hash?0:1;
