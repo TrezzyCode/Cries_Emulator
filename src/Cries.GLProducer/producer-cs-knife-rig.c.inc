@@ -72,8 +72,11 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
    while FOV application stays refused. */
  int cs_relation_only=d->camera_reason>=4&&d->camera_reason<=15&&CvKnifeRigKnifeSource(&d->executable);
  int cs_ready=d->training_qualified&&d->application_ready;if(!cs_ready&&cs_relation_only&&d->application_candidate)cs_ready=1;
+ /* Arm-mesh draws (index counts of the two reviewed arm meshes) that stop at the first gate publish why:
+    0xBE000000 | role<<16 | bit0 failed_revision 1 not candidate 2 not ready 4 source 8 framebuffer 16 first 32 faulted 64 mode. */
+ if(d&&(count==23946||count==5250)){unsigned w=(cs_failed_revision==revision?1u:0u)|(!d->application_candidate?2u:0u)|(!cs_ready?4u:0u)|(d->source?8u:0u)|(d->request.facts.current_framebuffer?16u:0u)|(first?32u:0u)|(InterlockedCompareExchange(&application_faulted,0,0)?64u:0u)|(mode!=GL_TRIANGLES?128u:0u);if(w){CvKnifePreviewRecord(deadline,revision,0xBE000000u|((d->request.facts.role&255u)<<16)|w,0);}}
  if(cs_failed_revision==revision||!d||!d->application_candidate||!cs_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
- unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS)return;
+ unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS){if(count==23946||count==5250)CvKnifePreviewRecord(deadline,revision,0xBF000000u|((role&255u)<<16)|(unsigned)(count&0xFFFFu),0);return;}
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
  if(role==CV_WEAPON){
   if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural)return;cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
@@ -81,7 +84,10 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  }
  int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
  int resume=role==CV_ARMS&&!cohort&&CvKnifePreviewIntent(deadline,revision)&&CvRigHeldCanResume(&cs_held,&d->executable,&d->request.facts,deadline,revision,GetTickCount64());
- if(role==CV_ARMS&&!cohort&&!resume)return;
+ if(role==CV_ARMS&&!cohort&&!resume){
+  /* 0xBD000000 | flags<<16 (1 group valid, 2 draw after knife, 4 within 128, 8 scene, 16 reset, 32 context generation, 64 no framebuffer, 128 same lease) | draw distance low 16 bits. */
+  CvFacts *f=&d->request.facts;unsigned w=(cs_committed.valid?1u:0u)|(f->draw_sequence>cs_committed.draw?2u:0u)|((f->draw_sequence>cs_committed.draw&&f->draw_sequence-cs_committed.draw<=128)?4u:0u)|(f->scene_sequence==cs_committed.scene?8u:0u)|(f->reset_sequence==cs_committed.reset?16u:0u)|(f->context_generation==cs_committed.knife.identity.context_generation?32u:0u)|((!f->scene_framebuffer&&!f->current_framebuffer)?64u:0u)|((deadline==cs_committed.deadline&&revision==cs_committed.revision)?128u:0u);
+  unsigned delta=f->draw_sequence>=cs_committed.draw?(unsigned)(f->draw_sequence-cs_committed.draw):0xFFFFu;CvKnifePreviewRecord(deadline,revision,0xBD000000u|(w<<16)|(delta&0xFFFFu),0);return;}
  if(d->request.facts.verified_flags&(CV_LESS_DEPTH_TEST|CV_COLOR_ONLY_PASS|CV_DEPTH_ONLY_PASS)){if(cohort||resume){cs_failed_revision=revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(deadline,revision,24,0);}return;}
  DWORD error=GetLastError();ResetContext *c=reset_context(&d->executable);CvMeshSnapshot mesh={0};unsigned reason=20;if(!c)goto done;
  CsPrepared prepared={d->executable,c,deadline,revision,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),client,resume?3u:0u,0,{0}};
