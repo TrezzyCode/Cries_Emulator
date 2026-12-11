@@ -38,9 +38,37 @@ def main():
     if '"%s"' % entries[0]['payload'] not in actual:
         print('payload literal missing')
         return 1
+    if not payload_rules(generator):
+        return 1
     import json
     print(json.dumps({'knifeIdentityEntries': len(entries), 'generatedMatches': True}))
     return 0
+
+
+def payload_rules(generator):
+    """A payload may repeat for shader variants of the SAME mesh, never for a different shape."""
+    import json
+    import tempfile
+    base = json.loads(PROFILE.read_text(encoding='utf-8-sig'))
+    first = next(e for e in base['Entries'] if e['Name'] == 'default-knife')
+    for label, change, expect_ok in (
+            ('same-shape variant', {}, True),
+            ('different index count', {'IndexCount': first['IndexCount'] + 3}, False)):
+        doc = json.loads(json.dumps(base))
+        variant = dict(first, Name='probe-variant', Vertex='1' * 64, Fragment='2' * 64, **change)
+        doc['Entries'] = [first, variant]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'knife-identity.json'
+            path.write_text(json.dumps(doc), encoding='utf-8')
+            try:
+                generator.load(path)
+                ok = True
+            except SystemExit:
+                ok = False
+        if ok != expect_ok:
+            print('payload rule wrong for ' + label)
+            return False
+    return True
 
 
 def render(generator, entries):

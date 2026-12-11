@@ -50,7 +50,7 @@ def load(source):
     entries = doc.get('Entries')
     if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_ENTRIES:
         fail('1..%d entries required' % MAX_ENTRIES)
-    seen_payload, seen_pair, names, out = set(), set(), set(), []
+    seen_payload, seen_pair, names, out = {}, set(), set(), []
     for raw in entries:
         if not isinstance(raw, dict) or raw.get('Reviewed') is not True:
             fail('every entry must be Reviewed:true')
@@ -65,15 +65,16 @@ def load(source):
         fragment = text64(raw, 'Fragment')
         arm_vertex = text64(raw, 'ArmVertex')
         arm_fragment = text64(raw, 'ArmFragment')
-        if payload in seen_payload:
-            fail('duplicate payload ' + payload)
-        seen_payload.add(payload)
         pair = vertex + fragment
         if pair in seen_pair:
             fail('duplicate shader pair')
         seen_pair.add(pair)
         counts = [count(raw, 'VertexCount', 1 << 20), count(raw, 'IndexCount', 1 << 21),
                   count(raw, 'VertexBytes', 1 << 24), count(raw, 'IndexBytes', 1 << 24)]
+        # One mesh may have several reviewed shader variants (for example fog),
+        # so a payload may repeat, but only with the exact same mesh shape.
+        if seen_payload.setdefault(payload, counts) != counts:
+            fail('duplicate payload with a different mesh shape ' + payload)
         evidence = raw.get('Evidence')
         if not isinstance(evidence, str) or not evidence.startswith('inspect/'):
             fail('evidence under inspect/ required')

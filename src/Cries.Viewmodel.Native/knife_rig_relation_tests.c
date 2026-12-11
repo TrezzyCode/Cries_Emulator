@@ -25,6 +25,14 @@ int main(void){
  CHECK(!CvKnifeRigKnifeCounts(digest,0,0,0,0));
  CHECK(!CvKnifeRigKnifeCounts(NULL,898,3939,17960,15756));
  {unsigned char other[32];memcpy(other,digest,32);other[0]^=0x80;CHECK(!CvKnifeRigKnifeCounts(other,898,3939,17960,15756));}
+ /* Real-match fog variant of the same knife/arms: its own reviewed shader pairs
+    are accepted, but vertex/fragment halves never mix across variants. */
+ {CvExecutableIdentity fk=knife,fa=arm;unhex("e5c017c896c87a79c6460c0b2bd9b109bb7b9dfc62fe7dd4419c3e828ac80392",fk.vertex);unhex("1d7e3e206fa03fce832b233ff1094ad6ffd79912cd8296ff306aaea12d7f4ed7",fk.fragment);unhex("e214f06264b9919afc44005a967eb8af9d1904f4e17fb1cb57cdd1a176c5b088",fa.vertex);unhex("61d45cf13c587c58e70ebdf61ae5b74220e4e0add05c36f8d2776e2c5641496c",fa.fragment);
+  CHECK(CvKnifeRigKnifeSource(&fk));CHECK(CvKnifeRigArmSource(&fa));CHECK(!CvKnifeRigKnifeSource(&fa));CHECK(!CvKnifeRigArmSource(&fk));
+  {CvExecutableIdentity mix=fk;memcpy(mix.vertex,knife.vertex,32);CHECK(!CvKnifeRigKnifeSource(&mix));mix=fk;memcpy(mix.fragment,knife.fragment,32);CHECK(!CvKnifeRigKnifeSource(&mix));mix=fa;memcpy(mix.vertex,arm.vertex,32);CHECK(!CvKnifeRigArmSource(&mix));mix=fa;memcpy(mix.fragment,arm.fragment,32);CHECK(!CvKnifeRigArmSource(&mix));}
+  for(unsigned i=0;i<32;i++){CvExecutableIdentity bad=fk;bad.vertex[i]^=1;CHECK(!CvKnifeRigKnifeSource(&bad));bad=fk;bad.fragment[i]^=1;CHECK(!CvKnifeRigKnifeSource(&bad));bad=fa;bad.vertex[i]^=1;CHECK(!CvKnifeRigArmSource(&bad));bad=fa;bad.fragment[i]^=1;CHECK(!CvKnifeRigArmSource(&bad));}
+  CvKnifeRigCapture fog={0};k.scene_sequence=a.scene_sequence=300;k.reset_sequence=a.reset_sequence=310;k.draw_sequence=315;a.draw_sequence=320;
+  CHECK(CvKnifeRigCaptureObserve(&fog,&fk,&k,5,6000,5000));CHECK(CvKnifeRigCaptureMatches(&fog,&fa,&a,5,6000,5000));}
  /* Unknown-but-plausible shapes stay refused: no implicit widening. */
  CHECK(!CvKnifeRigKnifeCounts(digest,1024,4096,20480,16384)); printf("{\"knifeRigReadRelationChecks\":%u,\"suppressionPermission\":false,\"gameAccess\":false}\n",checks);return 0;
 }
