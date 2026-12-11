@@ -17,7 +17,7 @@ static CsPrepared cs_prepared;
 static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
-static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;
+static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;static uint64_t cs_failed_since;
 static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
 static int cs_owner(void *value){
@@ -40,7 +40,7 @@ static unsigned cs_streak;static unsigned cs_streak_count;static unsigned char c
 static void knife_preview_prepare_inner(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
  memset(&cs_prepared,0,sizeof(cs_prepared));uint64_t deadline=0,revision=0;uint32_t client=0;
  if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
- if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));}
+ if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));}
  /* Observing any other submitted weapon invalidates the old Knife evidence,
     even if that other draw is not eligible for viewmodel application. */
 /* Resolve the role from the CS identity table on every candidate draw. The
@@ -74,6 +74,8 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  int cs_ready=d->training_qualified&&d->application_ready;if(!cs_ready&&cs_relation_only&&d->application_candidate)cs_ready=1;
  /* Arm-mesh draws (index counts of the two reviewed arm meshes) that stop at the first gate publish why:
     0xBE000000 | role<<16 | bit0 failed_revision 1 not candidate 2 not ready 4 source 8 framebuffer 16 first 32 faulted 64 mode. */
+ /* A failure latch used to last the whole lease. With seamless renewal that would be forever, so it now only lasts 3 s and the identity checks run again from scratch (live report: swings stopped until the feature was toggled). */
+ if(cs_failed_revision==revision){uint64_t latch_now=GetTickCount64();if(!cs_failed_since)cs_failed_since=latch_now;else if(latch_now-cs_failed_since>=3000){cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;cs_streak=0;}}else cs_failed_since=0;
  if(d&&(count==23946||count==5250)){unsigned w=(cs_failed_revision==revision?1u:0u)|(!d->application_candidate?2u:0u)|(!cs_ready?4u:0u)|(d->source?8u:0u)|(d->request.facts.current_framebuffer?16u:0u)|(first?32u:0u)|(InterlockedCompareExchange(&application_faulted,0,0)?64u:0u)|(mode!=GL_TRIANGLES?128u:0u);if(w){CvKnifePreviewRecord(deadline,revision,0xBE000000u|((d->request.facts.role&255u)<<16)|w,0);}}
  if(cs_failed_revision==revision||!d||!d->application_candidate||!cs_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS){if(count==23946||count==5250)CvKnifePreviewRecord(deadline,revision,0xBF000000u|((role&255u)<<16)|(unsigned)(count&0xFFFFu),0);return;}
