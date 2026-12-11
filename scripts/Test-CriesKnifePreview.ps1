@@ -21,6 +21,10 @@ $managed=Join-Path $out 'knife-transport-tests.exe'
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /main:Cries.FovTraining.KnifePreviewTests "/out:$managed" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\KnifePreviewChannel.cs') (Join-Path $root 'src\Cries.FovTraining\KnifePreviewTests.cs')
 if($LASTEXITCODE-ne0){throw 'Knife managed transport compilation failed'}
 & $managed $probe $out | Tee-Object -FilePath (Join-Path $out 'transport.json');if($LASTEXITCODE-ne0){throw 'Knife managed transport failed'}
+$selectionTest=Join-Path $out 'local-skin-selection-tests.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /main:Cries.FovTraining.LocalSkinSelectionTests "/out:$selectionTest" /reference:System.Core.dll /reference:System.Web.Extensions.dll (Join-Path $root 'src\Cries.FovTraining\LocalSkinSelection.cs') (Join-Path $root 'src\Cries.FovTraining\LocalSkinSelectionTests.cs')
+if($LASTEXITCODE-ne0){throw 'Local skin selection compilation failed'}
+& $selectionTest | Tee-Object -FilePath (Join-Path $out 'local-skin-selection.json');if($LASTEXITCODE-ne0){throw 'Local skin selection checks failed'}
 if($PrivateModelResource){$raw=[IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $PrivateModelResource).Path);if($raw.Length-gt1048576){throw 'Private resource capacity'}}else{
  # Authored triangle, without external models or game data.
  $raw=New-Object byte[] 308;[Buffer]::BlockCopy([uint32[]]@(0x314d4b43,1,3,3,180,0,0,0),0,$raw,0,32)

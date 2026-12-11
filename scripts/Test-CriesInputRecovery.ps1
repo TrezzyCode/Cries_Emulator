@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$OutputDirectory,[ValidateSet("ColdInputTests","ViewmodelTests","NativeInputLogTests","QuickViewmodelTests","CrosshairTests","CrosshairColorTests","CrosshairSymmetryTests","CrosshairCalibrationTests")][string[]]$Fixtures=@('ColdInputTests','ViewmodelTests','NativeInputLogTests','QuickViewmodelTests','CrosshairTests','CrosshairColorTests','CrosshairSymmetryTests','CrosshairCalibrationTests'))
+param([string]$OutputDirectory,[ValidateSet("ColdInputTests","ViewmodelTests","NativeInputLogTests","QuickViewmodelTests","CrosshairTests","CrosshairColorTests","CrosshairSymmetryTests","CrosshairCalibrationTests","LocalSkinTests")][string[]]$Fixtures=@('ColdInputTests','ViewmodelTests','NativeInputLogTests','QuickViewmodelTests','CrosshairTests','CrosshairColorTests','CrosshairSymmetryTests','CrosshairCalibrationTests','LocalSkinTests'))
 $ErrorActionPreference='Stop';$root=Split-Path -Parent $PSScriptRoot
 if(-not$OutputDirectory){$OutputDirectory=Join-Path $root ('build\input-recovery-'+[guid]::NewGuid().ToString('N'))}
 New-Item -ItemType Directory -Path $OutputDirectory -Force|Out-Null
