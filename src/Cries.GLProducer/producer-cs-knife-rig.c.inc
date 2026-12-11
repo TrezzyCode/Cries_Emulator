@@ -281,8 +281,30 @@ static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,voi
    Faults in other modules are published and then passed on unchanged.
    Published: 0xBB000000 (in this module) / 0xBC000000 (elsewhere) | access<<21 (0 read, 1 write, 3 execute) | offset in the faulting module (21 bits). */
 static volatile LONG cs_disabled;static volatile LONG cs_guard_active;static volatile DWORD cs_guard_thread;static void *cs_guard_buffer[5];static PVOID cs_guard_handler;static HMODULE cs_guard_module;
+/* One-shot fault report (first guarded access violation only): TEMP\cries-fault-<pid>.txt with the faulting
+   module, offset, access, thread and a stack walk as module+offset. Plain Win32 calls only. */
+static volatile LONG cs_fault_logged;
+static unsigned cs_fault_where(char *out,unsigned room,uintptr_t address){(void)room;
+ HMODULE m=NULL;char name[260];name[0]=0;if(GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCSTR)address,&m)&&m)GetModuleFileNameA(m,name,sizeof(name));
+ return (unsigned)wsprintfA(out,"%s+0x%lx",name[0]?name:"?",(unsigned long)(address-(uintptr_t)m));
+}
+static void cs_fault_log(PEXCEPTION_POINTERS info){
+ if(InterlockedExchange(&cs_fault_logged,1))return;
+ char path[MAX_PATH+40];DWORD n=GetTempPathA(MAX_PATH,path);if(!n||n>MAX_PATH)return;wsprintfA(path+n,"cries-fault-%lu.txt",(unsigned long)GetCurrentProcessId());
+ HANDLE f=CreateFileA(path,GENERIC_WRITE,FILE_SHARE_READ,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);if(f==INVALID_HANDLE_VALUE)return;
+ char text[3072];unsigned used=0;EXCEPTION_RECORD *r=info->ExceptionRecord;
+ used+=(unsigned)wsprintfA(text+used,"code=%lx thread=%lu access=%lu dataAddress=%p\r\nat ",(unsigned long)r->ExceptionCode,(unsigned long)GetCurrentThreadId(),(unsigned long)(r->NumberParameters?r->ExceptionInformation[0]:0),r->NumberParameters>1?(void*)r->ExceptionInformation[1]:NULL);
+ used+=cs_fault_where(text+used,(unsigned)sizeof(text)-used,(uintptr_t)r->ExceptionAddress);
+#if defined(_M_X64)||defined(__x86_64__)
+ if(info->ContextRecord)used+=(unsigned)wsprintfA(text+used,"\r\nrax=%p rcx=%p rdx=%p rbx=%p rsi=%p rdi=%p",(void*)info->ContextRecord->Rax,(void*)info->ContextRecord->Rcx,(void*)info->ContextRecord->Rdx,(void*)info->ContextRecord->Rbx,(void*)info->ContextRecord->Rsi,(void*)info->ContextRecord->Rdi);
+#endif
+ void *frames[24];USHORT count=RtlCaptureStackBackTrace(0,24,frames,NULL);
+ for(USHORT i=0;i<count&&used<sizeof(text)-330;i++){used+=(unsigned)wsprintfA(text+used,"\r\n#%u ",(unsigned)i);used+=cs_fault_where(text+used,(unsigned)sizeof(text)-used,(uintptr_t)frames[i]);}
+ used+=(unsigned)wsprintfA(text+used,"\r\n");DWORD written=0;WriteFile(f,text,used,&written,NULL);CloseHandle(f);
+}
 static LONG CALLBACK cs_guard_filter(PEXCEPTION_POINTERS info){
  if(!info||!info->ExceptionRecord||info->ExceptionRecord->ExceptionCode!=0xC0000005u||!InterlockedCompareExchange(&cs_guard_active,0,0)||GetCurrentThreadId()!=cs_guard_thread)return EXCEPTION_CONTINUE_SEARCH;
+ cs_fault_log(info);
  uintptr_t address=(uintptr_t)info->ExceptionRecord->ExceptionAddress;HMODULE where=NULL;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)address,&where);
  int ours=where&&where==cs_guard_module;ULONG_PTR kind=info->ExceptionRecord->NumberParameters?info->ExceptionRecord->ExceptionInformation[0]:0;unsigned access=kind==8?3u:(kind==1?1u:0u);
  uint64_t deadline=0,revision=0;uint32_t client=0;CvKnifePreviewRequest(&deadline,&revision,&client);

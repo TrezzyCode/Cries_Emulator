@@ -5,7 +5,7 @@
 /* Specific default-Knife diagnostic policy. A commit requires the real checked
    four-part CS render/composite results and exact original knife proof. It
    does not grant ownership of native buffers or recognize input/game actions. */
-typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,deadline,revision;uint32_t seen;unsigned valid,continuation;} CvRigGroup;
+typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,deadline,revision;uint32_t seen;unsigned valid,continuation,skin;} CvRigGroup;
 int CvRigGroupCommit(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const unsigned char knife_digest[32],
  const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);
 /* Group commit for a structurally admitted (non-catalog) skin knife: no reviewed source, digest or

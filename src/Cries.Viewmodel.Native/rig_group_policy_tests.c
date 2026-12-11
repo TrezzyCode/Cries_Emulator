@@ -38,6 +38,10 @@ int main(int argc,char **argv){
  /* Skin knife commit: no reviewed identity or verified flags, but the proof and lease are mandatory. */
  {CvExecutableIdentity sk=k;CvFacts fs=fk;sk.vertex[0]^=1;fs.verified_flags=0;CHECK(CvRigGroupCommitSkin(&g,&sk,&fs,&render,&composite,2000,1,1000)&&g.valid&&!g.seen&&g.draw==fs.draw_sequence);
   CvFacts next=fs;next.draw_sequence++;CHECK(CvRigGroupSameCohort(&g,&next,2000,1,1000));
+  /* A skin group's facts are back-filled, so scene/reset sequences are not comparable; ordering, context and framebuffer rules still apply. */
+  CHECK(CvRigGroupCommitSkin(&g,&sk,&fs,&render,&composite,2000,1,1000));next=fs;next.draw_sequence+=5;next.scene_sequence+=7;next.reset_sequence+=3;CHECK(CvRigGroupSameCohort(&g,&next,2000,1,1000));
+  next.draw_sequence=fs.draw_sequence;CHECK(!CvRigGroupSameCohort(&g,&next,2000,1,1000));next.draw_sequence=fs.draw_sequence+129;CHECK(!CvRigGroupSameCohort(&g,&next,2000,1,1000));next.draw_sequence=fs.draw_sequence+5;next.context_generation++;CHECK(!CvRigGroupSameCohort(&g,&next,2000,1,1000));next.context_generation--;next.current_framebuffer=2;CHECK(!CvRigGroupSameCohort(&g,&next,2000,1,1000));
+  CHECK(CvRigGroupCommit(&g,&k,&fk,digest,&render,&composite,2000,1,1000));next=fk;next.draw_sequence+=5;next.scene_sequence+=7;CHECK(!CvRigGroupSameCohort(&g,&next,2000,1,1000));CHECK(CvRigGroupCommitSkin(&g,&sk,&fs,&render,&composite,2000,1,1000));
   CvRigPlaybackReport r2=render;r2.render.complete=0;CHECK(!CvRigGroupCommitSkin(&g,&sk,&fs,&r2,&composite,2000,1,1000)&&!g.valid);
   r2=render;r2.visibility=7;CHECK(!CvRigGroupCommitSkin(&g,&sk,&fs,&r2,&composite,2000,1,1000));r2=render;r2.render.drawn_parts=7;CHECK(!CvRigGroupCommitSkin(&g,&sk,&fs,&r2,&composite,2000,1,1000));
   CvSkinCompositeReport c2=composite;c2.drawn=0;CHECK(!CvRigGroupCommitSkin(&g,&sk,&fs,&render,&c2,2000,1,1000));c2=composite;c2.restored=0;CHECK(!CvRigGroupCommitSkin(&g,&sk,&fs,&render,&c2,2000,1,1000));
