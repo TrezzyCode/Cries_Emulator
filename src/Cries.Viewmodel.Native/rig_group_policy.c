@@ -13,6 +13,11 @@ int CvRigGroupCommit(CvRigGroup *g,const CvExecutableIdentity *e,const CvFacts *
  if(!CvKnifeRigKnifeSource(e)||!facts(e,f,CV_WEAPON)||!CvKnifeRigKnifePayload(digest)||!render||render->action<1||render->action>6||render->frame>=CV_RIG_FRAMES||render->visibility!=15||render->render.drawn_parts!=15||render->render.complete!=1||render->render.restored!=1||!composite||composite->drawn!=1||composite->restored!=1||!lease(deadline,revision,now))return 0;
  g->knife=*e;g->scene=f->scene_sequence;g->reset=f->reset_sequence;g->draw=f->draw_sequence;g->deadline=deadline;g->revision=revision;g->valid=1;return 1;
 }
+int CvRigGroupCommitSkin(CvRigGroup *g,const CvExecutableIdentity *e,const CvFacts *f,const CvRigPlaybackReport *render,const CvSkinCompositeReport *composite,uint64_t deadline,uint64_t revision,uint64_t now){
+ if(!g)return 0;memset(g,0,sizeof(*g));
+ if(!e||!f||!e->identity.share_group||!e->identity.context_generation||!e->identity.program_generation||!e->identity.link_generation||!e->identity.program||e->identity.pending_delete||f->role!=CV_WEAPON||f->scene_framebuffer||f->current_framebuffer||f->context_generation!=e->identity.context_generation||!render||render->action<1||render->action>6||render->frame>=CV_RIG_FRAMES||render->visibility!=15||render->render.drawn_parts!=15||render->render.complete!=1||render->render.restored!=1||!composite||composite->drawn!=1||composite->restored!=1||!lease(deadline,revision,now))return 0;
+ g->knife=*e;g->scene=f->scene_sequence;g->reset=f->reset_sequence;g->draw=f->draw_sequence;g->deadline=deadline;g->revision=revision;g->valid=1;return 1;
+}
 int CvRigGroupSameCohort(const CvRigGroup *g,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){
  return g&&g->valid&&f&&lease(deadline,revision,now)&&g->deadline==deadline&&g->revision==revision&&f->context_generation==g->knife.identity.context_generation&&f->scene_sequence==g->scene&&f->reset_sequence==g->reset&&f->draw_sequence>g->draw&&f->draw_sequence-g->draw<=128&&!f->scene_framebuffer&&!f->current_framebuffer;
 }

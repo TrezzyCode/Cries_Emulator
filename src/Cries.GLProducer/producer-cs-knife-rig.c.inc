@@ -76,7 +76,7 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS)return;
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
  if(role==CV_WEAPON){
-  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
+  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural)return;cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
   cs_committed.valid=0;
  }
  int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
@@ -253,9 +253,10 @@ static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,voi
  if(call.complete){
   if(!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->application_ready||(d->draw_restored&&d->training_applied))&&cs_owner(&call.owner)){
    int committed=1;uint64_t now=GetTickCount64();
-   if(call.owner.kind==1&&cs_skin_structural)committed=1;
+   if(call.owner.kind==1&&cs_skin_structural)committed=CvRigGroupCommitSkin(&cs_committed,&d->executable,&d->request.facts,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==1)committed=CvRigGroupCommit(&cs_committed,&d->executable,&d->request.facts,call.owner.digest,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==3)committed=CvRigHeldResume(&cs_committed,&cs_held,&d->executable,&d->request.facts,call.owner.arm_kind,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
+   else if(call.owner.kind==2&&cs_skin_structural)committed=1;
    else if(call.owner.kind==2&&cs_committed.seen==3&&!cs_committed.continuation)committed=CvRigHeldConfirm(&cs_held,&cs_committed,&d->executable,&d->request.facts,now);
    if(!committed){cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
   }else{unsigned why=(InterlockedCompareExchange(&application_faulted,0,0)?1u:0u)|((!d->application_ready||d->draw_restored)?0u:2u)|((!d->application_ready||d->training_applied)?0u:4u)|(cs_owner(&call.owner)?0u:8u);

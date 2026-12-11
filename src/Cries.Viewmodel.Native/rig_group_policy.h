@@ -8,6 +8,9 @@
 typedef struct {CvExecutableIdentity knife;uint64_t scene,reset,draw,deadline,revision;uint32_t seen;unsigned valid,continuation;} CvRigGroup;
 int CvRigGroupCommit(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const unsigned char knife_digest[32],
  const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);
+/* Group commit for a structurally admitted (non-catalog) skin knife: no reviewed source, digest or
+   verified-flag facts exist for it, so only the render/composite proof, lease and framebuffer-free context are checked. */
+int CvRigGroupCommitSkin(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);
 int CvRigGroupSameCohort(const CvRigGroup*,const CvFacts*,uint64_t deadline,uint64_t revision,uint64_t now);
 /* Normalized XYZUV + uint32 indices from the checked mesh reader. Identity is
    UV/topology only; positions remain animated and must never be cached static. */
