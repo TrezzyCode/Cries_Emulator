@@ -162,7 +162,7 @@ static int cs_action(uint64_t elapsed,uint32_t *id,uint64_t *time){
  consumption, synthetic input, F1 changes or assumed inspect key. This is
  cosmetic left-button intent, not proof of accepted SO2 attacks/cooldowns.
  SO2 has no right-button heavy knife attack. Right-button input is not read.
- Build 78: a visible cursor inside the game client area also counts (swings without F1); a visible cursor outside the client, or another foreground window, still reads nothing.
+ Build 78/80: a visible cursor inside the game client area also counts (swings without F1), but only left clicks on the fire button zone; a visible cursor outside the client, or another foreground window, still reads nothing.
  The input gate is deliberately separate from the render gate: while the game
  cursor is released (Alt) or the pointer clip is unknown we stop reading input
  and hold the last qualified pose, so the CS arm/knife stays on screen instead
@@ -186,7 +186,10 @@ static void cs_poll_slot(void){
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
- if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING)allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
+ int fire_zone=1;
+ if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
+  /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
+  if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
  if(!allowed){
   cs_inspect_pending=0;
   /* No held action yet (input released before any action ran): keep looping idle so the CS model does not flip back to the original skin. */  if(!cs_hold_valid||cs_hold_revision!=owner->revision){uint32_t idle_len=CvRigPlayerActionDuration(cs_player,CV_RIG_IDLE);*action=CV_RIG_IDLE;*time=idle_len&&now>=cs_started?(now-cs_started)%idle_len:0;return 1;}
@@ -200,7 +203,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
   return 1;
  }
  uint32_t buttons=0;
- if(GetAsyncKeyState(VK_LBUTTON)&0x8000)buttons|=CV_RIG_INTENT_LEFT;
+ if(fire_zone&&(GetAsyncKeyState(VK_LBUTTON)&0x8000))buttons|=CV_RIG_INTENT_LEFT;
  cs_client_pid=owner->client;if(!cs_last_cs_draw||now-cs_last_cs_draw>300){cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_inspect_pending=0;}cs_last_cs_draw=now;if(cs_inspect_pending){cs_inspect_pending=0;buttons|=CV_RIG_INTENT_INSPECT;}
  uint32_t durations[7]={0};for(unsigned i=1;i<=6;i++)durations[i]=CvRigPlayerActionDuration(cs_player,i);
  /* Temporary default-Knife visual pacing from the observed native long-hold
