@@ -57,6 +57,8 @@ foreach($offlineTest in @('Test-CriesSkinSource.py','Test-CriesSource1Mesh.py','
 }
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesDrawCensusAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Draw census analysis checks failed'}
+& $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesWeaponCensusAnalysis.py')
+if($LASTEXITCODE-ne0){throw 'Weapon census analysis checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesMaterialSamplesAnalysis.py')
 if($LASTEXITCODE-ne0){throw 'Material sample analysis checks failed'}
 & $pythonPath -X utf8 (Join-Path $PSScriptRoot 'Test-CriesPoseSamplesAnalysis.py')
