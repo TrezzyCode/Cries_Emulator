@@ -263,6 +263,8 @@ original:cs_committed.valid=0;
 static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
  if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
  application_dispatch_core(d,cs_preview_original,&call,count);
+ /* 0xCB000000 | complete<<23 | restored-ok<<22 | kind<<20 | structural<<19 | index count low 12 bits <<4... (see below): every prepared draw reports how it ended, to find draws that are prepared but never complete (the original would then not be drawn by us). */
+ CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xCB000000u|((call.complete?1u:0u)<<23)|((call.composite.drawn?1u:0u)<<22)|((call.owner.kind&3u)<<20)|((cs_skin_structural?1u:0u)<<19)|((unsigned)(count?*count:0)&0x7FFFFu),0);
  if(call.complete){
   if(!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->application_ready||(d->draw_restored&&d->training_applied))&&cs_owner(&call.owner)){
    int committed=1;uint64_t now=GetTickCount64();
