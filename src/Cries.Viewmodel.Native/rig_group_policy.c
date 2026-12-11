@@ -8,6 +8,10 @@ static int lease(uint64_t deadline,uint64_t revision,uint64_t now){return revisi
 static int facts(const CvExecutableIdentity *e,const CvFacts *f,unsigned role){
  return e&&f&&e->identity.share_group&&e->identity.context_generation&&e->identity.program_generation&&e->identity.link_generation&&e->identity.program&&!e->identity.pending_delete&&f->role==role&&(f->verified_flags&127u)==127u&&CvTrainingCameraCandidate(f,e);
 }
+/* True when CS resources were fully created for an earlier GL context and the current draw is on a different one (the game relaunched inside the same host process). The old objects must be abandoned, never deleted by name on the new context, and then created again. */
+int CvRigContextStale(int created,uint64_t old_handle,uint64_t old_generation,uint64_t handle,uint64_t generation){
+ return created&&old_handle&&old_generation&&handle&&generation&&(old_handle!=handle||old_generation!=generation);
+}
 int CvRigGroupCommit(CvRigGroup *g,const CvExecutableIdentity *e,const CvFacts *f,const unsigned char digest[32],const CvRigPlaybackReport *render,const CvSkinCompositeReport *composite,uint64_t deadline,uint64_t revision,uint64_t now){
  if(!g)return 0;memset(g,0,sizeof(*g));
  if(!CvKnifeRigKnifeSource(e)||!facts(e,f,CV_WEAPON)||!CvKnifeRigKnifePayload(digest)||!render||render->action<1||render->action>6||render->frame>=CV_RIG_FRAMES||render->visibility!=15||render->render.drawn_parts!=15||render->render.complete!=1||render->render.restored!=1||!composite||composite->drawn!=1||composite->restored!=1||!lease(deadline,revision,now))return 0;

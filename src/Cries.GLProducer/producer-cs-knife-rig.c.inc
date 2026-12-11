@@ -220,6 +220,10 @@ static void cs_preview_original(void *value){
  CsCall *call=value;CsPrepared *p=&call->owner;ResetContext *c=p->context;DWORD error=GetLastError();unsigned reason=30;int camera_diag=0;
  reason=40;if(!cs_owner(p))goto original;
  if(p->kind==2){int masked=cs_native_depth(p,call->original,call->argument);if(masked==1){call->complete=1;SetLastError(error);return;}if(masked<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}goto original;}
+ if(CvRigContextStale(cs_player&&cs_composite?1:0,cs_context_handle,cs_context_generation,c->handle,p->identity.identity.context_generation)){
+  /* Live: after the game crashed and relaunched inside the same HD-Player the GL context was new, so the CS resources of the old context failed the 0xAE context check forever and no CS knife ever appeared again. The old objects belong to the dead context: they are abandoned (never deleted by name here) and created again below. */
+  cs_player=NULL;cs_composite=NULL;cs_context_handle=cs_context_generation=0;cs_width=cs_height=0;cs_committed.valid=0;cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));
+ }
  if(!cs_player){
   /* The one-attempt latch used to survive the whole session, so every frame
    after the first was refused with 31 and the real downstream reason stayed
