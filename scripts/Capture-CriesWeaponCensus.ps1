@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9._-]{1,48}$')][string[]]$Labels,
+    [Parameter(Mandatory)][string[]]$Labels,
     [ValidateRange(1,4)][int]$CapturesPerLabel = 2,
     [string]$Session = 'weapon-census'
 )
@@ -11,6 +11,10 @@ param(
 # profiles/keymap, and never installs anything. Requires the foregroundBatchTrace build and
 # local skin switched OFF (an active CS lease blocks the capture request by design).
 $ErrorActionPreference = 'Stop'
+# powershell -File passes 'a,b,c' as ONE string, so split commas ourselves and validate each label.
+$Labels = @($Labels | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Labels.Count -lt 1 -or $Labels.Count -gt 64) { throw 'Give 1 to 64 labels.' }
+foreach ($l in $Labels) { if ($l -notmatch '^[A-Za-z0-9._-]{1,48}$') { throw "Bad label '$l' (letters, digits, . _ - only, max 48)." } }
 $root = 'D:\Cries.prj'
 $inspect = Join-Path $root 'inspect\viewmodel-runtime'
 $request = Join-Path $inspect 'capture-foreground-batches.request'
