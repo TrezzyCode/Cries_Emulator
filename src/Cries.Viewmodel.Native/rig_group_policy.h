@@ -15,6 +15,7 @@ int CvRigGroupSameCohort(const CvRigGroup*,const CvFacts*,uint64_t deadline,uint
 /* Normalized XYZUV + uint32 indices from the checked mesh reader. Identity is
    UV/topology only; positions remain animated and must never be cached static. */
 unsigned CvRigNativeArmKind(const void*,size_t,uint32_t vertices,uint32_t indices);
+int CvRigNativeArmSignature(const void*,size_t,uint32_t vertices,uint32_t indices,unsigned char digest[32]);
 int CvRigGroupAcceptArm(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const void*,size_t,
  uint32_t vertices,uint32_t indices,uint64_t deadline,uint64_t revision,uint64_t now);
 /* Limited fixed-default-Knife training continuity. A real complete group is

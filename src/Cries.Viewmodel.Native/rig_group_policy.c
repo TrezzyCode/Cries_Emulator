@@ -21,11 +21,9 @@ int CvRigGroupCommitSkin(CvRigGroup *g,const CvExecutableIdentity *e,const CvFac
 int CvRigGroupSameCohort(const CvRigGroup *g,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){
  return g&&g->valid&&f&&lease(deadline,revision,now)&&g->deadline==deadline&&g->revision==revision&&f->context_generation==g->knife.identity.context_generation&&(g->skin||(f->scene_sequence==g->scene&&f->reset_sequence==g->reset))&&f->draw_sequence>g->draw&&f->draw_sequence-g->draw<=128&&!f->scene_framebuffer&&!f->current_framebuffer;
 }
-unsigned CvRigNativeArmKind(const void *value,size_t bytes,uint32_t vertices,uint32_t indices){
- const char *expected=NULL;unsigned kind=0;
- if(vertices==4572&&indices==23946){expected="6dd45442a730ef2c3d3c6a428cac275f8cfc679f83f0e210657d7ff774768f3a";kind=1;}
- else if(vertices==994&&indices==5250){expected="367e59eaeddcc5ae03153721e18573919d3c59b824c35b731ea9ad4e45983c1b";kind=2;}else return 0;
- if(!value||((uintptr_t)value&3)||bytes!=(size_t)vertices*20+(size_t)indices*4)return 0;const unsigned char *data=value;
+/* Shape signature of an arm mesh (UVs plus indices, positions excluded). Returns 1 and fills digest only for a structurally valid, aligned mesh. Used both to recognise reviewed arm meshes and to publish the signature of an unrecognised one for review. */
+int CvRigNativeArmSignature(const void *value,size_t bytes,uint32_t vertices,uint32_t indices,unsigned char digest[32]){
+ if(!value||!digest||((uintptr_t)value&3)||!vertices||!indices||vertices>(1u<<20)||indices>(1u<<21)||bytes!=(size_t)vertices*20+(size_t)indices*4)return 0;const unsigned char *data=value;
  size_t signature_bytes=8+(size_t)vertices*8+(size_t)indices*4;unsigned char *signature=HeapAlloc(GetProcessHeap(),0,signature_bytes);if(!signature)return 0;
  memcpy(signature,&vertices,4);memcpy(signature+4,&indices,4);int valid=1;
  for(uint32_t i=0;i<vertices;i++){
@@ -34,7 +32,13 @@ unsigned CvRigNativeArmKind(const void *value,size_t bytes,uint32_t vertices,uin
  }
  for(uint32_t i=0;valid&&i<indices;i++){uint32_t index;memcpy(&index,data+(size_t)vertices*20+(size_t)i*4,4);if(index>=vertices)valid=0;}
  if(valid)memcpy(signature+8+(size_t)vertices*8,data+(size_t)vertices*20,(size_t)indices*4);
- unsigned char digest[32];valid=valid&&CvObserverHash(signature,signature_bytes,digest)&&hex(digest,expected);HeapFree(GetProcessHeap(),0,signature);return valid?kind:0;
+ valid=valid&&CvObserverHash(signature,signature_bytes,digest);HeapFree(GetProcessHeap(),0,signature);return valid;
+}
+unsigned CvRigNativeArmKind(const void *value,size_t bytes,uint32_t vertices,uint32_t indices){
+ const char *expected=NULL;unsigned kind=0;
+ if(vertices==4572&&indices==23946){expected="6dd45442a730ef2c3d3c6a428cac275f8cfc679f83f0e210657d7ff774768f3a";kind=1;}
+ else if(vertices==994&&indices==5250){expected="367e59eaeddcc5ae03153721e18573919d3c59b824c35b731ea9ad4e45983c1b";kind=2;}else return 0;
+ unsigned char digest[32];return CvRigNativeArmSignature(value,bytes,vertices,indices,digest)&&hex(digest,expected)?kind:0;
 }
 int CvRigGroupAcceptArm(CvRigGroup *g,const CvExecutableIdentity *e,const CvFacts *f,const void *data,size_t bytes,uint32_t vertices,uint32_t indices,uint64_t deadline,uint64_t revision,uint64_t now){
  if(!g)return 0;unsigned kind=0;

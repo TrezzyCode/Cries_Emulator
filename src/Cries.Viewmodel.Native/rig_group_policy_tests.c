@@ -19,6 +19,15 @@ int main(int argc,char **argv){
  CHECK(!CvRigGroupCommit(&g,&k,&fk,digest,&render,&composite,1000,1,1000));CHECK(!CvRigGroupCommit(&g,&k,&fk,digest,&render,&composite,62000,1,1000));CHECK(!CvRigGroupCommit(&g,&k,&fk,digest,&render,&composite,2000,0,1000));CHECK(CvRigGroupCommit(&g,&k,&fk,digest,&render,&composite,2000,1,1000));
  fa.scene_sequence++;CHECK(!CvRigGroupSameCohort(&g,&fa,2000,1,1000));fa.scene_sequence--;fa.reset_sequence++;CHECK(!CvRigGroupSameCohort(&g,&fa,2000,1,1000));fa.reset_sequence--;fa.draw_sequence=154;CHECK(!CvRigGroupSameCohort(&g,&fa,2000,1,1000));fa.draw_sequence=30;CHECK(!CvRigGroupSameCohort(&g,&fa,2000,2,1000));CHECK(!CvRigGroupSameCohort(&g,&fa,2000,1,2000));
  CHECK(!CvRigNativeArmKind(NULL,0,4572,23946));unsigned char dummy[20]={0};CHECK(!CvRigNativeArmKind(dummy,sizeof(dummy),1,3));
+ {/* Published signature of an unrecognised arm mesh: deterministic, shape-sensitive, never a kind. */
+  unsigned char d1[32],d2[32],d3[32];_Alignas(4) unsigned char mesh[3*20+3*4]={0};float uv[2]={.25f,.5f};
+  for(unsigned v=0;v<3;v++)memcpy(mesh+v*20+12,uv,8);uint32_t idx[3]={0,1,2};memcpy(mesh+60,idx,12);
+  CHECK(CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,d1));CHECK(CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,d2));CHECK(!memcmp(d1,d2,32));
+  idx[2]=1;memcpy(mesh+60,idx,12);CHECK(CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,d3));CHECK(memcmp(d1,d3,32));
+  idx[2]=3;memcpy(mesh+60,idx,12);CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,d3));
+  CHECK(!CvRigNativeArmSignature(NULL,sizeof(mesh),3,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh)-1,3,3,d1));CHECK(!CvRigNativeArmSignature(mesh+1,sizeof(mesh),3,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),0,3,d1));CHECK(!CvRigNativeArmSignature(mesh,sizeof(mesh),3,3,NULL));
+  CHECK(!CvRigNativeArmKind(mesh,sizeof(mesh),3,3));
+ }
  CvExecutableIdentity badk=k;CvFacts badf=fk;CvRigPlaybackReport badr=render;
  badk.vertex[0]^=1;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));badk=k;badk.fragment[31]^=1;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));badk=k;
  badk.identity.pending_delete=1;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));badk=k;badk.identity.share_group=0;CHECK(!CvRigGroupCommit(&g,&badk,&fk,digest,&render,&composite,2000,1,1000));
