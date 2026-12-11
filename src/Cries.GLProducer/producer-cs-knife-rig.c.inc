@@ -261,10 +261,10 @@ original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
 }
 static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
- if(!cs_prepared.kind)return 0;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
+ if(!cs_prepared.kind)return 0;uint64_t cs_delta=d->request.facts.draw_sequence>=cs_committed.draw?d->request.facts.draw_sequence-cs_committed.draw:0xFFFu;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
  application_dispatch_core(d,cs_preview_original,&call,count);
  /* 0xCB000000 | complete<<23 | restored-ok<<22 | kind<<20 | structural<<19 | index count low 12 bits <<4... (see below): every prepared draw reports how it ended, to find draws that are prepared but never complete (the original would then not be drawn by us). */
- CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xCB000000u|((call.complete?1u:0u)<<23)|((call.composite.drawn?1u:0u)<<22)|((call.owner.kind&3u)<<20)|((cs_skin_structural?1u:0u)<<19)|((unsigned)(count?*count:0)&0x7FFFFu),0);
+ /* 0xCC000000 | kind(2 bits)<<22 | drawn<<21 | delta from the knife draw (low 10 bits)<<11 | draw count low 11 bits. */CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xCC000000u|((call.owner.kind&3u)<<22)|((call.composite.drawn?1u:0u)<<21)|((unsigned)(cs_delta&1023u)<<11)|((unsigned)(count?*count:0)&2047u),0);
  if(call.complete){
   if(!InterlockedCompareExchange(&application_faulted,0,0)&&(!d->application_ready||(d->draw_restored&&d->training_applied))&&cs_owner(&call.owner)){
    int committed=1;uint64_t now=GetTickCount64();
