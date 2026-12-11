@@ -47,6 +47,8 @@ int CvRigNativeArmSignature(const void *value,size_t bytes,uint32_t vertices,uin
 unsigned CvRigNativeArmKind(const void *value,size_t bytes,uint32_t vertices,uint32_t indices){
  const char *expected=NULL;unsigned kind=0;
  if(vertices==4572&&indices==23946){expected="6dd45442a730ef2c3d3c6a428cac275f8cfc679f83f0e210657d7ff774768f3a";kind=1;}
+ /* Live T side of the same map: the arm mesh of the other team, read from a real match (4798 vertices, 25176 indices, signature hash published by the game draw itself). It fills the same first arm slot as the CT mesh. */
+ else if(vertices==4798&&indices==25176){expected="c5b0502ba14b9947a8e74529fad63ce4d101eb4df192da4e8c4a8c5f76d5793a";kind=1;}
  else if(vertices==994&&indices==5250){expected="367e59eaeddcc5ae03153721e18573919d3c59b824c35b731ea9ad4e45983c1b";kind=2;}else return 0;
  unsigned char digest[32];return CvRigNativeArmSignature(value,bytes,vertices,indices,digest)&&hex(digest,expected)?kind:0;
 }
