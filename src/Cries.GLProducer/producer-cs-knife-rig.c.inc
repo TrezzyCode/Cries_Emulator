@@ -169,13 +169,20 @@ static int cs_hold_valid;
    numerically so the fixture host can include this file without the full
    virtual-key header. */
 #define CS_SLOT_KEY 0x33
-static CvRigKeyTap cs_slot_tap;
+/* Slot key 3: one press switches to the knife, the NEXT press inspects. The press is polled on every prepared draw (not only while the CS model draws) so the switching press is seen as a switch: it counts as an inspect only when the CS knife was drawn within the last 300 ms. Polling requires the game/client in front. */
+static int cs_slot_down,cs_inspect_pending;static uint64_t cs_slot_poll,cs_last_cs_draw,cs_client_pid;
+static void cs_poll_slot(void){
+ uint64_t now=GetTickCount64(),client=cs_client_pid;if(!cs_last_cs_draw||now-cs_last_cs_draw>300||now-cs_slot_poll<4)return;cs_slot_poll=now;
+ DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+ int down=(pid==GetCurrentProcessId()||(client&&pid==(DWORD)client))&&(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;
+ if(down&&!cs_slot_down&&cs_last_cs_draw&&now-cs_last_cs_draw<=300)cs_inspect_pending=1;
+ cs_slot_down=down;}
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
  if(!allowed){
-  CvRigIntentDoubleTap(&cs_slot_tap,now,0,350);
+  cs_inspect_pending=0;
   /* No held action yet (input released before any action ran): keep looping idle so the CS model does not flip back to the original skin. */  if(!cs_hold_valid||cs_hold_revision!=owner->revision){uint32_t idle_len=CvRigPlayerActionDuration(cs_player,CV_RIG_IDLE);*action=CV_RIG_IDLE;*time=idle_len&&now>=cs_started?(now-cs_started)%idle_len:0;return 1;}
   /* Advance the held action instead of freezing it, so a long clip (inspect)
      keeps playing while the cursor is released; a finished swing falls back to
@@ -188,7 +195,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  }
  uint32_t buttons=0;
  if(GetAsyncKeyState(VK_LBUTTON)&0x8000)buttons|=CV_RIG_INTENT_LEFT;
- if(CvRigIntentDoubleTap(&cs_slot_tap,now,(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0,350))buttons|=CV_RIG_INTENT_INSPECT;
+ cs_client_pid=owner->client;if(!cs_last_cs_draw||now-cs_last_cs_draw>300){cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_inspect_pending=0;}cs_last_cs_draw=now;if(cs_inspect_pending){cs_inspect_pending=0;buttons|=CV_RIG_INTENT_INSPECT;}
  uint32_t durations[7]={0};for(unsigned i=1;i<=6;i++)durations[i]=CvRigPlayerActionDuration(cs_player,i);
  /* Temporary default-Knife visual pacing from the observed native long-hold
     pose series. This does not control or confirm a game attack/cooldown. */
@@ -320,6 +327,7 @@ static int cs_guard_enter(void){
 }
 static void cs_guard_leave(void){InterlockedExchange(&cs_guard_active,0);}
 static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
+ if(!InterlockedCompareExchange(&cs_disabled,0,0))cs_poll_slot();
  if(InterlockedCompareExchange(&cs_disabled,0,0)){memset(&cs_prepared,0,sizeof(cs_prepared));return;}
  if(!cs_guard_enter()){knife_preview_prepare_inner(d,mode,count,type,indices,first);return;}
  if(!__builtin_setjmp(cs_guard_buffer)){knife_preview_prepare_inner(d,mode,count,type,indices,first);cs_guard_leave();return;}
