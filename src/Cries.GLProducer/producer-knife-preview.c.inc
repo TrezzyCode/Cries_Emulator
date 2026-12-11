@@ -33,7 +33,7 @@ static void knife_preview_prepare(ResetDraw *d,GLenum mode,GLsizei count,GLenum 
  CvMeshRequest request={c->handle,d->executable.identity.program,mode,(uint32_t)count,type,(uint64_t)(uintptr_t)indices,first,attribute(d->executable.identity.program,"in_POSITION0"),attribute(d->executable.identity.program,"in_TEXCOORD0"),knife_owner,&owner,legacy};
  CvMeshGl gl={actual_current,c->gl.integer,c->gl.enabled,(PFNGLGETVERTEXATTRIBIVPROC)reset_proc("glGetVertexAttribiv"),(PFNGLGETINTEGERI_VPROC)reset_proc("glGetIntegeri_v"),(PFNGLGETINTEGER64I_VPROC)reset_proc("glGetInteger64i_v"),(PFNGLGETNAMEDBUFFERPARAMETERIVPROC)reset_proc("glGetNamedBufferParameteriv"),(PFNGLGETNAMEDBUFFERPARAMETERI64VPROC)reset_proc("glGetNamedBufferParameteri64v"),(PFNGLGETNAMEDBUFFERSUBDATAPROC)reset_proc("glGetNamedBufferSubData")};
  reason=2;if(!CvMeshRead(&gl,&request,&read)||read.reason||read.vertex_count!=898||read.index_count!=3939||read.vertex_bytes!=17960||read.index_bytes!=15756)goto done;
- unsigned char digest[32];if(!CvObserverHash(read.payload,33716,digest)||!knife_digest(digest,"a94b50025f43c680c9fab5d899c8d4b412f35027958030a441144f4ef8dc77fa")||!knife_owner(&owner))goto done;
+ unsigned char digest[32];if((size_t)read.vertex_bytes+read.index_bytes<33716||!CvObserverHash(read.payload,33716,digest)||!knife_digest(digest,"a94b50025f43c680c9fab5d899c8d4b412f35027958030a441144f4ef8dc77fa")||!knife_owner(&owner))goto done;
  owner.valid=1;knife_prepared=owner;reason=0;
 done:CvMeshFree(&read);if(reason)CvKnifePreviewRecord(deadline,revision,reason,0);SetLastError(saved);
 }

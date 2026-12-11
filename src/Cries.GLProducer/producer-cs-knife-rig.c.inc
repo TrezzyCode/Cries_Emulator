@@ -100,7 +100,7 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
       the table does not know is accepted structurally after eight consecutive
       frames with the same shader pair and index count, which is what makes a
       skinned weapon reachable without a hand-authored hash. */
-   int identified=CvObserverHash(mesh.payload,33716,prepared.digest)&&CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes);
+   int identified=(size_t)mesh.vertex_bytes+mesh.index_bytes>=33716&&CvObserverHash(mesh.payload,33716,prepared.digest)&&CvKnifeRigKnifeCounts(prepared.digest,mesh.vertex_count,mesh.index_count,mesh.vertex_bytes,mesh.index_bytes);
    int by_hash=identified;
    if(!identified){
     if(cs_streak&&cs_streak_count==(unsigned)mesh.index_count&&!memcmp(cs_streak_vertex,d->executable.vertex,32)&&!memcmp(cs_streak_fragment,d->executable.fragment,32))cs_streak++;

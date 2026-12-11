@@ -156,7 +156,7 @@ static void weapon_mesh_inspect(ResetDraw *draw,GLenum mode,GLsizei count,GLenum
   CvMeshSetAdd(&mesh_parts,&key,result.reason==CV_MESH_OK?result.vertex_bytes+result.index_bytes:0);
 #ifdef CV_KNIFE_RIG_DIAGNOSTIC
   if(!rig_arm&&result.reason==CV_MESH_OK&&result.vertex_count==898&&result.index_count==3939&&result.vertex_bytes==17960&&result.index_bytes==15756){
-   unsigned char digest[32];if(CvObserverHash(result.payload,33716,digest)&&CvKnifeRigKnifePayload(digest)){mesh_rig_knife=draw->executable;mesh_rig_learned=1;mesh_rig_note(draw,17,1);CvKnifeRigCaptureObserve(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,GetTickCount64());}
+   unsigned char digest[32];if((size_t)result.vertex_bytes+result.index_bytes>=33716&&CvObserverHash(result.payload,33716,digest)&&CvKnifeRigKnifePayload(digest)){mesh_rig_knife=draw->executable;mesh_rig_learned=1;mesh_rig_note(draw,17,1);CvKnifeRigCaptureObserve(&mesh_rig_anchor,&draw->executable,&draw->request.facts,request,deadline,GetTickCount64());}
   }
 #endif
  }
