@@ -46,6 +46,8 @@ namespace Cries.FovTraining {
  }
  void ArmCore(ulong now,ulong duration){TraceArm("enter",now,duration,0);if(view==null||disposed||client==0||Active||revision==ulong.MaxValue||sequence>int.MaxValue-4||now>ulong.MaxValue-duration)throw new InvalidOperationException("Knife preview unavailable");revision++;deadline=now+duration;Write(true);lastSave=0;}
   void Write(bool enabled){if(view==null||disposed)return;view.Write(32,++sequence);Thread.MemoryBarrier();view.Write(16,enabled?deadline:0UL);view.Write(24,revision);view.Write(36,enabled?1u:0u);view.Write(40,client);view.Write(44,csRig?mode:0u);Thread.MemoryBarrier();view.Write(32,++sequence);}
+  /* Seamless renewal of a lease that is already active: same revision (no native state reset), only the deadline moves. */
+  internal bool Extend(ulong now){if(view==null||disposed||!Active||now>ulong.MaxValue-60000UL||deadline>now+20000UL)return false;deadline=now+60000UL;Write(true);return true;}
   internal void Revoke(){if(view==null||disposed)return;deadline=0;Write(false);}
   internal void Poll(string inspect,ulong now,uint native){if(view==null||disposed||revision==0)return;bool ended=deadline!=0&&now>=deadline;if(ended)Revoke();if(!ended&&now-lastSave<1000)return;lastSave=now;
    int before=view.ReadInt32(64);if(before<=0||(before&1)!=0)return;Thread.MemoryBarrier();uint actor=view.ReadUInt32(68);ulong beat=view.ReadUInt64(72),r=view.ReadUInt64(80),d=view.ReadUInt64(88),matches=view.ReadUInt64(96),draws=view.ReadUInt64(104),refused=view.ReadUInt64(112);uint reason=view.ReadUInt32(120),drawInfo=view.ReadUInt32(124);Thread.MemoryBarrier();if(before!=view.ReadInt32(64)||actor!=native||r!=revision)return;

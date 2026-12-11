@@ -79,12 +79,12 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS){if(count==23946||count==5250)CvKnifePreviewRecord(deadline,revision,0xBF000000u|((role&255u)<<16)|(unsigned)(count&0xFFFFu),0);return;}
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
  if(role==CV_WEAPON){
-  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural)return;cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
+  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural){uint64_t gap=d->request.facts.draw_sequence>=cs_committed.draw?d->request.facts.draw_sequence-cs_committed.draw:255u;CvKnifePreviewRecord(deadline,revision,0xCF000000u|(1u<<22)|((unsigned)(gap>255u?255u:gap)<<14)|((unsigned)count&16383u),0);return;}cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
   cs_committed.valid=0;
  }
  int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
  /* Live 0xCC tally: the skin knife's own hands follow its draw at distance 14..42, while with a small gun in hand its body and hands (counts 10617, 8310, 1092 at 80, 71, 61; the shared 23946/5250 at 45/48) arrive at 45 or later. A skin cohort therefore only takes arm-role draws within 43 draws of the knife; the rest are the held gun and are left alone. */
- if(cohort&&cs_skin_structural&&role==CV_ARMS&&d->request.facts.draw_sequence-cs_committed.draw>43)return;
+ if(cohort&&cs_skin_structural&&role==CV_ARMS&&d->request.facts.draw_sequence-cs_committed.draw>43){uint64_t gap=d->request.facts.draw_sequence-cs_committed.draw;CvKnifePreviewRecord(deadline,revision,0xCF000000u|(2u<<22)|((unsigned)(gap>255u?255u:gap)<<14)|((unsigned)count&16383u),0);return;}
  int resume=role==CV_ARMS&&!cohort&&CvKnifePreviewIntent(deadline,revision)&&CvRigHeldCanResume(&cs_held,&d->executable,&d->request.facts,deadline,revision,GetTickCount64());
  if(role==CV_ARMS&&!cohort&&!resume){
   /* 0xBD000000 | flags<<16 (1 group valid, 2 draw after knife, 4 within 128, 8 scene, 16 reset, 32 context generation, 64 no framebuffer, 128 same lease) | draw distance low 16 bits. */
@@ -160,6 +160,7 @@ static int cs_action(uint64_t elapsed,uint32_t *id,uint64_t *time){
  consumption, synthetic input, F1 changes or assumed inspect key. This is
  cosmetic left-button intent, not proof of accepted SO2 attacks/cooldowns.
  SO2 has no right-button heavy knife attack. Right-button input is not read.
+ Build 78: a visible cursor inside the game client area also counts (swings without F1); a visible cursor outside the client, or another foreground window, still reads nothing.
  The input gate is deliberately separate from the render gate: while the game
  cursor is released (Alt) or the pointer clip is unknown we stop reading input
  and hold the last qualified pose, so the CS arm/knife stays on screen instead
@@ -182,8 +183,8 @@ static void cs_poll_slot(void){
  cs_slot_down=down;}
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
- unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
- if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
+ unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
+ if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING)allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
  if(!allowed){
   cs_inspect_pending=0;
   /* No held action yet (input released before any action ran): keep looping idle so the CS model does not flip back to the original skin. */  if(!cs_hold_valid||cs_hold_revision!=owner->revision){uint32_t idle_len=CvRigPlayerActionDuration(cs_player,CV_RIG_IDLE);*action=CV_RIG_IDLE;*time=idle_len&&now>=cs_started?(now-cs_started)%idle_len:0;return 1;}

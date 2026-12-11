@@ -67,6 +67,7 @@ namespace Cries.FovTraining {
          string signaturePath=Path.Combine(inspect,"learn-cs-rig-signature.request");if(csRig&&File.Exists(signaturePath)){long modified=File.GetLastWriteTimeUtc(signaturePath).Ticks;if(modified>signatureRequest){signatureRequest=modified;signatureUntil=now+20000UL;}}if(signatureUntil>now)signature.Drain(inspect,true);
          localSkin.Refresh();
          if(!knife.Active)localSkin.OwnsLease=false;
+         else if(localSkin.OwnsLease&&localSkin.WantsCsKnife&&channel.Armed&&state!=null&&(state.Flags&7)==7&&!renderUnavailable)knife.Extend(now);
          else if(localSkin.OwnsLease&&!localSkin.WantsCsKnife)knife.Revoke();
          if(csRig&&localSkin.WantsCsKnife&&!knife.Active&&channel.Armed&&state!=null&&(state.Flags&7)==7&&!renderUnavailable&&textureUntil==0&&trimUntil==0&&censusUntil==0&&!mesh.Active&&!foreground.Active){try{knife.Arm(now,true,true);localSkin.OwnsLease=true;}catch(InvalidOperationException){}}
          try{knife.Poll(inspect,now,state==null?0:state.Pid);}catch(IOException){knife.Revoke();}catch(UnauthorizedAccessException){knife.Revoke();}
