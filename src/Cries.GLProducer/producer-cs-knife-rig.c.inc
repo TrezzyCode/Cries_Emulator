@@ -83,6 +83,8 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
   cs_committed.valid=0;
  }
  int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
+ /* Live 0xCC tally: the skin knife's own hands follow its draw at distance 14..42, while with a small gun in hand its body and hands (counts 10617, 8310, 1092 at 80, 71, 61; the shared 23946/5250 at 45/48) arrive at 45 or later. A skin cohort therefore only takes arm-role draws within 43 draws of the knife; the rest are the held gun and are left alone. */
+ if(cohort&&cs_skin_structural&&role==CV_ARMS&&d->request.facts.draw_sequence-cs_committed.draw>43)return;
  int resume=role==CV_ARMS&&!cohort&&CvKnifePreviewIntent(deadline,revision)&&CvRigHeldCanResume(&cs_held,&d->executable,&d->request.facts,deadline,revision,GetTickCount64());
  if(role==CV_ARMS&&!cohort&&!resume){
   /* 0xBD000000 | flags<<16 (1 group valid, 2 draw after knife, 4 within 128, 8 scene, 16 reset, 32 context generation, 64 no framebuffer, 128 same lease) | draw distance low 16 bits. */
