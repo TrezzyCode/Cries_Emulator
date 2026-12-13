@@ -15,9 +15,11 @@ int main(void){CvRigIntent s={0};uint32_t a=77;uint64_t t=88;
  sample(&s,4337,2,CV_RIG_IDLE);CHECK(!s.engaged);sample(&s,4338,0,CV_RIG_IDLE);advance(&s,4400,5500,0);sample(&s,5504,0,CV_RIG_IDLE);
  sample(&s,5505,4,CV_RIG_INSPECT);sample(&s,5506,0,CV_RIG_INSPECT);attack(&s,5507,1); /* cosmetic interrupt */
  CHECK(!CvRigIntentSample(&s,1,5600,0,1,durations,&a,&t)&&!s.action);sample(&s,5601,1,CV_RIG_DRAW);CHECK(!s.engaged); /* focus release */
- sample(&s,6000,0,CV_RIG_DRAW);CHECK(s.started==6000); /* source gap */
- sample(&s,5900,0,CV_RIG_DRAW);CHECK(s.started==5900); /* clock reversal */
- CHECK(CvRigIntentSample(&s,2,5901,1,0,durations,&a,&t)&&a==CV_RIG_DRAW&&s.revision==2);
+ sample(&s,7300,0,CV_RIG_DRAW);CHECK(s.started==7300); /* source gap */
+ /* A short drop-out of the knife draw keeps the action; only a long absence replays the draw. */
+ {CvRigIntent g={0};sample(&g,7000,0,CV_RIG_DRAW);attack(&g,7001,1);uint64_t began=g.started;uint32_t a=0;uint64_t t=0;CHECK(CvRigIntentSample(&g,1,7601,1,0,durations,&a,&t)&&g.started==began);CHECK(CvRigIntentSample(&g,1,7601+CV_RIG_INTENT_ABSENCE_MS+1,1,0,durations,&a,&t)&&a==CV_RIG_DRAW);}
+ sample(&s,7200,0,CV_RIG_DRAW);CHECK(s.started==7200); /* clock reversal */
+ CHECK(CvRigIntentSample(&s,2,7201,1,0,durations,&a,&t)&&a==CV_RIG_DRAW&&s.revision==2);
  for(unsigned k=1;k<=6;k++){uint32_t copy[7];memcpy(copy,durations,sizeof(copy));copy[k]=0;CHECK(!CvRigIntentSample(&s,2,6000,1,0,copy,&a,&t)&&!s.action);copy[k]=60001;CHECK(!CvRigIntentSample(&s,2,6000,1,0,copy,&a,&t));}
  CHECK(!CvRigIntentSample(&s,0,6000,1,0,durations,&a,&t));CHECK(!CvRigIntentSample(&s,1,0,1,0,durations,&a,&t));CHECK(!CvRigIntentSample(&s,1,1,2,0,durations,&a,&t));CHECK(!CvRigIntentSample(&s,1,1,1,8,durations,&a,&t));CHECK(!CvRigIntentSample(&s,1,1,1,0,NULL,&a,&t));CHECK(!CvRigIntentSample(&s,1,1,1,0,durations,NULL,&t));CHECK(!CvRigIntentSample(&s,1,1,1,0,durations,&a,NULL));
  /* Both clips must be reachable, without forced alternation or retiming

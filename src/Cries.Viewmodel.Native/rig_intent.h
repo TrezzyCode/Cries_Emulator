@@ -3,6 +3,7 @@
 #include <stdint.h>
 /* Cosmetic input intent only. Not confirmation of a game action or its
    cooldown. No input API, renderer, game state, file or network access. */
+#define CV_RIG_INTENT_ABSENCE_MS 1500u
 enum {CV_RIG_INTENT_LEFT=1,CV_RIG_INTENT_RESERVED=2,CV_RIG_INTENT_INSPECT=4};
 typedef struct {uint64_t revision,last,started;uint32_t action,buttons,rng,engaged,last_attack;} CvRigIntent;
 /* Double-tap detector for the game's own inspect gesture (slot key pressed

@@ -19,7 +19,8 @@ int CvRigIntentSample(CvRigIntent *s,uint64_t revision,uint64_t now,unsigned all
  if(!s)return 0;
  if(!revision||!now||allowed!=1||buttons>7||!durations||!action||!time){memset(s,0,sizeof(*s));return 0;}
  for(unsigned i=1;i<=6;i++)if(!durations[i]||durations[i]>60000){memset(s,0,sizeof(*s));return 0;}
- if(!s->action||s->action>6||s->revision!=revision||now<s->last||now-s->last>250){
+ /* Live real match: swinging made the knife draw drop out for ~0.5 s at a time, and a 250 ms limit restarted the draw clip over and over. A real weapon switch is detected separately (CvRigIntentSwitched), so only a long absence restarts here. */
+ if(!s->action||s->action>6||s->revision!=revision||now<s->last||now-s->last>CV_RIG_INTENT_ABSENCE_MS){
   memset(s,0,sizeof(*s));s->revision=revision;s->last=s->started=now;s->action=CV_RIG_DRAW;s->buttons=buttons;
   s->rng=(uint32_t)(now^(now>>32)^revision^(revision>>32))^0x9e3779b9u;if(!s->rng)s->rng=0x6d2b79f5u;
  }
