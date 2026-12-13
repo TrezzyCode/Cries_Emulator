@@ -17,7 +17,7 @@ static CsPrepared cs_prepared;
 static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
-static uint64_t cs_last_other_weapon;static unsigned cs_latch_why,cs_latch_ms=250;
+static uint64_t cs_knife_seen,cs_knife_since;static volatile LONG cs_redraw;static unsigned cs_latch_why,cs_latch_ms=250;
 static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;static uint64_t cs_failed_since;
 static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
@@ -115,8 +115,10 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
     /* Live (default knife equipped): a second weapon-role mesh of 3000 indices was admitted structurally and its cohort made the real, reviewed knife draw be skipped, leaving the original black knife visible next to the CS model. Once a reviewed knife has been identified by hash in this lease, nothing is admitted structurally. */
     identified=cs_streak>=8&&cs_hash_revision!=revision;
    }
-   if(!identified){cs_last_other_weapon=GetTickCount64();CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
+   if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
    cs_skin_structural=by_hash?0:1;
+   /* Weapon switch = the knife itself was absent for 400 ms. Live 91/92: deriving it from "another weapon drawn" fired every frame in a real match (other weapon meshes are always on screen) and replayed the draw clip forever. */
+   {uint64_t seen=GetTickCount64();if(!cs_knife_seen||seen-cs_knife_seen>400){cs_knife_since=seen;InterlockedExchange(&cs_redraw,1);}cs_knife_seen=seen;}
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
   reason=22;prepared.arm_kind=CvRigNativeArmKind(mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count);if(!prepared.arm_kind)goto done;prepared.kind=3;
@@ -194,14 +196,14 @@ static void cs_poll_slot(void){
  DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
  int down=(pid==GetCurrentProcessId()||(client&&pid==(DWORD)client))&&(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;
  /* Inspect only while the knife is the weapon in hand: the press that switches back from a gun must play the draw. */
- if(down&&!cs_slot_down&&cs_last_cs_draw&&now-cs_last_cs_draw<=100&&!(cs_last_other_weapon>cs_last_cs_draw+30))cs_inspect_pending=1;
+ if(down&&!cs_slot_down&&cs_knife_seen&&now-cs_knife_seen<=100&&now-cs_knife_since>=300)cs_inspect_pending=1;
  cs_slot_down=down;}
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  int fire_zone=1;
  /* Returning from a gun restarts the intent, so the draw clip plays however fast the switch was. */
- {uint64_t tick=GetTickCount64();if(CvRigIntentSwitched(tick,cs_last_cs_draw,cs_last_other_weapon)){memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_last_cs_draw=tick;}}
+ if(InterlockedExchange(&cs_redraw,0)){memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
   /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
   if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
