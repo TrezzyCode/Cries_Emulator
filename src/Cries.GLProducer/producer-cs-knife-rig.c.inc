@@ -64,6 +64,11 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
   unsigned packed=(d->request.facts.role&255u)|((d->application_candidate?1u:0u)<<8)|((d->training_qualified?1u:0u)<<9)|((d->application_ready?1u:0u)<<10)|((d->source?1u:0u)<<11)|(((unsigned)(d->camera_reason?d->camera_reason:0)&15u)<<12);
   CvKnifeSignatureRecord(26,(unsigned)count,(unsigned)mode,(unsigned)type,packed,NULL,d->executable.vertex,d->executable.fragment);
  }
+ /* Live 96: after a swing the CS knife vanished for ~0.57 s (original knife and hands shown) with no record of the knife draw. While the CS knife is missing, every viewmodel-scale draw names the first gate it fails: 0xB9000000 | gate<<20 | role<<16 | count (1 framebuffer, 2 source, 3 first, 4 not candidate, 5 not ready, 6 role, 7 weapon not knife source, 8 index type, 9 latched, 15 passes these). */
+ if(d&&mode==GL_TRIANGLES&&count>=500&&cs_knife_seen){uint64_t gt=GetTickCount64();int ks=CvKnifeRigKnifeSource(&d->executable);unsigned rl=d->request.facts.role;if(gt-cs_knife_seen>30&&gt-cs_knife_seen<3000&&(ks||d->application_candidate||rl==CV_WEAPON||rl==CV_ARMS)){
+  int ready=(d->training_qualified&&d->application_ready)||(d->camera_reason>=4&&d->camera_reason<=15&&ks&&d->application_candidate);
+  unsigned g=d->request.facts.current_framebuffer?1u:d->source?2u:first?3u:!d->application_candidate?4u:!ready?5u:(rl!=CV_WEAPON&&rl!=CV_ARMS)?6u:(rl==CV_WEAPON&&!ks)?7u:(rl==CV_WEAPON&&type!=GL_UNSIGNED_SHORT)?8u:cs_failed_revision==revision?9u:15u;
+  CvKnifePreviewRecord(deadline,revision,0xB9000000u|(g<<20)|((rl&15u)<<16)|((unsigned)count&0xFFFFu),0);}}
  if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=0;cs_committed.valid=0;return;}
  /* Live 94: other weapon meshes are submitted every frame in a real match, and wiping the intent here restarted the draw clip on every frame (~3000 restarts in 40 s). A weapon switch is timed from the CS knife's own 400 ms absence instead. */
  /* The foreground-relation gate exists to protect FOV application (it proves the
@@ -297,7 +302,9 @@ static void cs_preview_original(void *value){
  int native=cs_native_depth(p,call->original,call->argument);if(native<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
  if(!native){cs_failed_revision=p->revision;cs_latch_why=0xAD0000u|(cs_native_why&0xFFFFu);reason=0xAD000000u|(cs_native_why&0xFFFFu);goto original;}
  /* Weapon switch = no CS knife drawn for 400 ms (live 91-93: other weapon meshes are on screen every frame and the knife is identified only when a group starts, so neither can time a switch). */
- if(p->kind==1){uint64_t seen=GetTickCount64();if(!cs_knife_seen||seen-cs_knife_seen>400){cs_knife_since=seen;InterlockedExchange(&cs_redraw,1);}cs_knife_seen=seen;}
+ if(p->kind==1){uint64_t seen=GetTickCount64();if(!cs_knife_seen||seen-cs_knife_seen>400){cs_knife_since=seen;
+  /* Live 96: a swing hides the knife for ~0.57 s, which replayed the draw clip after every swing. A short absence is a switch only when another weapon-slot key was pressed while the knife was out; a long one (respawn, pickup) always is. */
+  if(!cs_knife_seen||seen-cs_knife_seen>3000||cs_left_knife)InterlockedExchange(&cs_redraw,1);}cs_knife_seen=seen;}
  call->complete=1;CvKnifePreviewDrawInfo(cs_restart_cause,cs_restart_count,cs_intent_path);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
 original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
