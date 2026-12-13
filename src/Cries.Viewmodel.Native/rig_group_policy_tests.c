@@ -25,6 +25,10 @@ int main(int argc,char **argv){
   static unsigned char tbuf[4798*20+25176*4];memcpy(tbuf,tvertices,sizeof(tvertices));memcpy(tbuf+sizeof(tvertices),tindices,sizeof(tindices));
   CHECK(CvRigNativeArmKind(tbuf,sizeof(tbuf),4798,25176)==0);CHECK(CvRigNativeArmKind(tbuf,sizeof(tbuf),4797,25176)==0);
  }
+ {/* T-side second arm: same rule, wrong signature never becomes an arm kind. */
+  static unsigned char sbuf[888*20+4614*4];uint32_t one=1,two=2;memcpy(sbuf+888*20+4,&one,4);memcpy(sbuf+888*20+8,&two,4);
+  CHECK(CvRigNativeArmKind(sbuf,sizeof(sbuf),888,4614)==0);CHECK(CvRigNativeArmKind(sbuf,sizeof(sbuf),887,4614)==0);
+ }
  {/* Context change after a game relaunch: resources made for an earlier context are stale only when fully created and a different known context is current. */
   CHECK(!CvRigContextStale(0,5,2,6,3));CHECK(!CvRigContextStale(1,0,2,6,3));CHECK(!CvRigContextStale(1,5,0,6,3));CHECK(!CvRigContextStale(1,5,2,0,3));CHECK(!CvRigContextStale(1,5,2,6,0));
   CHECK(!CvRigContextStale(1,5,2,5,2));CHECK(CvRigContextStale(1,5,2,6,2));CHECK(CvRigContextStale(1,5,2,5,3));CHECK(CvRigContextStale(1,5,2,6,3));
