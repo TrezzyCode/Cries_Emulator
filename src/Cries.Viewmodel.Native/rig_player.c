@@ -3,7 +3,7 @@
 #include "skinned_direct_gl.h"
 #endif
 #include <string.h>
-struct CvRigPlayer {HGLRC context;unsigned ready;void *resource;CvRigActionPack pack;CvSkinPreview *meshes[CV_RIG_PARTS];CvSkinTarget *target;};
+struct CvRigPlayer {HGLRC context;unsigned ready;void *resource;CvRigActionPack pack;CvSkinPreview *meshes[CV_RIG_PARTS];CvSkinTarget *target;float blend[CV_RIG_PARTS][CV_SKIN_BONES*16];};
 static int owner(CvRigPlayer *p){return p&&p->context==wglGetCurrentContext();}
 int CvRigPlayerDestroy(CvRigPlayer *p){
  if(!p)return 1;if(!owner(p))return 0;
@@ -26,7 +26,9 @@ int CvRigPlayerRender(CvRigPlayer *p,uint32_t id,uint64_t elapsed,const float pr
  if(!owner(p))goto done;p->ready=0;const CvRigAction *action=CvRigActionFind(&p->pack,id);uint32_t frame,mask;unsigned finished;
  if(!CvRigActionSample(action,elapsed,&frame,&mask,&finished)||!action||mask!=((1u<<action->scene.count)-1))goto done;
  report->action=id;report->frame=frame;report->visibility=mask;report->finished=finished;
- CvSkinTargetPart parts[CV_RIG_PARTS]={0};for(unsigned i=0;i<action->scene.count;i++){const CvRigPart *source=action->scene.parts+i;parts[i].mesh=p->meshes[i];parts[i].bones=source->bones;parts[i].palette=CvRigScenePalette(&action->scene,i,frame);memcpy(parts[i].color,source->color,sizeof(source->color));}
+ uint32_t first=frame,second=frame;float alpha=0;if(!CvRigSceneBlend(action->scene.frames,action->duration_ms,elapsed,action->loop,&first,&second,&alpha))goto done;
+ if(CvRigSceneVisibility(&action->scene,second)!=mask)alpha=0;
+ CvSkinTargetPart parts[CV_RIG_PARTS]={0};for(unsigned i=0;i<action->scene.count;i++){const CvRigPart *source=action->scene.parts+i;parts[i].mesh=p->meshes[i];parts[i].bones=source->bones;{const float *a=CvRigScenePalette(&action->scene,i,first),*b=CvRigScenePalette(&action->scene,i,second);if(!a||!b||!source->bones||source->bones>CV_SKIN_BONES)goto done;if(alpha>0){for(uint32_t k=0;k<source->bones*16;k++)p->blend[i][k]=a[k]+(b[k]-a[k])*alpha;a=p->blend[i];}parts[i].palette=a;}memcpy(parts[i].color,source->color,sizeof(source->color));}
  okay=CvSkinTargetRenderChecked(p->target,parts,action->scene.count,projection,flags,&report->render);p->ready=okay&&report->render.complete&&report->render.restored;
 done:SetLastError(error);return okay;
 }

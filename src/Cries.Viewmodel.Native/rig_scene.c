@@ -29,3 +29,8 @@ int CvRigSceneFrame(uint32_t frames,uint32_t duration,uint64_t elapsed,unsigned 
  unsigned end=!loop&&elapsed>=duration;uint64_t time=loop?elapsed%duration:(end?duration:elapsed);
  *frame=(uint32_t)(time*(frames-1)/duration);*finished=end;return 1;
 }
+int CvRigSceneBlend(uint32_t frames,uint32_t duration,uint64_t elapsed,unsigned loop,uint32_t *frame,uint32_t *next,float *alpha){
+ unsigned finished;if(!next||!alpha||!CvRigSceneFrame(frames,duration,elapsed,loop,frame,&finished))return 0;
+ uint64_t time=loop?elapsed%duration:(finished?duration:elapsed);
+ *next=*frame+1<frames?*frame+1:*frame;*alpha=*next==*frame?0.0f:(float)((time*(frames-1))%duration)/(float)duration;return 1;
+}

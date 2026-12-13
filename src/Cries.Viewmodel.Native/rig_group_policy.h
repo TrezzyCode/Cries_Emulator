@@ -17,6 +17,8 @@ int CvRigGroupSameCohort(const CvRigGroup*,const CvFacts*,uint64_t deadline,uint
 unsigned CvRigNativeArmKind(const void*,size_t,uint32_t vertices,uint32_t indices);
 int CvRigNativeArmSignature(const void*,size_t,uint32_t vertices,uint32_t indices,unsigned char digest[32]);
 int CvRigNativeArmSignatureWhy(const void*,size_t,uint32_t vertices,uint32_t indices,unsigned char digest[32],unsigned *why);
+/* How long the original stays after a failure: 250 ms for an isolated one, 3 s when the previous failure was under 2 s earlier (a persistent fault must not strobe). */
+unsigned CvRigLatchMilliseconds(uint64_t now,uint64_t previous_failure);
 int CvRigContextStale(int created,uint64_t old_handle,uint64_t old_generation,uint64_t handle,uint64_t generation);
 int CvRigGroupAcceptArm(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,const void*,size_t,
  uint32_t vertices,uint32_t indices,uint64_t deadline,uint64_t revision,uint64_t now);

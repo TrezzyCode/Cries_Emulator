@@ -25,6 +25,8 @@ int main(int argc,char **argv){
   static unsigned char tbuf[4798*20+25176*4];memcpy(tbuf,tvertices,sizeof(tvertices));memcpy(tbuf+sizeof(tvertices),tindices,sizeof(tindices));
   CHECK(CvRigNativeArmKind(tbuf,sizeof(tbuf),4798,25176)==0);CHECK(CvRigNativeArmKind(tbuf,sizeof(tbuf),4797,25176)==0);
  }
+ /* Latch length: short for an isolated failure, long when failures repeat within 2 s. */
+ CHECK(CvRigLatchMilliseconds(10000,0)==250u);CHECK(CvRigLatchMilliseconds(10000,8001)==3000u);CHECK(CvRigLatchMilliseconds(10000,8000)==250u);CHECK(CvRigLatchMilliseconds(10000,10001)==250u);
  {/* T-side second arm: same rule, wrong signature never becomes an arm kind. */
   static unsigned char sbuf[888*20+4614*4];uint32_t one=1,two=2;memcpy(sbuf+888*20+4,&one,4);memcpy(sbuf+888*20+8,&two,4);
   CHECK(CvRigNativeArmKind(sbuf,sizeof(sbuf),888,4614)==0);CHECK(CvRigNativeArmKind(sbuf,sizeof(sbuf),887,4614)==0);

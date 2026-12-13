@@ -20,6 +20,8 @@ uint32_t CvRigSceneVisibility(const CvRigScene*,uint32_t frame);
 const float *CvRigScenePalette(const CvRigScene*,uint32_t part,uint32_t frame);
 /* Endpoint-inclusive samples. Clip duration is explicit milliseconds; this
    function has no clock, user input, game-state inference or action detection. */
+/* Sub-frame position: the pose to draw is frame + (next-frame)*alpha, so playback is smooth at any display rate. */
+int CvRigSceneBlend(uint32_t frames,uint32_t duration_ms,uint64_t elapsed_ms,unsigned loop,uint32_t *frame,uint32_t *next,float *alpha);
 int CvRigSceneFrame(uint32_t frames,uint32_t duration_ms,uint64_t elapsed_ms,
  unsigned loop,uint32_t *frame,unsigned *finished);
 #endif

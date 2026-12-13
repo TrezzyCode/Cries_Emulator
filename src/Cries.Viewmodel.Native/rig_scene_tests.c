@@ -28,6 +28,12 @@ int main(int argc,char **argv){
  uint32_t *ix=(uint32_t*)((unsigned char*)blob+112+3*sizeof(CvSkinVertex));ix[2]=3;refused(bytes);bytes=fixture(1,2);memcpy((unsigned char*)blob+bytes-4,&nan,4);refused(bytes);
  bytes=fixture(2,600);CHECK(CvRigSceneDecode(blob,bytes,&s)&&s.frames==600);CHECK(CvRigSceneVisibility(&s,599)==1);blob[24+599]=0;CHECK(CvRigSceneDecode(blob,bytes,&s)&&CvRigSceneVisibility(&s,599)==0);blob[24+599]=2;refused(bytes);bytes=fixture(2,2);CHECK(CvRigSceneDecode(blob,bytes,&s));
  uint32_t frame=999;unsigned finished=999;CHECK(!CvRigSceneFrame(1,2000,0,0,&frame,&finished)&&frame==999&&finished==999);CHECK(!CvRigSceneFrame(601,2000,0,0,&frame,&finished));CHECK(!CvRigSceneFrame(2,0,0,0,&frame,&finished));CHECK(!CvRigSceneFrame(2,60001,0,0,&frame,&finished));CHECK(!CvRigSceneFrame(2,2000,0,2,&frame,&finished));CHECK(!CvRigSceneFrame(2,2000,0,0,NULL,&finished));
+ {uint32_t f=0,g=0;float a=-1;unsigned done=0;
+  CHECK(CvRigSceneBlend(61,1000,0,0,&f,&g,&a)&&f==0&&g==1&&a==0.0f);CHECK(CvRigSceneBlend(61,1000,25,0,&f,&g,&a)&&f==1&&g==2&&a==0.5f);
+  CHECK(CvRigSceneBlend(61,1000,1000,0,&f,&g,&a)&&f==60&&g==60&&a==0.0f);CHECK(CvRigSceneBlend(61,1000,1025,1,&f,&g,&a)&&f==1&&g==2&&a==0.5f);
+  CHECK(!CvRigSceneBlend(61,0,1,0,&f,&g,&a));CHECK(!CvRigSceneBlend(61,1000,1,0,&f,NULL,&a));
+  for(unsigned ms=0;ms<3000;ms+=7){uint32_t whole=0;CHECK(CvRigSceneBlend(91,1500,ms,1,&f,&g,&a)&&CvRigSceneFrame(91,1500,ms,1,&whole,&done)&&f==whole&&g>=f&&g<91&&a>=0.0f&&a<1.0f);}
+ }
  for(unsigned n=2;n<=600;n++){CHECK(CvRigSceneFrame(n,2000,0,0,&frame,&finished)&&frame==0&&!finished);CHECK(CvRigSceneFrame(n,2000,2000,0,&frame,&finished)&&frame==n-1&&finished);CHECK(CvRigSceneFrame(n,2000,UINT64_MAX,0,&frame,&finished)&&frame==n-1&&finished);CHECK(CvRigSceneFrame(n,2000,2000,1,&frame,&finished)&&!frame&&!finished);CHECK(CvRigSceneFrame(n,2000,UINT64_MAX,1,&frame,&finished)&&frame==(UINT64_MAX%2000)*(n-1)/2000&&!finished);}
  for(int i=1;i<argc;i++){FILE *f=fopen(argv[i],"rb");CHECK(f);CHECK(!fseek(f,0,SEEK_END));long size=ftell(f);CHECK(size>0&&(unsigned long)size<=CV_RIG_BYTES);rewind(f);void *data=malloc((size_t)size);CHECK(data);CHECK(fread(data,1,(size_t)size,f)==(size_t)size);CHECK(!fclose(f));CHECK(CvRigSceneDecode(data,(size_t)size,&s));CHECK(CvRigSceneVisibility(&s,s.frames-1)!=0);free(data);}
  printf("{\"rigSceneChecks\":%u,\"privateScenes\":%d,\"runtimeInstalled\":false,\"actionDetection\":false}\n",checks,argc-1);return 0;

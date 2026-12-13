@@ -8,6 +8,9 @@ static int lease(uint64_t deadline,uint64_t revision,uint64_t now){return revisi
 static int facts(const CvExecutableIdentity *e,const CvFacts *f,unsigned role){
  return e&&f&&e->identity.share_group&&e->identity.context_generation&&e->identity.program_generation&&e->identity.link_generation&&e->identity.program&&!e->identity.pending_delete&&f->role==role&&(f->verified_flags&127u)==127u&&CvTrainingCameraCandidate(f,e);
 }
+unsigned CvRigLatchMilliseconds(uint64_t now,uint64_t previous_failure){
+ return previous_failure&&now>=previous_failure&&now-previous_failure<2000?3000u:250u;
+}
 /* True when CS resources were fully created for an earlier GL context and the current draw is on a different one (the game relaunched inside the same host process). The old objects must be abandoned, never deleted by name on the new context, and then created again. */
 int CvRigContextStale(int created,uint64_t old_handle,uint64_t old_generation,uint64_t handle,uint64_t generation){
  return created&&old_handle&&old_generation&&handle&&generation&&(old_handle!=handle||old_generation!=generation);

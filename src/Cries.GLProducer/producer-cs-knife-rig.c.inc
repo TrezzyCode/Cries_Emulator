@@ -17,6 +17,7 @@ static CsPrepared cs_prepared;
 static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
+static uint64_t cs_last_other_weapon;static unsigned cs_latch_why,cs_latch_ms=250;
 static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;static uint64_t cs_failed_since;
 static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
@@ -75,13 +76,15 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
  /* Arm-mesh draws (index counts of the two reviewed arm meshes) that stop at the first gate publish why:
     0xBE000000 | role<<16 | bit0 failed_revision 1 not candidate 2 not ready 4 source 8 framebuffer 16 first 32 faulted 64 mode. */
  /* A failure latch used to last the whole lease. With seamless renewal that would be forever, so it now only lasts 3 s and the identity checks run again from scratch (live report: swings stopped until the feature was toggled). */
- if(cs_failed_revision==revision){uint64_t latch_now=GetTickCount64();if(!cs_failed_since)cs_failed_since=latch_now;else if(latch_now-cs_failed_since>=3000){cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;cs_streak=0;}}else cs_failed_since=0;
+ if(cs_failed_revision==revision){uint64_t latch_now=GetTickCount64();if(!cs_failed_since){static uint64_t previous_failure;cs_failed_since=latch_now;cs_latch_ms=CvRigLatchMilliseconds(latch_now,previous_failure);previous_failure=latch_now;}else if(latch_now-cs_failed_since>=cs_latch_ms){cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;cs_streak=0;}
+  /* While the original is shown, keep naming the failure that caused it: 0xBA000000 | low 24 bits of the reason. */
+  if(cs_failed_revision==revision)CvKnifePreviewRecord(deadline,revision,0xBA000000u|(cs_latch_why&0xFFFFFFu),0);}else cs_failed_since=0;
  if(d&&(count==23946||count==5250)){unsigned w=(cs_failed_revision==revision?1u:0u)|(!d->application_candidate?2u:0u)|(!cs_ready?4u:0u)|(d->source?8u:0u)|(d->request.facts.current_framebuffer?16u:0u)|(first?32u:0u)|(InterlockedCompareExchange(&application_faulted,0,0)?64u:0u)|(mode!=GL_TRIANGLES?128u:0u);if(w){CvKnifePreviewRecord(deadline,revision,0xBE000000u|((d->request.facts.role&255u)<<16)|w,0);}}
  if(cs_failed_revision==revision||!d||!d->application_candidate||!cs_ready||d->source||d->request.facts.current_framebuffer||mode!=GL_TRIANGLES||count<=0||first||InterlockedCompareExchange(&application_faulted,0,0))return;
  unsigned role=d->request.facts.role;if(role!=CV_WEAPON&&role!=CV_ARMS){if(count==23946||count==5250)CvKnifePreviewRecord(deadline,revision,0xBF000000u|((role&255u)<<16)|(unsigned)(count&0xFFFFu),0);return;}
  if(cs_block_revision==revision&&cs_block_scene==d->request.facts.scene_sequence&&cs_block_reset==d->request.facts.reset_sequence&&cs_block_context==d->executable.identity.context_generation)return;
  if(role==CV_WEAPON){
-  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural){uint64_t gap=d->request.facts.draw_sequence>=cs_committed.draw?d->request.facts.draw_sequence-cs_committed.draw:255u;CvKnifePreviewRecord(deadline,revision,0xCF000000u|(1u<<22)|((unsigned)(gap>255u?255u:gap)<<14)|((unsigned)count&16383u),0);return;}cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;CvKnifePreviewRecord(deadline,revision,25,0);return;}
+  if(CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64())){if(cs_skin_structural){uint64_t gap=d->request.facts.draw_sequence>=cs_committed.draw?d->request.facts.draw_sequence-cs_committed.draw:255u;CvKnifePreviewRecord(deadline,revision,0xCF000000u|(1u<<22)|((unsigned)(gap>255u?255u:gap)<<14)|((unsigned)count&16383u),0);return;}cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;cs_latch_why=25u;CvKnifePreviewRecord(deadline,revision,25,0);return;}
   cs_committed.valid=0;
  }
  int cohort=role==CV_ARMS&&CvRigGroupSameCohort(&cs_committed,&d->request.facts,deadline,revision,GetTickCount64());
@@ -92,7 +95,7 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
   /* 0xBD000000 | flags<<16 (1 group valid, 2 draw after knife, 4 within 128, 8 scene, 16 reset, 32 context generation, 64 no framebuffer, 128 same lease) | draw distance low 16 bits. */
   CvFacts *f=&d->request.facts;unsigned w=(cs_committed.valid?1u:0u)|(f->draw_sequence>cs_committed.draw?2u:0u)|((f->draw_sequence>cs_committed.draw&&f->draw_sequence-cs_committed.draw<=128)?4u:0u)|(f->scene_sequence==cs_committed.scene?8u:0u)|(f->reset_sequence==cs_committed.reset?16u:0u)|(f->context_generation==cs_committed.knife.identity.context_generation?32u:0u)|((!f->scene_framebuffer&&!f->current_framebuffer)?64u:0u)|((deadline==cs_committed.deadline&&revision==cs_committed.revision)?128u:0u);
   unsigned delta=f->draw_sequence>=cs_committed.draw?(unsigned)(f->draw_sequence-cs_committed.draw):0xFFFFu;CvKnifePreviewRecord(deadline,revision,0xBD000000u|(w<<16)|(delta&0xFFFFu),0);return;}
- /* Live (real match, default knife): switching produced an arm draw whose flags made the by-hash group fail and latch for 3 s, showing the original knife; the failing flags were hidden behind reason 24, so every failure now publishes 0xCD detail. LESS is accepted for any arm cohort. Live 0xCD02017F: arm draws of a skin knife's cohort carry the LESS depth-test flag. The hide step re-issues the same draw under its own state with colour writes off, so the depth result is identical whatever the depth function; only colour-only and depth-only passes are refused for a skin group. */ unsigned blocked=CV_LESS_DEPTH_TEST|CV_COLOR_ONLY_PASS|CV_DEPTH_ONLY_PASS;if(cohort&&role==CV_ARMS)blocked&=~(unsigned)CV_LESS_DEPTH_TEST; if(d->request.facts.verified_flags&blocked){if(cohort||resume){/* 0xCD000000 | cohort<<17 | resume<<16 | low 16 bits of the verified flags. A skin group only skips this draw; it does not end the lease. */unsigned detail=0xCD000000u|((cohort?1u:0u)<<17)|((resume?1u:0u)<<16)|(unsigned)(d->request.facts.verified_flags&0xFFFFu);if(!cs_skin_structural){cs_failed_revision=revision;cs_committed.valid=cs_held.original.valid=0;}CvKnifePreviewRecord(deadline,revision,detail,0);}return;}
+ /* Live (real match, default knife): switching produced an arm draw whose flags made the by-hash group fail and latch for 3 s, showing the original knife; the failing flags were hidden behind reason 24, so every failure now publishes 0xCD detail. LESS is accepted for any arm cohort. Live 0xCD02017F: arm draws of a skin knife's cohort carry the LESS depth-test flag. The hide step re-issues the same draw under its own state with colour writes off, so the depth result is identical whatever the depth function; only colour-only and depth-only passes are refused for a skin group. */ unsigned blocked=CV_LESS_DEPTH_TEST|CV_COLOR_ONLY_PASS|CV_DEPTH_ONLY_PASS;if(cohort&&role==CV_ARMS)blocked&=~(unsigned)CV_LESS_DEPTH_TEST; if(d->request.facts.verified_flags&blocked){if(cohort||resume){/* 0xCD000000 | cohort<<17 | resume<<16 | low 16 bits of the verified flags. A skin group only skips this draw; it does not end the lease. */unsigned detail=0xCD000000u|((cohort?1u:0u)<<17)|((resume?1u:0u)<<16)|(unsigned)(d->request.facts.verified_flags&0xFFFFu);if(!cs_skin_structural){cs_failed_revision=revision;cs_latch_why=detail;cs_committed.valid=cs_held.original.valid=0;}CvKnifePreviewRecord(deadline,revision,detail,0);}return;}
  DWORD error=GetLastError();ResetContext *c=reset_context(&d->executable);CvMeshSnapshot mesh={0};unsigned reason=20;if(!c)goto done;
  CsPrepared prepared={d->executable,c,deadline,revision,(uint64_t)InterlockedCompareExchange64(&submission_recursive,0,0),client,resume?3u:0u,0,{0}};
  if(!cs_mesh(&prepared,d,mode,count,type,indices,first,&mesh))goto done;
@@ -112,7 +115,7 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
     /* Live (default knife equipped): a second weapon-role mesh of 3000 indices was admitted structurally and its cohort made the real, reviewed knife draw be skipped, leaving the original black knife visible next to the CS model. Once a reviewed knife has been identified by hash in this lease, nothing is admitted structurally. */
     identified=cs_streak>=8&&cs_hash_revision!=revision;
    }
-   if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
+   if(!identified){cs_last_other_weapon=GetTickCount64();CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
    cs_skin_structural=by_hash?0:1;
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
@@ -126,10 +129,10 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
     {static unsigned arm_toggle;unsigned char out[32];if((arm_toggle++)&1u){if(arm_valid)memcpy(out,arm_digest,32);else{memset(out,0,32);size_t n=(size_t)mesh.vertex_bytes+mesh.index_bytes;if(n>33716)n=33716;if(!CvObserverHash(mesh.payload,n,out))memset(out,0xEE,32);}}
      else{memset(out,0,32);memcpy(out,"CNT1",4);unsigned v[4]={(unsigned)mesh.vertex_count,(unsigned)mesh.index_count,(unsigned)mesh.vertex_bytes,(unsigned)mesh.index_bytes};memcpy(out+4,v,16);out[20]=(unsigned char)arm_why;out[21]=(unsigned char)(arm_valid?1:0);}
      CvKnifePreviewPublishDigest(out);}}}
-   CvKnifePreviewRecord(deadline,revision,0xCE000000u|(w<<16)|((mesh.vertex_count&255u)<<8)|(mesh.index_count&255u),0);cs_committed.valid=cs_held.original.valid=0;if(!cs_skin_structural)cs_failed_revision=revision;CvMeshFree(&mesh);SetLastError(error);return;}prepared.kind=2;
+   CvKnifePreviewRecord(deadline,revision,0xCE000000u|(w<<16)|((mesh.vertex_count&255u)<<8)|(mesh.index_count&255u),0);cs_committed.valid=cs_held.original.valid=0;if(!cs_skin_structural){cs_failed_revision=revision;cs_latch_why=0xCE0000u|w;}CvMeshFree(&mesh);SetLastError(error);return;}prepared.kind=2;
  }
  if(!cs_owner(&prepared))goto done;cs_prepared=prepared;reason=0;
-done:CvMeshFree(&mesh);if(reason){if(role==CV_ARMS&&(cohort||resume)){cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;}CvKnifePreviewRecord(deadline,revision,reason,0);}SetLastError(error);
+done:CvMeshFree(&mesh);if(reason){if(role==CV_ARMS&&(cohort||resume)){cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;cs_latch_why=reason;}CvKnifePreviewRecord(deadline,revision,reason,0);}SetLastError(error);
 }
 
 typedef struct {GLboolean cull,multisample,blend;void(APIENTRY *enable)(GLenum);void(APIENTRY *disable)(GLenum);PFNGLENABLEIPROC enable_i;PFNGLDISABLEIPROC disable_i;PFNGLISENABLEDIPROC enabled_i;} CsRaster;
@@ -183,18 +186,22 @@ static int cs_hold_valid;
    numerically so the fixture host can include this file without the full
    virtual-key header. */
 #define CS_SLOT_KEY 0x33
+static uint64_t cs_anim_now(void){static LARGE_INTEGER frequency;LARGE_INTEGER counter;if(!frequency.QuadPart&&!QueryPerformanceFrequency(&frequency))return GetTickCount64();if(!QueryPerformanceCounter(&counter))return GetTickCount64();return (uint64_t)(counter.QuadPart/frequency.QuadPart)*1000u+(uint64_t)(counter.QuadPart%frequency.QuadPart)*1000u/(uint64_t)frequency.QuadPart;}
 /* Slot key 3: one press switches to the knife, the NEXT press inspects. The press is polled on every prepared draw (not only while the CS model draws) so the switching press is seen as a switch: it counts as an inspect only when the CS knife was drawn within the last 300 ms. Polling requires the game/client in front. */
 static int cs_slot_down,cs_inspect_pending;static uint64_t cs_slot_poll,cs_last_cs_draw,cs_client_pid;
 static void cs_poll_slot(void){
  uint64_t now=GetTickCount64(),client=cs_client_pid;if(!cs_last_cs_draw||now-cs_last_cs_draw>300||now-cs_slot_poll<4)return;cs_slot_poll=now;
  DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
  int down=(pid==GetCurrentProcessId()||(client&&pid==(DWORD)client))&&(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;
- if(down&&!cs_slot_down&&cs_last_cs_draw&&now-cs_last_cs_draw<=300)cs_inspect_pending=1;
+ /* Inspect only while the knife is the weapon in hand: the press that switches back from a gun must play the draw. */
+ if(down&&!cs_slot_down&&cs_last_cs_draw&&now-cs_last_cs_draw<=100&&!(cs_last_other_weapon>cs_last_cs_draw+30))cs_inspect_pending=1;
  cs_slot_down=down;}
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  int fire_zone=1;
+ /* Returning from a gun restarts the intent, so the draw clip plays however fast the switch was. */
+ {uint64_t tick=GetTickCount64();if(CvRigIntentSwitched(tick,cs_last_cs_draw,cs_last_other_weapon)){memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_last_cs_draw=tick;}}
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
   /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
   if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
@@ -212,7 +219,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  }
  uint32_t buttons=0;
  if(fire_zone&&(GetAsyncKeyState(VK_LBUTTON)&0x8000))buttons|=CV_RIG_INTENT_LEFT;
- cs_client_pid=owner->client;if(!cs_last_cs_draw||now-cs_last_cs_draw>300){cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_inspect_pending=0;}cs_last_cs_draw=now;if(cs_inspect_pending){cs_inspect_pending=0;buttons|=CV_RIG_INTENT_INSPECT;}
+ cs_client_pid=owner->client;{uint64_t tick=GetTickCount64();if(!cs_last_cs_draw||tick-cs_last_cs_draw>300){cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;cs_inspect_pending=0;}cs_last_cs_draw=tick;}if(cs_inspect_pending){cs_inspect_pending=0;buttons|=CV_RIG_INTENT_INSPECT;}
  uint32_t durations[7]={0};for(unsigned i=1;i<=6;i++)durations[i]=CvRigPlayerActionDuration(cs_player,i);
  /* Temporary default-Knife visual pacing from the observed native long-hold
     pose series. This does not control or confirm a game attack/cooldown. */
@@ -264,7 +271,8 @@ static void cs_preview_original(void *value){
    if(page<48)reason=CvRigCameraDumpWord(call->draw->request.facts.candidate_vp,active,call->draw->request.facts.scene_vp,page);
    else reason=0xAC000000u|(CvRigCameraProjectionDiagnose(call->draw->request.facts.candidate_vp,active,.025f,20)&0xFFFFFFu);
    camera_diag=1;goto original;}}
- uint64_t now=GetTickCount64();if(!cs_started)cs_started=now;if(now<cs_started)goto original;uint32_t action;uint64_t time;if(CvKnifePreviewIntent(p->deadline,p->revision)){reason=40;if(!cs_intent_action(p,now,&action,&time))goto original;}else if(!cs_action(now-cs_started,&action,&time))goto original;
+ /* Animation clock only: GetTickCount64 advances in ~15.6 ms steps, which made the clip visibly stutter. */
+ uint64_t now=cs_anim_now();if(!cs_started)cs_started=now;if(now<cs_started)goto original;uint32_t action;uint64_t time;if(CvKnifePreviewIntent(p->deadline,p->revision)){reason=40;if(!cs_intent_action(p,now,&action,&time))goto original;}else if(!cs_action(now-cs_started,&action,&time))goto original;
  /* Complete cold-start producer coverage + serialized owner + sticky refusal
     of every query/conditional/list/image-alias entry establishes these flags.
     The private target additionally checks actual active query/raster state. */
@@ -275,11 +283,11 @@ static void cs_preview_original(void *value){
  if(!restored||!call->render.render.restored||!call->composite.restored){cs_fault();CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
  reason=35;if(!rendered||!composited||!call->composite.drawn||!call->composite.restored){reason=0x23000000u|((p->kind&3u)<<20)|((rendered?1u:0u)<<19)|((composited?1u:0u)<<18)|((cs_owner(p)?1u:0u)<<17)|(CvRigPlayerLastRefusal(cs_player)&0xffffu);goto original;}
  int native=cs_native_depth(p,call->original,call->argument);if(native<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
- if(!native){cs_failed_revision=p->revision;reason=0xAD000000u|(cs_native_why&0xFFFFu);goto original;}
+ if(!native){cs_failed_revision=p->revision;cs_latch_why=0xAD0000u|(cs_native_why&0xFFFFu);reason=0xAD000000u|(cs_native_why&0xFFFFu);goto original;}
  call->complete=1;CvKnifePreviewDrawInfo(GL_TRIANGLES,3939,GL_UNSIGNED_SHORT);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
 original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
- if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
+ if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_latch_why=reason;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
 }
 static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,void *argument,GLsizei *count){
  if(!cs_prepared.kind)return 0;uint64_t cs_delta=d->request.facts.draw_sequence>=cs_committed.draw?d->request.facts.draw_sequence-cs_committed.draw:0xFFFu;CsCall call={0};call.composite.restored=1;call.render.render.restored=1;call.draw=d;call.original=dispatch;call.argument=argument;call.owner=cs_prepared;cs_prepared.kind=0;
@@ -294,10 +302,10 @@ static int knife_preview_dispatch_inner(ResetDraw *d,CvDrawDispatch dispatch,voi
    else if(call.owner.kind==3)committed=CvRigHeldResume(&cs_committed,&cs_held,&d->executable,&d->request.facts,call.owner.arm_kind,&call.render,&call.composite,call.owner.deadline,call.owner.revision,now);
    else if(call.owner.kind==2&&cs_skin_structural)committed=1;
    else if(call.owner.kind==2&&cs_committed.seen==3&&!cs_committed.continuation)committed=CvRigHeldConfirm(&cs_held,&cs_committed,&d->executable,&d->request.facts,now);
-   if(!committed){cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
+   if(!committed){cs_failed_revision=call.owner.revision;cs_latch_why=38u;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,38,0);}
   }else{unsigned why=(InterlockedCompareExchange(&application_faulted,0,0)?1u:0u)|((!d->application_ready||d->draw_restored)?0u:2u)|((!d->application_ready||d->training_applied)?0u:4u)|(cs_owner(&call.owner)?0u:8u);
    /* Silent latch used to hide this: 0xAF000000 | 1 faulted, 2 draw not restored, 4 not applied, 8 owner lost. */
-   cs_failed_revision=call.owner.revision;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xAF000000u|why,0);}
+   cs_failed_revision=call.owner.revision;cs_latch_why=0xAF0000u|why;cs_committed.valid=cs_held.original.valid=0;CvKnifePreviewRecord(call.owner.deadline,call.owner.revision,0xAF000000u|why,0);}
  }
 
  return 1;

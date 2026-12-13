@@ -9,6 +9,8 @@ typedef struct {uint64_t revision,last,started;uint32_t action,buttons,rng,engag
    twice). Pure state machine: no input API, no timing side effects. */
 typedef struct {int down;uint64_t last;} CvRigKeyTap;
 int CvRigIntentDoubleTap(CvRigKeyTap*,uint64_t now,int down,uint64_t window);
+/* True when the knife has been away (more than 100 ms) and another weapon was drawn after its last frame (30 ms later, so a second mesh in the same frame does not count). The next knife frame is then a draw, never an inspect. */
+int CvRigIntentSwitched(uint64_t now,uint64_t last_knife,uint64_t last_other);
 int CvRigIntentSample(CvRigIntent*,uint64_t revision,uint64_t now,unsigned allowed,
  uint32_t buttons,const uint32_t durations[7],uint32_t *action,uint64_t *time);
 #endif

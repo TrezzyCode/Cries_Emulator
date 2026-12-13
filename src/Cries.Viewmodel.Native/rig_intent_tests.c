@@ -67,4 +67,7 @@ int main(void){CvRigIntent s={0};uint32_t a=77;uint64_t t=88;
   CHECK(!CvRigIntentDoubleTap(&tap,3351,1,350));   /* 351ms: too slow */
   CHECK(!CvRigIntentDoubleTap(&tap,3360,0,350));
   {CvRigKeyTap rev={0};CHECK(!CvRigIntentDoubleTap(&rev,5000,1,350));CHECK(!CvRigIntentDoubleTap(&rev,5010,0,350));CHECK(!CvRigIntentDoubleTap(&rev,4000,1,350));CHECK(!CvRigIntentDoubleTap(&rev,4010,0,350));CHECK(CvRigIntentDoubleTap(&rev,4100,1,350));}
+ /* Weapon switch: only a gun drawn after the knife left the screen counts. */
+  CHECK(!CvRigIntentSwitched(5000,0,4000));CHECK(!CvRigIntentSwitched(5000,4990,4995));CHECK(!CvRigIntentSwitched(5000,4000,4000));CHECK(!CvRigIntentSwitched(5000,4000,4020));
+  CHECK(CvRigIntentSwitched(5000,4000,4031));CHECK(CvRigIntentSwitched(4200,4000,4100));CHECK(!CvRigIntentSwitched(4100,4000,4050));CHECK(!CvRigIntentSwitched(5000,4000,5001));
  } printf("{\"rigCosmeticIntentChecks\":%u,\"gameActionRecognition\":false,\"inputMutation\":false}\n",checks);return 0;}
