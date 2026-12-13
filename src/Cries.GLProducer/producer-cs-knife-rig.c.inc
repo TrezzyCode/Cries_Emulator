@@ -17,7 +17,7 @@ static CsPrepared cs_prepared;
 static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
-static uint64_t cs_knife_seen,cs_knife_since;static volatile LONG cs_redraw;static unsigned cs_latch_why,cs_latch_ms=250;
+static uint64_t cs_knife_seen,cs_knife_since;static unsigned cs_restart_count,cs_restart_cause,cs_intent_path,cs_redraw_pending;static volatile LONG cs_redraw;static unsigned cs_latch_why,cs_latch_ms=250;
 static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;static uint64_t cs_failed_since;
 static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
@@ -117,8 +117,6 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
    }
    if(!identified){CvKnifePreviewPublishDigest(mesh.payload);cs_held.original.valid=0;goto done;}
    cs_skin_structural=by_hash?0:1;
-   /* Weapon switch = the knife itself was absent for 400 ms. Live 91/92: deriving it from "another weapon drawn" fired every frame in a real match (other weapon meshes are always on screen) and replayed the draw clip forever. */
-   {uint64_t seen=GetTickCount64();if(!cs_knife_seen||seen-cs_knife_seen>400){cs_knife_since=seen;InterlockedExchange(&cs_redraw,1);}cs_knife_seen=seen;}
   prepared.kind=1;cs_committed.valid=0;
  }else if(resume){
   reason=22;prepared.arm_kind=CvRigNativeArmKind(mesh.payload,(size_t)mesh.vertex_bytes+mesh.index_bytes,mesh.vertex_count,mesh.index_count);if(!prepared.arm_kind)goto done;prepared.kind=3;
@@ -134,7 +132,10 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
    CvKnifePreviewRecord(deadline,revision,0xCE000000u|(w<<16)|((mesh.vertex_count&255u)<<8)|(mesh.index_count&255u),0);cs_committed.valid=cs_held.original.valid=0;if(!cs_skin_structural){cs_failed_revision=revision;cs_latch_why=0xCE0000u|w;}CvMeshFree(&mesh);SetLastError(error);return;}prepared.kind=2;
  }
  if(!cs_owner(&prepared))goto done;cs_prepared=prepared;reason=0;
-done:CvMeshFree(&mesh);if(reason){if(role==CV_ARMS&&(cohort||resume)){cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;cs_latch_why=reason;}CvKnifePreviewRecord(deadline,revision,reason,0);}SetLastError(error);
+done:CvMeshFree(&mesh);
+ /* Live 93: reason 20 (no reset context or no mesh snapshot for one arm draw) latched the original for 3 s mid-swing. A missing snapshot is a skipped frame, not a wrong identity: record it and keep the group. */
+ if(reason==20){CvKnifePreviewRecord(deadline,revision,reason,0);SetLastError(error);return;}
+ if(reason){if(role==CV_ARMS&&(cohort||resume)){cs_committed.valid=cs_held.original.valid=0;cs_failed_revision=revision;cs_latch_why=reason;}CvKnifePreviewRecord(deadline,revision,reason,0);}SetLastError(error);
 }
 
 typedef struct {GLboolean cull,multisample,blend;void(APIENTRY *enable)(GLenum);void(APIENTRY *disable)(GLenum);PFNGLENABLEIPROC enable_i;PFNGLDISABLEIPROC disable_i;PFNGLISENABLEDIPROC enabled_i;} CsRaster;
@@ -203,12 +204,12 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  int fire_zone=1;
  /* Returning from a gun restarts the intent, so the draw clip plays however fast the switch was. */
- if(InterlockedExchange(&cs_redraw,0)){memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
+ if(InterlockedExchange(&cs_redraw,0)){cs_redraw_pending=1;memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
   /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
   if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
  if(!allowed){
-  cs_inspect_pending=0;
+  cs_intent_path=2;cs_inspect_pending=0;
   /* No held action yet (input released before any action ran): keep looping idle so the CS model does not flip back to the original skin. */  if(!cs_hold_valid||cs_hold_revision!=owner->revision){uint32_t idle_len=CvRigPlayerActionDuration(cs_player,CV_RIG_IDLE);*action=CV_RIG_IDLE;*time=idle_len&&now>=cs_started?(now-cs_started)%idle_len:0;return 1;}
   /* Advance the held action instead of freezing it, so a long clip (inspect)
      keeps playing while the cursor is released; a finished swing falls back to
@@ -226,7 +227,11 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  /* Temporary default-Knife visual pacing from the observed native long-hold
     pose series. This does not control or confirm a game attack/cooldown. */
  durations[CV_RIG_ATTACK]=durations[CV_RIG_ATTACK2]=800;
+ /* Diagnostic for "draw clip keeps replaying": classify every restart of the draw clip (1 switch detected, 2 absence gap, 3 clock went back, 4 cleared state/revision). */
+ uint32_t before_action=cs_intent.action;uint64_t before_last=cs_intent.last,before_revision=cs_intent.revision;cs_intent_path=1;
  if(!CvRigIntentSample(&cs_intent,owner->revision,now,allowed,buttons,durations,action,time)){cs_hold_valid=0;return 0;}
+ if(*action==CV_RIG_DRAW&&cs_intent.started==now&&cs_intent.last==now){cs_restart_count++;cs_restart_cause=cs_redraw_pending?1u:(before_action&&before_revision==owner->revision&&now<before_last)?3u:(before_action&&before_revision==owner->revision)?2u:4u;}
+ cs_redraw_pending=0;
  if(*action==CV_RIG_ATTACK||*action==CV_RIG_ATTACK2)*time=*time*CvRigPlayerActionDuration(cs_player,*action)/800;
  cs_hold_action=*action;cs_hold_time=*time;cs_hold_tick=now;cs_hold_revision=(uint32_t)owner->revision;cs_hold_valid=1;
  return 1;
@@ -286,7 +291,9 @@ static void cs_preview_original(void *value){
  reason=35;if(!rendered||!composited||!call->composite.drawn||!call->composite.restored){reason=0x23000000u|((p->kind&3u)<<20)|((rendered?1u:0u)<<19)|((composited?1u:0u)<<18)|((cs_owner(p)?1u:0u)<<17)|(CvRigPlayerLastRefusal(cs_player)&0xffffu);goto original;}
  int native=cs_native_depth(p,call->original,call->argument);if(native<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}
  if(!native){cs_failed_revision=p->revision;cs_latch_why=0xAD0000u|(cs_native_why&0xFFFFu);reason=0xAD000000u|(cs_native_why&0xFFFFu);goto original;}
- call->complete=1;CvKnifePreviewDrawInfo(GL_TRIANGLES,3939,GL_UNSIGNED_SHORT);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
+ /* Weapon switch = no CS knife drawn for 400 ms (live 91-93: other weapon meshes are on screen every frame and the knife is identified only when a group starts, so neither can time a switch). */
+ if(p->kind==1){uint64_t seen=GetTickCount64();if(!cs_knife_seen||seen-cs_knife_seen>400){cs_knife_since=seen;InterlockedExchange(&cs_redraw,1);}cs_knife_seen=seen;}
+ call->complete=1;CvKnifePreviewDrawInfo(cs_restart_cause,cs_restart_count,cs_intent_path);CvKnifePreviewDrawAction(action);CvKnifePreviewRecord(p->deadline,p->revision,0,1);SetLastError(error);return;
 original:cs_committed.valid=0;
  if(!camera_diag&&(p->kind==1||p->kind==3)&&!call->composite.drawn){cs_block_revision=p->revision;cs_block_scene=call->draw->request.facts.scene_sequence;cs_block_reset=call->draw->request.facts.reset_sequence;cs_block_context=p->identity.identity.context_generation;}
  if(!camera_diag&&(p->kind==2||call->composite.drawn)){cs_failed_revision=p->revision;cs_latch_why=reason;cs_held.original.valid=0;}CvKnifePreviewRecord(p->deadline,p->revision,reason,0);SetLastError(error);call->original(call->argument);
