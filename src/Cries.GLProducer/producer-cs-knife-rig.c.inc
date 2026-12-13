@@ -192,20 +192,24 @@ static int cs_hold_valid;
 #define CS_SLOT_KEY 0x33
 static uint64_t cs_anim_now(void){static LARGE_INTEGER frequency;LARGE_INTEGER counter;if(!frequency.QuadPart&&!QueryPerformanceFrequency(&frequency))return GetTickCount64();if(!QueryPerformanceCounter(&counter))return GetTickCount64();return (uint64_t)(counter.QuadPart/frequency.QuadPart)*1000u+(uint64_t)(counter.QuadPart%frequency.QuadPart)*1000u/(uint64_t)frequency.QuadPart;}
 /* Slot key 3: one press switches to the knife, the NEXT press inspects. The press is polled on every prepared draw (not only while the CS model draws) so the switching press is seen as a switch: it counts as an inspect only when the CS knife was drawn within the last 300 ms. Polling requires the game/client in front. */
-static int cs_slot_down,cs_inspect_pending;static uint64_t cs_slot_poll,cs_last_cs_draw,cs_client_pid;
+static int cs_slot_down,cs_inspect_pending,cs_other_down,cs_left_knife;static uint64_t cs_slot_poll,cs_last_cs_draw,cs_client_pid;
 static void cs_poll_slot(void){
  uint64_t now=GetTickCount64(),client=cs_client_pid;if(!cs_last_cs_draw||now-cs_last_cs_draw>300||now-cs_slot_poll<4)return;cs_slot_poll=now;
  DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
  int down=(pid==GetCurrentProcessId()||(client&&pid==(DWORD)client))&&(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;
  /* Inspect only while the knife is the weapon in hand: the press that switches back from a gun must play the draw. */
- if(down&&!cs_slot_down&&cs_knife_seen&&now-cs_knife_seen<=100&&now-cs_knife_since>=300)cs_inspect_pending=1;
+ /* Live 95: switching knife -> gun -> knife quickly kept the CS knife on screen during the put-away, so the returning slot press read as an inspect. Another weapon-slot key (1/2/4 in the mature keymap) pressed while the knife is out marks the knife as left: the next slot-3 press plays the draw instead. */
+ int front=pid==GetCurrentProcessId()||(client&&pid==(DWORD)client);int other=front&&((GetAsyncKeyState(0x31)|GetAsyncKeyState(0x32)|GetAsyncKeyState(0x34))&0x8000)!=0;
+ if(other&&!cs_other_down)cs_left_knife=1;cs_other_down=other;
+ if(down&&!cs_slot_down&&cs_left_knife){cs_left_knife=0;InterlockedExchange(&cs_redraw,1);}
+ else if(down&&!cs_slot_down&&cs_knife_seen&&now-cs_knife_seen<=100&&now-cs_knife_since>=300)cs_inspect_pending=1;
  cs_slot_down=down;}
 static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint64_t *time){
  CURSORINFO cursor={0};cursor.cbSize=sizeof(cursor);RECT clip={0},client={0};POINT origin={0};HWND window=GetForegroundWindow();DWORD pid=0;
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  int fire_zone=1;
  /* Returning from a gun restarts the intent, so the draw clip plays however fast the switch was. */
- if(InterlockedExchange(&cs_redraw,0)){cs_redraw_pending=1;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=5;cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
+ if(InterlockedExchange(&cs_redraw,0)){cs_redraw_pending=1;cs_left_knife=0;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=5;cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
   /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
   if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
