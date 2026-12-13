@@ -17,7 +17,7 @@ static CsPrepared cs_prepared;
 static CvRigPlayer *cs_player;static CvSkinComposite *cs_composite;
 static CvRigGroup cs_committed;static CvRigHeld cs_held;
 static uint64_t cs_block_scene,cs_block_reset,cs_block_context,cs_block_revision;
-static uint64_t cs_knife_seen,cs_knife_since;static unsigned cs_restart_count,cs_restart_cause,cs_intent_path,cs_redraw_pending;static volatile LONG cs_redraw;static unsigned cs_latch_why,cs_latch_ms=250;
+static uint64_t cs_knife_seen,cs_knife_since;static unsigned cs_restart_count,cs_restart_cause,cs_intent_path,cs_redraw_pending;static volatile LONG cs_redraw;static unsigned cs_latch_why,cs_latch_ms=250,cs_wipe_site;
 static uint64_t cs_context_handle,cs_context_generation,cs_revision,cs_started,cs_failed_revision;static uint64_t cs_failed_since;
 static unsigned cs_attempted,cs_attempted_scene,cs_width,cs_height;
 static CvRigIntent cs_intent;
@@ -40,8 +40,8 @@ static int cs_mesh(CsPrepared *owner,ResetDraw *d,GLenum mode,GLsizei count,GLen
 static unsigned cs_streak;static unsigned cs_streak_count;static unsigned char cs_streak_vertex[32],cs_streak_fragment[32];
 static void knife_preview_prepare_inner(ResetDraw *d,GLenum mode,GLsizei count,GLenum type,const void *indices,GLint first){
  memset(&cs_prepared,0,sizeof(cs_prepared));uint64_t deadline=0,revision=0;uint32_t client=0;
- if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
- if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));}
+ if(!CvKnifePreviewRequest(&deadline,&revision,&client)){cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=1;return;}
+ if(cs_revision!=revision){cs_revision=revision;cs_started=0;cs_failed_revision=0;cs_failed_since=0;cs_committed.valid=cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=2;}
  /* Observing any other submitted weapon invalidates the old Knife evidence,
     even if that other draw is not eligible for viewmodel application. */
 /* Resolve the role from the CS identity table on every candidate draw. The
@@ -64,7 +64,8 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
   unsigned packed=(d->request.facts.role&255u)|((d->application_candidate?1u:0u)<<8)|((d->training_qualified?1u:0u)<<9)|((d->application_ready?1u:0u)<<10)|((d->source?1u:0u)<<11)|(((unsigned)(d->camera_reason?d->camera_reason:0)&15u)<<12);
   CvKnifeSignatureRecord(26,(unsigned)count,(unsigned)mode,(unsigned)type,packed,NULL,d->executable.vertex,d->executable.fragment);
  }
- if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=0;cs_committed.valid=0;memset(&cs_intent,0,sizeof(cs_intent));return;}
+ if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=0;cs_committed.valid=0;return;}
+ /* Live 94: other weapon meshes are submitted every frame in a real match, and wiping the intent here restarted the draw clip on every frame (~3000 restarts in 40 s). A weapon switch is timed from the CS knife's own 400 ms absence instead. */
  /* The foreground-relation gate exists to protect FOV application (it proves the
    candidate VP belongs to the same camera as the scene). The CS rig does not
    need that relation: it only needs a trustworthy camera VP, and it validates
@@ -204,7 +205,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  unsigned allowed=cs_owner(owner)&&GetWindowThreadProcessId(window,&pid)&&(pid==owner->client||pid==GetCurrentProcessId())&&GetCursorInfo(&cursor)&&GetClipCursor(&clip)&&GetClientRect(window,&client)&&ClientToScreen(window,&origin);
  int fire_zone=1;
  /* Returning from a gun restarts the intent, so the draw clip plays however fast the switch was. */
- if(InterlockedExchange(&cs_redraw,0)){cs_redraw_pending=1;memset(&cs_intent,0,sizeof(cs_intent));cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
+ if(InterlockedExchange(&cs_redraw,0)){cs_redraw_pending=1;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=5;cs_hold_valid=0;cs_inspect_pending=0;cs_slot_down=(GetAsyncKeyState(CS_SLOT_KEY)&0x8000)!=0;}
  if(allowed){client.left+=origin.x;client.right+=origin.x;client.top+=origin.y;client.bottom+=origin.y;if(cursor.flags&CURSOR_SHOWING){allowed=cursor.ptScreenPos.x>=client.left&&cursor.ptScreenPos.x<client.right&&cursor.ptScreenPos.y>=client.top&&cursor.ptScreenPos.y<client.bottom;
   /* Without F1 a left click only swings when it lands on the on-screen fire button, which the mature keymap places at (82.1%, 88.71%) of the window. Anything else a click does in the game (menus, other buttons) must not play a swing. */
   if(allowed){double px=(cursor.ptScreenPos.x-client.left)*100.0/(client.right-client.left),py=(cursor.ptScreenPos.y-client.top)*100.0/(client.bottom-client.top),dx=px-82.1,dy=py-88.71;if(dx<0)dx=-dx;if(dy<0)dy=-dy;fire_zone=dx<=6.0&&dy<=9.0;}}else allowed=clip.right>clip.left&&clip.bottom>clip.top&&clip.left>=client.left&&clip.right<=client.right&&clip.top>=client.top&&clip.bottom<=client.bottom;}
@@ -230,7 +231,7 @@ static int cs_intent_action(CsPrepared *owner,uint64_t now,uint32_t *action,uint
  /* Diagnostic for "draw clip keeps replaying": classify every restart of the draw clip (1 switch detected, 2 absence gap, 3 clock went back, 4 cleared state/revision). */
  uint32_t before_action=cs_intent.action;uint64_t before_last=cs_intent.last,before_revision=cs_intent.revision;cs_intent_path=1;
  if(!CvRigIntentSample(&cs_intent,owner->revision,now,allowed,buttons,durations,action,time)){cs_hold_valid=0;return 0;}
- if(*action==CV_RIG_DRAW&&cs_intent.started==now&&cs_intent.last==now){cs_restart_count++;cs_restart_cause=cs_redraw_pending?1u:(before_action&&before_revision==owner->revision&&now<before_last)?3u:(before_action&&before_revision==owner->revision)?2u:4u;}
+ if(*action==CV_RIG_DRAW&&cs_intent.started==now&&cs_intent.last==now){cs_restart_count++;cs_restart_cause=cs_redraw_pending?1u:(before_action&&before_revision==owner->revision&&now<before_last)?3u:(before_action&&before_revision==owner->revision)?2u:4u|((cs_wipe_site&15u)<<4);}
  cs_redraw_pending=0;
  if(*action==CV_RIG_ATTACK||*action==CV_RIG_ATTACK2)*time=*time*CvRigPlayerActionDuration(cs_player,*action)/800;
  cs_hold_action=*action;cs_hold_time=*time;cs_hold_tick=now;cs_hold_revision=(uint32_t)owner->revision;cs_hold_valid=1;
@@ -243,7 +244,7 @@ static void cs_preview_original(void *value){
  if(p->kind==2){int masked=cs_native_depth(p,call->original,call->argument);if(masked==1){call->complete=1;SetLastError(error);return;}if(masked<0){CvKnifePreviewRecord(p->deadline,p->revision,39,0);SetLastError(error);return;}goto original;}
  if(CvRigContextStale(cs_player&&cs_composite?1:0,cs_context_handle,cs_context_generation,c->handle,p->identity.identity.context_generation)){
   /* Live: after the game crashed and relaunched inside the same HD-Player the GL context was new, so the CS resources of the old context failed the 0xAE context check forever and no CS knife ever appeared again. The old objects belong to the dead context: they are abandoned (never deleted by name here) and created again below. */
-  cs_player=NULL;cs_composite=NULL;cs_context_handle=cs_context_generation=0;cs_width=cs_height=0;cs_committed.valid=0;cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));
+  cs_player=NULL;cs_composite=NULL;cs_context_handle=cs_context_generation=0;cs_width=cs_height=0;cs_committed.valid=0;cs_held.original.valid=0;memset(&cs_intent,0,sizeof(cs_intent));cs_wipe_site=4;
  }
  if(!cs_player){
   /* The one-attempt latch used to survive the whole session, so every frame
