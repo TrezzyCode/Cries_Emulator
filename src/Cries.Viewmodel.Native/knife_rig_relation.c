@@ -22,6 +22,13 @@ int CvKnifeRigKnifeSource(const CvExecutableIdentity *e){
   if(hash(e->vertex,r->vertex)&&hash(e->fragment,r->fragment))return 1;}
  return 0;
 }
+/* Diagnostic: which reviewed shader halves an unidentified draw shares (bit0 knife vertex, bit1 knife fragment, bit2 arm vertex, bit3 arm fragment). */
+unsigned CvKnifeRigShaderMatch(const CvExecutableIdentity *e){
+ unsigned m=0;if(!e)return 0;
+ for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++){const CriesKnifeIdentity *r=cries_knife_identities+i;
+  if(hash(e->vertex,r->vertex))m|=1u;if(hash(e->fragment,r->fragment))m|=2u;if(hash(e->vertex,r->arm_vertex))m|=4u;if(hash(e->fragment,r->arm_fragment))m|=8u;}
+ return m;
+}
 int CvKnifeRigArmSource(const CvExecutableIdentity *e){
  if(!executable(e))return 0;
  for(unsigned i=0;i<CRIES_KNIFE_IDENTITY_COUNT;i++){const CriesKnifeIdentity *r=cries_knife_identities+i;
