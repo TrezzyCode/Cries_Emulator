@@ -28,6 +28,7 @@ int CvRigGroupAcceptArm(CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,c
    be checked by the caller. This is not current weapon/action recognition. */
 typedef struct {CvRigGroup original;uint64_t verified;int32_t viewport[4];} CvRigHeld;
 int CvRigHeldConfirm(CvRigHeld*,const CvRigGroup*,const CvExecutableIdentity*,const CvFacts*,uint64_t now);
+unsigned CvRigHeldResumeWhy(const CvRigHeld*,const CvExecutableIdentity*,const CvFacts*,uint64_t deadline,uint64_t revision,uint64_t now);
 int CvRigHeldCanResume(const CvRigHeld*,const CvExecutableIdentity*,const CvFacts*,uint64_t deadline,uint64_t revision,uint64_t now);
 int CvRigHeldResume(CvRigGroup*,const CvRigHeld*,const CvExecutableIdentity*,const CvFacts*,unsigned freshly_checked_arm_kind,
  const CvRigPlaybackReport*,const CvSkinCompositeReport*,uint64_t deadline,uint64_t revision,uint64_t now);

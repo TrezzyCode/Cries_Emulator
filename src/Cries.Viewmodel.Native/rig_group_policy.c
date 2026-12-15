@@ -68,10 +68,34 @@ int CvRigHeldConfirm(CvRigHeld *h,const CvRigGroup *g,const CvExecutableIdentity
  if(!h||!g||!g->valid||g->continuation||g->seen!=3||!e||!f||!CvKnifeRigKnifeSource(&g->knife)||!CvKnifeRigArmSource(e)||!facts(e,f,CV_ARMS)||e->identity.share_group!=g->knife.identity.share_group||!CvRigGroupSameCohort(g,f,g->deadline,g->revision,now))return 0;
  h->original=*g;h->verified=now;memcpy(h->viewport,f->current_viewport,sizeof(h->viewport));return 1;
 }
-int CvRigHeldCanResume(const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){
- if(!h||!h->original.valid||h->original.continuation||h->original.seen!=3||h->original.knife.identity.pending_delete||!h->original.knife.identity.program||!h->original.knife.identity.program_generation||!h->original.knife.identity.link_generation||now<h->verified||now-h->verified>750||!lease(deadline,revision,now)||deadline!=h->original.deadline||revision!=h->original.revision||!CvKnifeRigKnifeSource(&h->original.knife)||!CvKnifeRigArmSource(e)||!facts(e,f,CV_ARMS)||e->identity.share_group!=h->original.knife.identity.share_group||e->identity.context_generation!=h->original.knife.identity.context_generation||memcmp(h->viewport,f->current_viewport,sizeof(h->viewport))||f->scene_sequence<=h->original.scene||f->reset_sequence<=h->original.reset||f->draw_sequence<=h->original.draw||(f->verified_flags&(CV_COLOR_ONLY_PASS|CV_LESS_DEPTH_TEST|CV_DEPTH_ONLY_PASS)))return 0;
- return 1;
+/* Diagnostic: the first held-resume condition that fails, numbered in order (0 = resume allowed). */
+unsigned CvRigHeldResumeWhy(const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){
+ if(!h)return 1u;
+ if(!h->original.valid)return 2u;
+ if(h->original.continuation)return 3u;
+ if(h->original.seen!=3)return 4u;
+ if(h->original.knife.identity.pending_delete)return 5u;
+ if(!h->original.knife.identity.program)return 6u;
+ if(!h->original.knife.identity.program_generation)return 7u;
+ if(!h->original.knife.identity.link_generation)return 8u;
+ if(now<h->verified)return 9u;
+ if(now-h->verified>750)return 10u;
+ if(!lease(deadline,revision,now))return 11u;
+ if(deadline!=h->original.deadline)return 12u;
+ if(revision!=h->original.revision)return 13u;
+ if(!CvKnifeRigKnifeSource(&h->original.knife))return 14u;
+ if(!CvKnifeRigArmSource(e))return 15u;
+ if(!facts(e,f,CV_ARMS))return 16u;
+ if(e->identity.share_group!=h->original.knife.identity.share_group)return 17u;
+ if(e->identity.context_generation!=h->original.knife.identity.context_generation)return 18u;
+ if(memcmp(h->viewport,f->current_viewport,sizeof(h->viewport)))return 19u;
+ if(f->scene_sequence<=h->original.scene)return 20u;
+ if(f->reset_sequence<=h->original.reset)return 21u;
+ if(f->draw_sequence<=h->original.draw)return 22u;
+ if((f->verified_flags&(CV_COLOR_ONLY_PASS|CV_LESS_DEPTH_TEST|CV_DEPTH_ONLY_PASS)))return 23u;
+ return 0;
 }
+int CvRigHeldCanResume(const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,uint64_t deadline,uint64_t revision,uint64_t now){return CvRigHeldResumeWhy(h,e,f,deadline,revision,now)==0;}
 int CvRigHeldResume(CvRigGroup *g,const CvRigHeld *h,const CvExecutableIdentity *e,const CvFacts *f,unsigned kind,const CvRigPlaybackReport *r,const CvSkinCompositeReport *c,uint64_t deadline,uint64_t revision,uint64_t now){
  if(!g||(h&&g==&h->original))return 0;memset(g,0,sizeof(*g));
  if(!CvRigHeldCanResume(h,e,f,deadline,revision,now)||kind<1||kind>2||!r||r->action<1||r->action>6||r->frame>=CV_RIG_FRAMES||r->visibility!=15||r->render.drawn_parts!=15||r->render.complete!=1||r->render.restored!=1||!c||c->drawn!=1||c->restored!=1)return 0;
