@@ -73,7 +73,8 @@ if(d&&!d->request.facts.role&&!d->request.facts.current_framebuffer&&count>0){
   int ready=(d->training_qualified&&d->application_ready)||(d->camera_reason>=4&&d->camera_reason<=15&&ks&&d->application_candidate);
   unsigned g=d->request.facts.current_framebuffer?1u:d->source?2u:first?3u:!d->application_candidate?4u:!ready?5u:(rl!=CV_WEAPON&&rl!=CV_ARMS)?6u:(rl==CV_WEAPON&&!ks)?7u:(rl==CV_WEAPON&&type!=GL_UNSIGNED_SHORT)?8u:cs_failed_revision==revision?9u:15u;
   /* Live 97: swing drop-outs all stop at gate 5 (not ready). A not-ready draw now carries the camera reason in place of the role (gate 5 knife source, gate 10 not a knife source; reason 0 = qualified but application not ready). */ if(g==5u){if(!ks)g=10u;rl=(unsigned)(d->camera_reason&15);}CvKnifePreviewRecord(deadline,revision,0xB9000000u|(g<<20)|((rl&15u)<<16)|((unsigned)count&0xFFFFu),0);}}
- if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_held.original.valid=cs_held_clear(4u);cs_committed.valid=0;return;}
+ if(d&&d->application_candidate&&d->request.facts.role==CV_WEAPON&&(!CvKnifeRigKnifeSource(&d->executable)||type!=GL_UNSIGNED_SHORT)){CvKnifeSignatureRecord(CvKnifeRigKnifeSource(&d->executable)?23:22,0,0,0,0,NULL,d->executable.vertex,d->executable.fragment);cs_committed.valid=0;return;}
+ /* Live 102: every refused arm draw in a swing gap had its held knife cleared here (18199 of 18199): a non-knife weapon-role draw is submitted every frame next to the knife, so the held knife never survived the ~0.6 s the game frustum-culls the knife during a swing. It now only ends the current group; a real weapon switch clears the held knife when a weapon-slot key is pressed (cs_poll_slot), and the resume keeps its 750 ms, lease, context and arm-identity guards. */
  /* Live 94: other weapon meshes are submitted every frame in a real match, and wiping the intent here restarted the draw clip on every frame (~3000 restarts in 40 s). A weapon switch is timed from the CS knife's own 400 ms absence instead. */
  /* The foreground-relation gate exists to protect FOV application (it proves the
    candidate VP belongs to the same camera as the scene). The CS rig does not
@@ -210,7 +211,7 @@ static void cs_poll_slot(void){
  /* Inspect only while the knife is the weapon in hand: the press that switches back from a gun must play the draw. */
  /* Live 95: switching knife -> gun -> knife quickly kept the CS knife on screen during the put-away, so the returning slot press read as an inspect. Another weapon-slot key (1/2/4 in the mature keymap) pressed while the knife is out marks the knife as left: the next slot-3 press plays the draw instead. */
  int front=pid==GetCurrentProcessId()||(client&&pid==(DWORD)client);int other=front&&((GetAsyncKeyState(0x31)|GetAsyncKeyState(0x32)|GetAsyncKeyState(0x34))&0x8000)!=0;
- if(other&&!cs_other_down)cs_left_knife=1;cs_other_down=other;
+ if(other&&!cs_other_down){cs_left_knife=1;cs_held.original.valid=cs_held_clear(16u);}cs_other_down=other;
  if(down&&!cs_slot_down&&cs_left_knife){cs_left_knife=0;InterlockedExchange(&cs_redraw,1);}
  else if(down&&!cs_slot_down&&cs_knife_seen&&now-cs_knife_seen<=100&&now-cs_knife_since>=300)cs_inspect_pending=1;
  cs_slot_down=down;}
